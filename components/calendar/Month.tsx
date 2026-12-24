@@ -4,7 +4,6 @@ import { useState, type ReactNode } from "react";
 import { DndContext, DragOverlay, PointerSensor, pointerWithin, TouchSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { Check, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { useApp, type CourseWork } from "@/components/app/state";
-import { draftFor } from "@/components/tasks/draft";
 import { Button, Card, cx, IconButton } from "@/components/ui";
 import { useToast } from "@/components/ui/toast";
 import { addMonths, monthWeeks, parseISODate, sameDay, toISODate, today } from "@/lib/dateRange";
@@ -112,9 +111,9 @@ function ChipBody({ work: w, check, roomy }: { work: CourseWork; check?: ReactNo
 
 function Chip({ work: w, roomy }: { work: CourseWork; roomy?: boolean }) {
   const { t } = usePrefs();
-  const { edit, create, complete } = useApp();
+  const { show, complete } = useApp();
   const { setNodeRef, listeners, isDragging } = useDraggable({ id: w.task?.id ?? w.key, data: { work: w }, disabled: !w.task });
-  const open = () => (w.task ? edit(w.task) : create(draftFor(w)));
+  const open = () => show(w);
   const check = w.task && (
     <button type="button" role="checkbox" aria-checked={w.task.completed} aria-label={t(`Marcar hecha: ${w.title}`, `Mark as done: ${w.title}`)} onPointerDown={(e) => e.stopPropagation()} onClick={(e) => (e.stopPropagation(), complete(w.task!, !w.task!.completed))} className="relative -my-1 -ml-1 mr-0.5 grid h-6 w-6 shrink-0 place-items-center">
       <span className={cx("grid h-3.5 w-3.5 place-items-center rounded-[4px] border-[1.5px]", w.task.completed ? "border-earned bg-earned text-surface" : "border-muted/60 text-transparent hover:border-ink")}><Check className="h-2.5 w-2.5" strokeWidth={4} /></span>

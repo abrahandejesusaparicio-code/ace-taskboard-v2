@@ -3,15 +3,15 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { closestCorners, DndContext, DragOverlay, KeyboardSensor, PointerSensor, TouchSensor, useDroppable, useSensor, useSensors, type DragEndEvent, type DragOverEvent } from "@dnd-kit/core";
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { ArrowDownWideNarrow, CheckCheck, Columns3, List, Plus, SearchX, Sparkles } from "lucide-react";
+import { ArrowDownWideNarrow, CheckCheck, Columns3, List, ListFilter, Plus, SearchX, Sparkles } from "lucide-react";
 import { PRIORITY, SubjectSelect } from "@/components/app/parts";
 import { useApp, type CourseWork } from "@/components/app/state";
 import { useUi } from "@/components/app/ui-state";
-import { Button, Card, ConfirmButton, cx, Disclosure, Dot, Empty, IconButton, Segmented } from "@/components/ui";
+import { Button, Card, ConfirmButton, cx, Disclosure, Dot, Empty, IconButton, Segmented, type Icon } from "@/components/ui";
 import { sorter, SORTS, type Sort } from "@/lib/board.ts";
 import { usePrefs } from "@/lib/prefs";
 import { fold } from "@/lib/pulse/link.ts";
-import { isSettled } from "@/lib/pulse/work.ts";
+import { isAt, isSettled, STAGES, type Stage } from "@/lib/pulse/work.ts";
 import { PRIORITIES, type Priority } from "@/lib/types";
 import { CardBody, FloatingCard, TaskCard } from "./TaskCard";
 import TaskList from "./TaskList";
@@ -25,6 +25,7 @@ export default function Board() {
   const { query, setQuery } = useUi();
   const [priority, setPriority] = useState<Priority | "all">("all");
   const [subject, setSubject] = useState<string | null>(null);
+  const [stage, setStage] = useState<Stage | "any">("any");
   const sort = SORTS.includes(prefs.sort as Sort) ? (prefs.sort as Sort) : "mine";
   const view = prefs.boardView === "list" ? "list" : "columns";
 
@@ -32,8 +33,8 @@ export default function Board() {
   const found = useMemo(() => {
     const q = fold(query);
     const says = (w: CourseWork) => fold(`${w.title} ${w.task!.status_note ?? ""} ${subjectOf(w)?.name ?? ""}`);
-    return [...items.values()].filter((w) => (!subject || subjectOf(w)?.id === subject) && (!q || says(w).includes(q)));
-  }, [items, query, subject, subjectOf]);
+    return [...items.values()].filter((w) => (!subject || subjectOf(w)?.id === subject) && (!q || says(w).includes(q)) && (stage === "any" || isAt(stage, w)));
+  }, [items, query, subject, subjectOf, stage]);
   const shown = useMemo(() => {
     const by = sorter(sort, (x) => ({ points: items.get(x.id)!.points, score: items.get(x.id)!.rank.score }));
     return found.filter((w) => priority === "all" || w.task!.priority === priority).sort((a, b) => by(a.task!, b.task!));
@@ -43,7 +44,10 @@ export default function Board() {
   const count = (p: Priority | "all") => found.filter((w) => !w.task!.completed && (p === "all" || w.task!.priority === p)).length;
   const finished = [...items.values()].filter((w) => !w.task!.completed && isSettled(w)).map((w) => w.task!);
   // Moodle work that isn't on the board only shows in the list, where it can be added.
-  const offBoard = view === "list" && priority === "all" && !subject && !query ? work.filter((w) => !w.task) : [];
+  const offBoard = view === "list" && priority === "all" && !subject && !query ? work.filter((w) => !w.task && (stage === "any" || isAt(stage, w))) : [];
+  const searching = !!query || stage !== "any";
+  const whole = !searching && !subject && priority === "all";
+  const STAGE: Record<Stage | "any", string> = { any: t("Cualquier estado", "Any status"), todo: t("Por entregar", "To hand in"), action: t("Piden algo de ti", "Need something from you"), draft: t("Borradores", "Drafts"), submitted: t("Entregadas, sin nota", "Handed in, no grade"), graded: t("Calificadas", "Graded"), closed: t("Cerradas sin entrega", "Closed, not handed in") };
   const SORT: Record<Sort, string> = { mine: t("Mi orden", "My order"), due: t("Fecha de entrega", "Due date"), weight: t("Peso en la nota", "Weight in the grade"), impact: t("Qué conviene más", "What helps most") };
 
   if (!tasks.tasks.length && !tasks.loading) {
@@ -61,15 +65,11 @@ export default function Board() {
           options={(["all", ...PRIORITIES] as const).map((p) => ({ value: p, label: <>{p === "all" ? t("Todas", "All") : PRIORITY[p][lang]} <span className="font-medium">{count(p)}</span></> }))}
         />
         <SubjectSelect value={subject} onChange={setSubject} none={t("Todas las materias", "All subjects")} label={t("Filtrar por materia", "Filter by subject")} className="h-10 !rounded-full !py-0 text-[13px] font-semibold max-sm:min-w-0 max-sm:flex-1 max-sm:basis-0 sm:!w-auto sm:max-w-[220px]" />
+        <Choice icon={ListFilter} label={t("Filtrar por estado en Moodle", "Filter by status in Moodle")} value={stage} on={stage !== "any"} onChange={(v) => setStage(v as Stage | "any")} options={["any", ...STAGES].map((s) => [s, STAGE[s as Stage]])} />
         <div className="flex items-center gap-2 sm:ml-auto">
-          {/* A phone has no room for both texts, so there the order is an icon: dark when it isn't "mine". */}
-          <label className={cx("relative flex items-center gap-2 text-[13px] text-muted max-sm:h-10 max-sm:w-10 max-sm:justify-center max-sm:rounded-full max-sm:border max-sm:focus-within:ring-2 max-sm:focus-within:ring-ink", sort === "mine" ? "max-sm:border-line max-sm:bg-surface" : "max-sm:border-ink max-sm:bg-ink max-sm:text-canvas")}>
-            <ArrowDownWideNarrow aria-hidden className="h-4 w-4" />
-            <select aria-label={t("Ordenar por", "Sort by")} value={sort} onChange={(e) => set({ sort: e.target.value })} className="field h-10 cursor-pointer !rounded-full !py-0 text-[13px] font-semibold max-sm:absolute max-sm:inset-0 max-sm:opacity-0 sm:!w-auto">
-              {SORTS.map((s) => <option key={s} value={s}>{SORT[s]}</option>)}
-            </select>
-          </label>
-          <div className="flex shrink-0 gap-1 rounded-full bg-sunken p-1">
+          <Choice icon={ArrowDownWideNarrow} label={t("Ordenar por", "Sort by")} value={sort} on={sort !== "mine"} onChange={(v) => set({ sort: v })} options={SORTS.map((s) => [s, SORT[s]])} />
+          <IconButton icon={view === "list" ? Columns3 : List} label={view === "list" ? t("Ver en columnas", "Show as columns") : t("Ver en lista", "Show as a list")} onClick={() => set({ boardView: view === "list" ? "columns" : "list" })} className="h-10 w-10 border border-line bg-surface sm:hidden" />
+          <div className="flex shrink-0 gap-1 rounded-full bg-sunken p-1 max-sm:hidden">
             <IconButton icon={Columns3} label={t("Ver en columnas", "Show as columns")} aria-pressed={view === "columns"} active={view === "columns"} onClick={() => set({ boardView: "columns" })} className="!h-8 !w-8" />
             <IconButton icon={List} label={t("Ver en lista", "Show as a list")} aria-pressed={view === "list"} active={view === "list"} onClick={() => set({ boardView: "list" })} className="!h-8 !w-8" />
           </div>
@@ -82,20 +82,32 @@ export default function Board() {
           <Button size="sm" kind="primary" onClick={() => completeAll(finished)}>{finished.length === 1 ? t("Marcarla hecha", "Mark it done") : t("Marcarlas hechas", "Mark them done")}</Button>
         </div>
       )}
-      {query && !shown.length ? (
-        <Card className="!p-0"><Empty icon={SearchX} title={t(`Nada con “${query}”`, `Nothing matches “${query}”`)} action={<Button onClick={() => setQuery("")}>{t("Borrar búsqueda", "Clear search")}</Button>} /></Card>
-      ) : view === "list" ? (
+      {searching && !shown.length && !offBoard.length ? (
+        <Card className="!p-0"><Empty icon={SearchX} title={query ? t(`Nada con “${query}”`, `Nothing matches “${query}”`) : t("Nada en ese estado", "Nothing with that status")} action={<Button onClick={() => (setQuery(""), setStage("any"))}>{t("Ver todas", "Show all")}</Button>} /></Card>
+      ) : searching && !open.length && !offBoard.length ? null : view === "list" ? (
         <TaskList work={[...open, ...offBoard]} sort={sort} />
       ) : (
         <ColumnsView open={open} items={items} manual={sort === "mine"} only={priority === "all" ? null : priority} subject={subject} onMove={(id, to, before) => move(items.get(id)!.task!, to, before)} />
       )}
       {done.length > 0 && (
-        <Disclosure className="mt-7" title={<span className="font-semibold">{t("Hechas", "Done")} <span className="font-medium text-muted">{done.length}</span></span>}>
+        <Disclosure key={stage} open={stage !== "any"} className="mt-7" title={<span className="font-semibold">{t("Hechas", "Done")} <span className="font-medium text-muted">{done.length}</span></span>}>
           <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{done.map((w) => <li key={w.key} className="rounded-[18px] border border-line bg-surface/60 p-3.5 pl-4"><CardBody work={w} /></li>)}</ul>
-          <ConfirmButton className="mt-3" size="sm" ask={t("¿Borrarlas todas?", "Delete all of them?")} onConfirm={() => tasks.clearCompleted()}>{t("Borrar todas las hechas", "Delete all done tasks")}</ConfirmButton>
+          {whole && <ConfirmButton className="mt-3" size="sm" ask={t("¿Borrarlas todas?", "Delete all of them?")} onConfirm={() => tasks.clearCompleted()}>{t("Borrar todas las hechas", "Delete all done tasks")}</ConfirmButton>}
         </Disclosure>
       )}
     </>
+  );
+}
+
+/** A list to choose from. A phone has no room for the text, so there it is an icon: dark when something is chosen. */
+function Choice({ icon: I, label, value, on, options, onChange }: { icon: Icon; label: string; value: string; on: boolean; options: [value: string, name: string][]; onChange: (v: string) => void }) {
+  return (
+    <label title={label} className={cx("relative flex items-center gap-2 text-[13px] text-muted max-sm:h-10 max-sm:w-10 max-sm:justify-center max-sm:rounded-full max-sm:border max-sm:focus-within:ring-2 max-sm:focus-within:ring-ink", on ? "max-sm:border-ink max-sm:bg-ink max-sm:text-canvas" : "max-sm:border-line max-sm:bg-surface")}>
+      <I className="h-4 w-4" />
+      <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} className="field h-10 cursor-pointer !rounded-full !py-0 text-[13px] font-semibold max-sm:absolute max-sm:inset-0 max-sm:opacity-0 sm:!w-auto">
+        {options.map(([v, name]) => <option key={v} value={v}>{name}</option>)}
+      </select>
+    </label>
   );
 }
 

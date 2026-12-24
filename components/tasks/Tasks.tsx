@@ -27,7 +27,7 @@ export default function Tasks({ tab }: { tab: string | null }) {
       <TopBar title={t("Tareas", "Tasks")} sub={t(`${open} ${open === 1 ? "pendiente" : "pendientes"}, ${done} ${done === 1 ? "hecha" : "hechas"}`, `${open} open, ${done} done`)} />
       <div className="mb-4 flex items-center justify-between gap-3 sm:mb-5">
         <Segmented<Tab>
-          className="min-w-0"
+          className="min-w-0 max-[380px]:[&>*]:px-2.5"
           label={t("Sección", "Section")}
           value={on}
           onChange={(v) => go("tasks", v === "board" ? null : v)}

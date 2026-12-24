@@ -61,7 +61,7 @@ export function ChangeList({ changes, unreadAfter = Infinity, onOpen, showCourse
 
 export function NewsPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t, lang } = useT();
-  const { pulse, homework, reminders, subjects, now, edit } = useApp();
+  const { pulse, homework, reminders, subjects, now, about, show } = useApp();
   const { markRead } = pulse;
   const { acknowledge } = homework;
   // Read when it closes, so what is new still looks new while it is open.
@@ -87,7 +87,7 @@ export function NewsPanel({ open, onClose }: { open: boolean; onClose: () => voi
         <section className="mb-6">
           <h3 className="mb-1 text-[13px] font-semibold text-muted">{t("Tareas nuevas en tu tablero", "New on your board")}</h3>
           {homework.unseen.map((task) => (
-            <button key={task.id} type="button" onClick={() => (onClose(), edit(task))} className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-ctl px-2 py-2.5 text-left hover:bg-sunken">
+            <button key={task.id} type="button" onClick={() => (onClose(), show(about(task)))} className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-ctl px-2 py-2.5 text-left hover:bg-sunken">
               <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-sage text-sage-ink"><KanbanSquare className="h-4 w-4" /></span>
               <span className="min-w-0 flex-1">
                 <span className="block font-semibold leading-snug">{task.title}</span>

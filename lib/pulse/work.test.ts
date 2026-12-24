@@ -5,7 +5,8 @@ import { resolveCourse } from "../grades/resolve.ts";
 import type { Task } from "../types.ts";
 import { demoData } from "./demo.ts";
 import { linker } from "./link.ts";
-import { describeTask, isSettled, openWork } from "./work.ts";
+import { boardKey } from "./link.ts";
+import { describeTask, isAt, isSettled, openWork, STAGES, workOf, type Stage } from "./work.ts";
 
 const NOW = Date.parse("2026-11-01T12:00:00-05:00");
 const DAY = 86_400_000;
@@ -49,5 +50,45 @@ describe("open work", () => {
     assert.ok(openWork([], link, courses, NOW).every((w) => w.course!.id >= 9000));
     const later = NOW + 400 * DAY;
     assert.deepEqual(openWork([], setup(later).link, setup(later).courses, later), []);
+  });
+});
+
+describe("assignments", () => {
+  const { assignments } = data;
+  const all = Object.values(assignments);
+  const named = (courseId: number, title: string) => all.find((a) => a.courseId === courseId && a.title === title)!;
+  const { courses, byId } = setup(NOW);
+  const link = linker(Object.values(data.books), [], [], all);
+  const draft = named(9003, "Proyecto: Encuesta estudiantil");
+  const onBoard = task({ id: "p", title: "Mi proyecto", external_id: boardKey(data.books[9003], { cmid: draft.cmid, title: draft.title }, all), due_date: day(NOW + 24 * DAY) });
+  const of = (a: typeof draft, tasks: Task[] = [], known = assignments) => workOf(a, tasks, link, byId, NOW, known);
+
+  test("one is found on the board, in the gradebook or, if it has no grade, by itself", () => {
+    assert.deepEqual([of(draft, [onBoard]).task?.id, of(draft, [onBoard]).title], ["p", "Mi proyecto"]);
+    assert.deepEqual([of(draft).task, of(draft).item?.name], [null, draft.title]);
+    const loose = { ...draft, cmid: 777, title: "Sin nota" };
+    const w = of(loose, [onBoard], { ...assignments, 777: loose });
+    assert.deepEqual([w.task, w.item, w.title, w.course?.id, w.points], [null, null, "Sin nota", 9003, null]);
+  });
+
+  test("the ones without a grade also appear as work, once, while they can be done", () => {
+    const loose = (over: object) => ({ ...draft, cmid: 777, title: "Sin nota", ...over });
+    const listed = (a: typeof draft, tasks: Task[] = []) => openWork(tasks, linker(Object.values(data.books), [], [], [...all, a]), courses, NOW, { ...assignments, [a.cmid]: a }).filter((w) => w.cmid === a.cmid).length;
+    assert.equal(listed(loose({})), 1);
+    assert.equal(listed(loose({}), [task({ id: "s", title: "Sin nota", external_id: `moodle:${data.books[9003].code}:sin nota` })]), 1, "already a task: not twice");
+    assert.equal(listed(loose({ submission: { ...draft.submission!, status: "submitted" } })), 0);
+    assert.equal(listed(loose({ courseId: 8001 })), 0, "its course is over");
+    assert.equal(openWork([], link, courses, NOW, assignments).filter((w) => w.cmid === draft.cmid).length, 1, "graded ones come from the gradebook only");
+  });
+
+  test("looking by status", () => {
+    const stages = (w: ReturnType<typeof of>) => STAGES.filter((x: Stage) => isAt(x, w));
+    assert.deepEqual(stages(of(draft)), ["todo", "action", "draft"]);
+    assert.deepEqual(stages(of(named(9002, "Reporte 3: Interferencia"))), ["submitted"]);
+    assert.deepEqual(stages(of(named(9004, "Práctica 4: Archivos"))), ["graded"]);
+    assert.deepEqual(stages(of(named(9001, "Taller 3: Integración por partes"))), ["todo"]);
+    const late = { ...named(9001, "Taller 3: Integración por partes"), dueAt: NOW - DAY };
+    assert.deepEqual(stages(of(late, [], { ...assignments, [late.cmid]: late })), ["todo", "action"]);
+    assert.deepEqual(stages(describeTask(task({ title: "Comprar hojas" }), null, byId, NOW, assignments)), [], "personal tasks have no status in Moodle");
   });
 });

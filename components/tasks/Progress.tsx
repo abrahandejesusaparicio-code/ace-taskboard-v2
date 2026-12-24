@@ -25,7 +25,7 @@ function Bar({ label, color, tasks }: { label: string; color: string; tasks: Tas
 /** How the work is going: done against total, and what the next seven days hold. */
 export default function Progress() {
   const { t, lang } = usePrefs();
-  const { tasks: { tasks }, about, subjectOf, now, edit } = useApp();
+  const { tasks: { tasks }, about, subjectOf, now, show } = useApp();
   if (!tasks.length) return <Card className="!p-0"><Empty icon={CalendarCheck2} title={t("Aún no hay tareas que medir", "No tasks to measure yet")} /></Card>;
   const done = tasks.filter((x) => x.completed).length;
   const percent = Math.round((done / tasks.length) * 100);
@@ -69,7 +69,7 @@ export default function Progress() {
             {week.map(({ x, at, s }) => {
               return (
                 <li key={x.id}>
-                  <button type="button" onClick={() => edit(x)} className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-4 rounded-ctl px-2 py-3 text-left hover:bg-sunken">
+                  <button type="button" onClick={() => show(about(x))} className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-4 rounded-ctl px-2 py-3 text-left hover:bg-sunken">
                     <span className="w-10 shrink-0 text-center"><span className="block text-xs text-muted">{weekday(at!, lang, "short")}</span><span className="block text-xl font-semibold leading-tight tabular-nums">{new Date(at!).getDate()}</span></span>
                     <span className="h-9 w-[3px] shrink-0 rounded-full" style={{ background: s?.color ?? "rgb(var(--line))" }} />
                     <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{x.title}</span><span className="block truncate text-[13px] text-muted">{s?.name ?? t("Sin materia", "No subject")}, {clock(at!)}</span></span>

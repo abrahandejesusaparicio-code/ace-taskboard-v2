@@ -13,10 +13,11 @@ import { compareTerms } from "@/lib/grades/term.ts";
 import type { Gradebook } from "@/lib/grades/types.ts";
 import { notify } from "@/lib/notify";
 import { usePrefs } from "@/lib/prefs";
+import type { Assignment } from "@/lib/moodle/assignments.ts";
 import { linker, subjectFor, type ItemLink } from "@/lib/pulse/link.ts";
 import type { PulseData } from "@/lib/pulse/storage.ts";
 import { usePulse, type Pulse } from "@/lib/pulse/usePulse";
-import { describeTask, isSettled, openWork, type Work } from "@/lib/pulse/work.ts";
+import { describeTask, isSettled, openWork, workOf, type Work } from "@/lib/pulse/work.ts";
 import { DAYS, type ScheduleEntry } from "@/lib/scheduleTypes";
 import { place } from "@/lib/board.ts";
 import { SUBJECT_SWATCHES, type Priority, type Subject, type Task } from "@/lib/types";
@@ -27,6 +28,7 @@ import { useReminders } from "@/lib/useReminders";
 import { useSchedule } from "@/lib/useSchedule";
 import { useSubjects } from "@/lib/useSubjects";
 import { useTasks, type NewTaskOptions } from "@/lib/useTasks";
+import { draftFor } from "@/components/tasks/draft";
 import { describeStatus } from "./words";
 
 export interface Course {
@@ -82,6 +84,16 @@ interface App {
   edit: (task: Task) => void;
   create: (draft?: Draft) => void;
   closeEditor: () => void;
+  /** The number in Moodle of the assignment on screen. */
+  viewing: number | null;
+  view: (cmid: number | null) => void;
+  /** Opens a piece of work: its assignment if it has one, else its task, else a new task for it. */
+  show: (w: CourseWork) => void;
+  assignmentOf: (w: Pick<CourseWork, "cmid">) => Assignment | null;
+  /** The piece of work an assignment is, on the board or only in Moodle. */
+  workFor: (a: Assignment) => CourseWork;
+  /** Starts a task for something Moodle lists. */
+  toBoard: (w: Parameters<typeof draftFor>[0]) => void;
   move: (task: Task, to: Priority, before?: string | null) => void;
   offline: boolean;
 }
@@ -166,9 +178,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const term = courses.find((c) => c.running)?.term ?? terms[0] ?? null;
   const current = useMemo(() => courses.filter((c) => c.term === term), [courses, term]);
   const byId = useMemo(() => new Map(courses.map((c) => [c.id, c])), [courses]);
-  const link = useMemo(() => linker(Object.values(data.books), subjects.subjects, schedule.courses), [data.books, subjects.subjects, schedule.courses]);
-  const work = useMemo(() => openWork(tasks.tasks, link, courses, now), [tasks.tasks, link, courses, now]);
-  const about = useCallback((task: Task) => describeTask(task, link(task), byId, now), [link, byId, now]);
+  const { assignments } = data;
+  const link = useMemo(() => linker(Object.values(data.books), subjects.subjects, schedule.courses, Object.values(assignments)), [data.books, assignments, subjects.subjects, schedule.courses]);
+  const work = useMemo(() => openWork(tasks.tasks, link, courses, now, assignments), [tasks.tasks, link, courses, now, assignments]);
+  const about = useCallback((task: Task) => describeTask(task, link(task), byId, now, assignments), [link, byId, now, assignments]);
+  const assignmentOf = useCallback((w: Pick<CourseWork, "cmid">) => (w.cmid == null ? null : (assignments[w.cmid] ?? null)), [assignments]);
+  const workFor = useCallback((a: Assignment) => workOf(a, tasks.tasks, link, byId, now, assignments), [tasks.tasks, link, byId, now, assignments]);
   const pending = useMemo(() => tasks.tasks.filter((task) => !isSettled(about(task))), [tasks.tasks, about]);
   const reminders = useReminders(pending, t);
 
@@ -234,9 +249,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const edit = useCallback((task: Task) => (setEditor({ id: task.id }), acknowledge([task.id])), [acknowledge]);
   const create = useCallback((d: Draft = {}) => setEditor({ draft: d }), []);
   const closeEditor = useCallback(() => setEditor(null), []);
+  const toBoard = useCallback((w: Parameters<typeof draftFor>[0]) => create(draftFor(w, Object.values(assignments))), [create, assignments]);
+  const [viewing, view] = useState<number | null>(null);
+  const show = useCallback(
+    (w: CourseWork) => {
+      if (!assignmentOf(w)) return w.task ? edit(w.task) : toBoard(w);
+      if (w.task) acknowledge([w.task.id]);
+      view(w.cmid);
+    },
+    [assignmentOf, edit, toBoard, acknowledge],
+  );
   const course = useCallback((id: number | string | null) => (id == null ? null : (byId.get(Number(id)) ?? null)), [byId]);
 
-  const value: App = { now, tasks, subjects, schedule, pulse, courses, course, term, terms, current, work, about, link, subjectOf, colorOf, classesOn, heldOn, board, homework, reminders, complete, completeAll, remove, editing, draft, edit, create, closeEditor, move, offline: isOffline(tasks.error) };
+  const value: App = { now, tasks, subjects, schedule, pulse, courses, course, term, terms, current, work, about, link, subjectOf, colorOf, classesOn, heldOn, board, homework, reminders, complete, completeAll, remove, editing, draft, edit, create, closeEditor, viewing, view, show, assignmentOf, workFor, toBoard, move, offline: isOffline(tasks.error) };
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 

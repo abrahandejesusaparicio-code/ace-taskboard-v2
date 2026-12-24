@@ -2,7 +2,7 @@
 
 // Pieces that several screens show the same way.
 
-import { ArrowUpRight, Check, CircleAlert, Clock, Scale, SlidersHorizontal } from "lucide-react";
+import { ArrowUpRight, Check, CircleAlert, Clock, PenLine, RotateCcw, Scale, SlidersHorizontal } from "lucide-react";
 import { Button, cx, Dot, LinkButton, Pill, type Icon, type Tone } from "@/components/ui";
 import { grade, needed, points } from "@/lib/grades/describe.ts";
 import { useT } from "@/lib/prefs";
@@ -74,8 +74,9 @@ export function DueText({ at, done, className }: { at: number | null; done?: boo
   );
 }
 
-/** Why something is on top, in two words. */
+/** What stands out about something, in two words. Work left halfway matters more than why it is on top. */
 export function reason(w: CourseWork, t: T): { label: string; tone: Tone; icon: Icon } | null {
+  if (w.handin === "draft" || w.handin === "reopened") return halfway(w.handin, t);
   switch (w.rank.because) {
     case "overdue": return { label: t("Vencida", "Overdue"), tone: "terracotta", icon: CircleAlert };
     case "due": return w.rank.urgency >= 0.55 ? { label: t("Vence pronto", "Due soon"), tone: "peach", icon: Clock } : null;
@@ -84,6 +85,8 @@ export function reason(w: CourseWork, t: T): { label: string; tone: Tone; icon: 
     default: return null;
   }
 }
+
+export const halfway = (as: "draft" | "reopened", t: T) => (as === "draft" ? { label: t("Borrador sin enviar", "Draft, not sent"), tone: "peach" as Tone, icon: PenLine as Icon } : { label: t("Abierta otra vez", "Open again"), tone: "peach" as Tone, icon: RotateCcw as Icon });
 
 /**
  * The score one activity needs if everything else goes as usual. When not even a 100 here
@@ -103,7 +106,7 @@ export function neededText(w: Pick<CourseWork, "needed" | "course">, t: T): { va
 
 export function WorkCard({ work: w, className }: { work: CourseWork; className?: string }) {
   const { t, lang } = useT();
-  const { now, complete, edit, subjectOf } = useApp();
+  const { now, complete, show, assignmentOf, subjectOf } = useApp();
   const subject = subjectOf(w);
   const why = reason(w, t);
   const url = w.item?.item?.url;
@@ -116,7 +119,7 @@ export function WorkCard({ work: w, className }: { work: CourseWork; className?:
         {why && <Pill tone={why.tone} icon={why.icon}>{why.label}</Pill>}
       </div>
       <h3 className="mt-2 text-base leading-snug">
-        {w.task ? <button type="button" onClick={() => edit(w.task!)} className="text-left underline-offset-4 hover:underline">{w.title}</button> : w.title}
+        {w.task || assignmentOf(w) ? <button type="button" onClick={() => show(w)} className="text-left underline-offset-4 hover:underline">{w.title}</button> : w.title}
       </h3>
       <dl className={cx("mt-3 grid gap-3 border-t border-line pt-3 text-sm", w.points != null && "grid-cols-[1.4fr_1fr_1fr]")}>
         <div className="min-w-0"><dt className="text-[12.5px] text-muted">{t("Entrega", "Due")}</dt><dd className="font-semibold leading-snug first-letter:uppercase">{w.dueAt ? dueText(w.dueAt, lang, now) : t("Sin fecha", "No date")}</dd></div>

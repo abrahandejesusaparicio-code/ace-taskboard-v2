@@ -8,7 +8,6 @@ import { BUCKETS, bucketOf, type Bucket, type Sort } from "@/lib/board.ts";
 import { points } from "@/lib/grades/describe.ts";
 import { useT } from "@/lib/prefs";
 import { href } from "@/lib/route";
-import { draftFor } from "./draft";
 
 /** Everything in one order, with what each thing is worth next to it. */
 export default function TaskList({ work, sort }: { work: CourseWork[]; sort: Sort }) {
@@ -38,7 +37,7 @@ export default function TaskList({ work, sort }: { work: CourseWork[]; sort: Sor
 
 function Row({ work: w }: { work: CourseWork }) {
   const { t, lang } = useT();
-  const { complete, edit, create, subjectOf } = useApp();
+  const { complete, show, assignmentOf, toBoard, subjectOf } = useApp();
   const why = reason(w, t);
   const need = neededText(w, t);
   const url = w.item?.item?.url;
@@ -48,11 +47,11 @@ function Row({ work: w }: { work: CourseWork }) {
       {w.task ? (
         <CheckBox on={w.task.completed} onChange={(on) => complete(w.task!, on)} label={t(`Marcar hecha: ${w.title}`, `Mark as done: ${w.title}`)} color={PRIORITY[w.task.priority].color} className="self-start lg:self-center" />
       ) : (
-        <button type="button" onClick={() => create(draftFor(w))} title={t("Agregar al tablero", "Add to the board")} aria-label={t(`Agregar al tablero: ${w.title}`, `Add to the board: ${w.title}`)} className="grid h-7 w-7 place-items-center self-start rounded-full border border-dashed border-muted/60 text-muted hover:border-ink hover:text-ink lg:self-center"><Plus className="h-4 w-4" /></button>
+        <button type="button" onClick={() => toBoard(w)} title={t("Agregar al tablero", "Add to the board")} aria-label={t(`Agregar al tablero: ${w.title}`, `Add to the board: ${w.title}`)} className="grid h-7 w-7 place-items-center self-start rounded-full border border-dashed border-muted/60 text-muted hover:border-ink hover:text-ink lg:self-center"><Plus className="h-4 w-4" /></button>
       )}
       <div className="min-w-0">
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          {w.task ? <button type="button" onClick={() => edit(w.task!)} className="text-left font-semibold leading-snug underline-offset-4 [overflow-wrap:anywhere] hover:underline">{w.title}</button> : <span className="font-semibold leading-snug">{w.title}</span>}
+          {w.task || assignmentOf(w) ? <button type="button" onClick={() => show(w)} className="text-left font-semibold leading-snug underline-offset-4 [overflow-wrap:anywhere] hover:underline">{w.title}</button> : <span className="font-semibold leading-snug">{w.title}</span>}
           {why && <Pill tone={why.tone} icon={why.icon}>{why.label}</Pill>}
         </p>
         <p className="mt-0.5 flex flex-wrap items-center gap-x-2.5 text-[13px] text-muted">

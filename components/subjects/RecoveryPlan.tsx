@@ -5,17 +5,18 @@ import { neededText, reason } from "@/components/app/parts";
 import { useApp, type Course } from "@/components/app/state";
 import { countKind, KIND } from "@/components/app/words";
 import { Card, LinkButton, NumberField, Pill } from "@/components/ui";
-import { draftFor } from "@/components/tasks/draft";
 import { grade, needed, points } from "@/lib/grades/describe.ts";
 import { recovery, type Step } from "@/lib/grades/recovery.ts";
+import { describeItem } from "@/lib/pulse/work.ts";
 import { usePrefs } from "@/lib/prefs";
 import { href } from "@/lib/route";
+import type { Task } from "@/lib/types";
 import { dueText } from "@/lib/when.ts";
 
 /** What can still move the grade, what to do first and what each thing takes. */
 export default function RecoveryPlan({ course: c }: { course: Course }) {
   const { t, lang } = usePrefs();
-  const { pulse, now, tasks, link, edit } = useApp();
+  const { pulse, now, tasks, link } = useApp();
   const { a } = c;
   const plan = recovery(a, pulse.data.effort, now);
   if (!plan.steps.length && !a.retakes.length) return null;
@@ -40,7 +41,7 @@ export default function RecoveryPlan({ course: c }: { course: Course }) {
         <LinkButton size="sm" kind="sim" icon={SlidersHorizontal} href={href("simulator", c.id)}>{t("Probar notas", "Try scores")}</LinkButton>
       </div>
       <ol className="mt-4 divide-y divide-line">
-        {plan.steps.map((s) => <Row key={s.item.id} step={s} course={c} most={most} task={onBoard.get(s.item.id) ?? null} onEdit={edit} />)}
+        {plan.steps.map((s) => <Row key={s.item.id} step={s} course={c} most={most} task={onBoard.get(s.item.id) ?? null} />)}
       </ol>
       {a.retakes.length > 0 && (
         <div className="mt-5 rounded-[18px] bg-sage p-4 text-sage-ink">
@@ -60,11 +61,11 @@ export default function RecoveryPlan({ course: c }: { course: Course }) {
   );
 }
 
-function Row({ step: s, course: c, most, task, onEdit }: { step: Step; course: Course; most: number; task: import("@/lib/types").Task | null; onEdit: (t: import("@/lib/types").Task) => void }) {
+function Row({ step: s, course: c, most, task }: { step: Step; course: Course; most: number; task: Task | null }) {
   const { t, lang } = usePrefs();
-  const { pulse, now, create } = useApp();
+  const { pulse, now, about, show, toBoard, assignmentOf } = useApp();
   const I = KIND[s.kind].icon;
-  const work = { title: s.item.name, course: c, item: s.item, dueAt: s.item.dueAt, points: s.points, needed: s.needed, rank: s.rank } as Parameters<typeof reason>[0];
+  const work = task ? about(task) : describeItem(c, s.item, now, pulse.data.assignments);
   const need = neededText({ needed: s.needed, course: c }, t);
   const why = reason(work, t);
   const url = s.item.item?.url;
@@ -74,7 +75,7 @@ function Row({ step: s, course: c, most, task, onEdit }: { step: Step; course: C
       <span className="grid h-10 w-10 place-items-center rounded-ctl bg-sunken text-soft"><I className="h-5 w-5" strokeWidth={1.8} /></span>
       <div className="min-w-0">
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          {task ? <button type="button" onClick={() => onEdit(task)} className="text-left font-semibold leading-snug underline-offset-4 hover:underline">{s.item.name}</button> : <span className="font-semibold leading-snug">{s.item.name}</span>}
+          {task || assignmentOf(work) ? <button type="button" onClick={() => show(work)} className="text-left font-semibold leading-snug underline-offset-4 hover:underline">{s.item.name}</button> : <span className="font-semibold leading-snug">{s.item.name}</span>}
           {why && <Pill tone={why.tone} icon={why.icon}>{why.label}</Pill>}
           {s.bestReturn && <Pill tone="sage" icon={Zap} title={t(`${points(s.perHour!)} puntos por hora`, `${points(s.perHour!)} points per hour`)}>{t("Rinde más", "Best return")}</Pill>}
         </p>
@@ -83,7 +84,7 @@ function Row({ step: s, course: c, most, task, onEdit }: { step: Step; course: C
           <label className="inline-flex items-center gap-1.5">
             {t("Me toma", "Takes me")} <NumberField value={pulse.data.effort[s.item.id] ?? null} onValue={(v) => pulse.setEffort(s.item.id, v)} max={200} digits={1} placeholder="–" aria-label={t(`Horas que te toma ${s.item.name}`, `Hours ${s.item.name} takes you`)} className="!w-14 !rounded-lg !px-2 !py-1 text-[13px]" /> {t("horas", "hours")}
           </label>
-          {!task && s.item.item && <button type="button" onClick={() => create(draftFor({ title: s.item.name, course: c, item: s.item, dueAt: s.item.dueAt, points: s.points }))} className="inline-flex items-center gap-1 font-semibold text-soft underline-offset-4 hover:underline"><Plus className="h-3.5 w-3.5" />{t("Al tablero", "To the board")}</button>}
+          {!task && s.item.item && <button type="button" onClick={() => toBoard(work)} className="inline-flex items-center gap-1 font-semibold text-soft underline-offset-4 hover:underline"><Plus className="h-3.5 w-3.5" />{t("Al tablero", "To the board")}</button>}
           {url && <a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold text-soft underline-offset-4 hover:underline"><ArrowUpRight className="h-3.5 w-3.5" />Moodle</a>}
         </div>
       </div>

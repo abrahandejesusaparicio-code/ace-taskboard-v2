@@ -8,6 +8,9 @@ import { disk } from "../disk.ts";
 import type { Change } from "../grades/history.ts";
 import type { Scenario } from "../grades/simulate.ts";
 import type { CourseOverrides, GradePolicy } from "../grades/types.ts";
+import { readAssignment } from "../moodle/assignments.ts";
+import { forgetFiles } from "../moodle/openFile.ts";
+import { isAuthError, runner } from "../moodle/run.ts";
 import { answerMoodle, moodleConnected, MOODLE_ACCESS, readMoodle } from "../moodle/transport.ts";
 import { invoke } from "../native";
 import { supabase } from "../supabaseClient";
@@ -16,7 +19,7 @@ import { demoData, demoRun } from "./demo.ts";
 import { DEMO } from "./demoFlag.ts";
 import { sessionOf } from "./session.ts";
 import { asideKeys, emptyData, loadData, makeBackup, mergeBackup, saveData, type PulseData } from "./storage.ts";
-import { applySync, autoSyncDue, runSync } from "./sync.ts";
+import { applyAssignment, applySync, autoSyncDue, runSync } from "./sync.ts";
 
 const SPACE = DEMO ? "pulse.demo" : "pulse.v1";
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -94,6 +97,35 @@ export function usePulse({ onNews }: { onNews: (news: Change[], data: PulseData)
     [update],
   );
 
+  /** Asks Moodle about one assignment again. It fails out loud, and then the last copy stays. */
+  const reading = useRef(new Map<number, Promise<void>>());
+  const refreshAssignment = useCallback(
+    (cmid: number): Promise<void> => {
+      const was = current.current.assignments[cmid];
+      const on = reading.current.get(cmid);
+      if (on || !was) return on ?? Promise.resolve();
+      const ask = async () => {
+        const at = Date.now();
+        try {
+          const fresh = DEMO ? (await wait(450), { ...was, readAt: at, submission: was.submission && { ...was.submission, readAt: at } }) : await readAssignment(runner(readMoodle), was, at);
+          update((d) => applyAssignment(d, fresh, Date.now()));
+          // Handed in somewhere else, GFROG Scan or Moodle's page: the board has to know too.
+          if (fresh.submission?.status === "submitted" && was.submission?.status !== "submitted") sync();
+        } catch (e) {
+          if (isAuthError(e)) {
+            update((d) => ({ ...d, sync: { ...d.sync, grades: { ...d.sync.grades, auth: true } } }));
+            setConnected(false);
+          }
+          throw e;
+        }
+      };
+      const run = ask().finally(() => reading.current.delete(cmid));
+      reading.current.set(cmid, run);
+      return run;
+    },
+    [update, sync],
+  );
+
   // By itself: always in the native app; in development only after a first sync by hand.
   const auto = ready && !DEMO && connected === true && (MOODLE_ACCESS === "app" || data.sync.grades.at != null);
   useEffect(() => {
@@ -148,6 +180,7 @@ export function usePulse({ onNews }: { onNews: (news: Change[], data: PulseData)
       forget: () => {
         failures.current = 0;
         for (const k of asideKeys(SPACE, disk.keys())) disk.removeItem(k);
+        forgetFiles();
         update(emptyData);
       },
       login: async (username: string, password: string) => {
@@ -169,7 +202,7 @@ export function usePulse({ onNews }: { onNews: (news: Change[], data: PulseData)
   );
 
   const access = DEMO ? ("demo" as const) : MOODLE_ACCESS;
-  return { data, ready, saved, syncing, progress, connected, access, session: sessionOf({ access, connected, grades: data.sync.grades }), sync, ...actions };
+  return { data, ready, saved, syncing, progress, connected, access, session: sessionOf({ access, connected, grades: data.sync.grades }), sync, refreshAssignment, ...actions };
 }
 
 export type Pulse = ReturnType<typeof usePulse>;

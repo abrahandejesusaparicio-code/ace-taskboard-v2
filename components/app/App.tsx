@@ -19,6 +19,7 @@ const Simulator = later(() => import("@/components/simulator/Simulator"));
 const Calendar = later(() => import("@/components/calendar/Calendar"));
 const Series = later(() => import("@/components/series/SeriesView"));
 const Settings = later(() => import("@/components/settings/Settings"));
+const AssignmentPanel = later(() => import("@/components/assignment/AssignmentPanel"));
 
 function Screen() {
   const { view, id, sub } = useRoute();
@@ -51,6 +52,7 @@ export default function App({ onReady }: { onReady: () => void }) {
         <ToastProvider>
           <AppProvider>
             <Shell><Screens /></Shell>
+            <AssignmentPanel />
             <TaskEditor />
           </AppProvider>
         </ToastProvider>
