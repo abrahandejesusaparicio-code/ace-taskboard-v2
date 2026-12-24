@@ -44,6 +44,7 @@ class MainActivity : TauriActivity() {
     webView.setBackgroundColor(canvas)
     webView.addJavascriptInterface(Bars(), "AceBars")
     webView.addJavascriptInterface(Disk(this), "AceDisk")
+    webView.addJavascriptInterface(Files(this), "AceFiles")
     // Newer web engines read the bars and the keyboard by themselves, older ones don't. Doing it here works in all.
     ViewCompat.setOnApplyWindowInsetsListener(findViewById(android.R.id.content)) { content: View, insets ->
       val keyboard = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom

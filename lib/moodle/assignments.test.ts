@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { describe, test } from "node:test";
 import type { Gradebook, GradeItem } from "../grades/types.ts";
 import type { Caller } from "../sorter/moodleSource.ts";
 import { activityOf, AssignmentGoneError, assignmentState, deadlines, handedLate, newest, readAssignment, takesChanges, toAssignment, toSubmission, withActivity, type Assignment } from "./assignments.ts";
-import { canOpen, extension, fileAt, fileKind, isMoodleFile, sizeText, toFiles } from "./files.ts";
+import { canOpen, extension, fileAt, fileKind, isMoodleFile, OPENABLE, sizeText, toFiles } from "./files.ts";
 
 const NOW = Date.parse("2026-11-01T12:00:00-05:00");
 const HOUR = 3_600_000;
@@ -157,6 +158,11 @@ describe("files", () => {
     assert.deepEqual(["a.pdf", "a.docx", "a.xlsx", "a.pptx", "a.JPG", "a.zip", "a.exe"].map(fileKind), ["pdf", "text", "sheet", "slides", "image", "archive", "other"]);
     for (const yes of ["a.pdf", "a.docx", "a.zip", "a.png"]) assert.ok(canOpen(yes), yes);
     for (const no of ["a.exe", "a.sh", "a.html", "a.svg", "a.docm", "a.jar", "a.desktop", "a.apk", "a.js", "sin", "a.pdf.exe"]) assert.equal(canOpen(no), false, no);
+  });
+
+  test("the native app opens the same kinds", () => {
+    const rust = readFileSync(new URL("../../src-tauri/src/files.rs", import.meta.url), "utf8").match(/OPENABLE: &\[&str\] = &\[([^\]]*)\]/)![1];
+    assert.deepEqual([...rust.matchAll(/"([^"]+)"/g)].map((m) => m[1]), OPENABLE);
   });
 
   test("sizes the way Moodle counts them", () => {

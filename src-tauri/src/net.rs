@@ -34,7 +34,7 @@ fn agent(pinned: bool, ua: &str, secs: u64) -> ureq::Agent {
 }
 
 /// Pinned chain first, then the standard roots in case ULatina ever changes provider.
-fn moodle_agents() -> &'static [ureq::Agent] {
+pub fn moodle_agents() -> &'static [ureq::Agent] {
     static A: OnceLock<Vec<ureq::Agent>> = OnceLock::new();
     A.get_or_init(|| vec![agent(true, "MoodleMobile", 60), agent(false, "MoodleMobile", 60)])
 }

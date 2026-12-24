@@ -1,3 +1,4 @@
+mod files;
 mod net;
 
 use std::io::Write;
@@ -66,6 +67,60 @@ async fn save_file(app: tauri::AppHandle, name: String, text: String) -> Result<
   .await
 }
 
+/// Where the copies of Moodle's files are. On Android, Files.kt opens them from there.
+fn copies(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
+  Ok(app.path().app_cache_dir().map_err(|e| e.to_string())?.join("moodle"))
+}
+
+/// Opens a file of Moodle's with the computer's own app. On Android it answers where the
+/// copy is, and the page asks Files.kt to open it.
+#[tauri::command]
+async fn moodle_open(app: tauri::AppHandle, file: files::Wanted) -> Result<Option<String>, String> {
+  if !files::can_open(&file.name) {
+    return Err("Ese tipo de archivo solo se puede guardar.".into());
+  }
+  let (p, root) = (paths(&app)?, copies(&app)?);
+  blocking(move || {
+    let copy = files::fetch(&p, &root, &file)?;
+    if cfg!(target_os = "android") {
+      return Ok(copy.strip_prefix(&root).ok().map(|c| c.to_string_lossy().into_owned()));
+    }
+    app.opener().open_path(copy.to_string_lossy(), None::<&str>).map_err(|e| e.to_string())?;
+    Ok(None)
+  })
+  .await
+}
+
+/// Saves a file of Moodle's wherever the student says. None when they change their mind.
+#[tauri::command]
+async fn moodle_save(app: tauri::AppHandle, file: files::Wanted) -> Result<Option<String>, String> {
+  let (p, root) = (paths(&app)?, copies(&app)?);
+  blocking(move || {
+    let copy = files::fetch(&p, &root, &file)?;
+    let name = copy.file_name().unwrap_or_default().to_string_lossy();
+    let Some(target) = app.dialog().file().set_file_name(name).blocking_save_file() else { return Ok(None) };
+    let mut how = OpenOptions::new();
+    how.write(true).create(true).truncate(true);
+    let mut to = app.fs().open(target.clone(), how).map_err(|e| e.to_string())?;
+    std::fs::File::open(&copy).and_then(|mut from| std::io::copy(&mut from, &mut to)).map_err(|e| e.to_string())?;
+    Ok(Some(target.to_string()))
+  })
+  .await
+}
+
+/// A picture inside a teacher's text.
+#[tauri::command]
+async fn moodle_picture(app: tauri::AppHandle, file: files::Wanted) -> Result<tauri::ipc::Response, String> {
+  let (p, root) = (paths(&app)?, copies(&app)?);
+  blocking(move || files::picture(&p, &root, &file).map(tauri::ipc::Response::new)).await
+}
+
+#[tauri::command]
+async fn moodle_forget_files(app: tauri::AppHandle) -> Result<(), String> {
+  let root = copies(&app)?;
+  blocking(move || files::forget(&root)).await
+}
+
 /// Moodle and the other sites open in the browser, never inside the app.
 #[tauri::command]
 async fn open_link(app: tauri::AppHandle, url: String) -> Result<(), String> {
@@ -126,7 +181,7 @@ pub fn run() {
     .plugin(tauri_plugin_dialog::init())
     .plugin(tauri_plugin_fs::init())
     .plugin(tauri_plugin_opener::Builder::new().open_js_links_on_click(false).build())
-    .invoke_handler(tauri::generate_handler![moodle_connected, moodle_login, moodle_logout, moodle_rest, moodle_survey, backend_post, save_file, open_link, look, notice])
+    .invoke_handler(tauri::generate_handler![moodle_connected, moodle_login, moodle_logout, moodle_rest, moodle_survey, moodle_open, moodle_save, moodle_picture, moodle_forget_files, backend_post, save_file, open_link, look, notice])
     .setup(|app| {
       if cfg!(debug_assertions) {
         app.handle().plugin(

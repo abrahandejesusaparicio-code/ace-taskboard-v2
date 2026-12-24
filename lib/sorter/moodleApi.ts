@@ -28,25 +28,32 @@ export function moodleToken(): string {
   }
 }
 
-export async function call<T = any>(token: string, fn: string, params: Params = {}): Promise<T> {
-  const pairs: [string, string][] = [["wstoken", token], ["wsfunction", fn], ["moodlewsrestformat", "json"]];
-  flatten("", params, pairs);
-  const body = new URLSearchParams(pairs).toString();
-  const text = await new Promise<string>((resolve, reject) => {
-    const req = https.request(
-      `${SITE}/webservice/rest/server.php`,
-      { method: "POST", ca: CA, timeout: 60_000, headers: { "content-type": "application/x-www-form-urlencoded", "content-length": Buffer.byteLength(body), "user-agent": "MoodleMobile" } },
-      (res) => {
-        let data = "";
-        res.setEncoding("utf8");
-        res.on("data", (c) => (data += c));
-        res.on("end", () => resolve(data));
-      },
-    );
+function post(url: string, body: string): Promise<{ status: number; type: string; body: Buffer }> {
+  return new Promise((resolve, reject) => {
+    const req = https.request(url, { method: "POST", ca: CA, timeout: 60_000, headers: { "content-type": "application/x-www-form-urlencoded", "content-length": Buffer.byteLength(body), "user-agent": "MoodleMobile" } }, (res) => {
+      const parts: Buffer[] = [];
+      res.on("data", (part: Buffer) => parts.push(part));
+      res.on("end", () => resolve({ status: res.statusCode ?? 0, type: res.headers["content-type"] ?? "application/octet-stream", body: Buffer.concat(parts) }));
+      res.on("error", reject);
+    });
     req.on("timeout", () => req.destroy(new Error("Moodle no respondió a tiempo")));
     req.on("error", reject);
     req.end(body);
   });
+}
+
+/** A file of Moodle's, for development. The app does this in src-tauri/src/files.rs. */
+export async function moodleFile(token: string, url: string) {
+  const answer = await post(url, new URLSearchParams({ token }).toString());
+  if (answer.type.startsWith("application/json") && answer.body.includes('"errorcode"')) checkMoodle("archivo", JSON.parse(answer.body.toString("utf8")));
+  if (answer.status !== 200) throw new Error(`Moodle no dio el archivo (respuesta ${answer.status}).`);
+  return answer;
+}
+
+export async function call<T = any>(token: string, fn: string, params: Params = {}): Promise<T> {
+  const pairs: [string, string][] = [["wstoken", token], ["wsfunction", fn], ["moodlewsrestformat", "json"]];
+  flatten("", params, pairs);
+  const text = (await post(`${SITE}/webservice/rest/server.php`, new URLSearchParams(pairs).toString())).body.toString("utf8");
   let json: any;
   try {
     json = JSON.parse(text);

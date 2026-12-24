@@ -1,20 +1,11 @@
 import { isRead, isSurvey } from "@/lib/moodle/functions.ts";
+import { refuse } from "@/lib/moodle/local.ts";
 import { call, moodleToken } from "@/lib/sorter/moodleApi.ts";
 
 // Development stand-in for the native app's `moodle_rest` and `moodle_survey` commands,
-// with the same lists of allowed functions. It uses the session saved on this computer, so
-// it only answers this computer and this page; in production it does not exist.
+// with the same lists of allowed functions.
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
-
-function refuse(req: Request): Response | null {
-  if (process.env.NODE_ENV === "production") return new Response("Not found", { status: 404 });
-  const from = req.headers.get("sec-fetch-site");
-  if (!LOCAL.test(req.headers.get("host") ?? "") || (from != null && from !== "same-origin")) return new Response("Forbidden", { status: 403 });
-  return null;
-}
 
 export async function GET(req: Request) {
   const no = refuse(req);
