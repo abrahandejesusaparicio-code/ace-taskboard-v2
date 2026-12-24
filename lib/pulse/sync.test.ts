@@ -5,9 +5,9 @@ import { analyze } from "../grades/analyze.ts";
 import { resolveCourse } from "../grades/resolve.ts";
 import type { Caller } from "../sorter/moodleSource.ts";
 import { demoData, demoRun, demoTables } from "./demo.ts";
-import { linker, subjectFor } from "./link.ts";
+import { boardKey, linker, subjectFor } from "./link.ts";
 import { emptyData, type PulseData } from "./storage.ts";
-import { applySync, autoSyncDue, runSync, type Outcome } from "./sync.ts";
+import { applyAssignment, applySync, autoSyncDue, runSync, type Outcome } from "./sync.ts";
 
 const NOW = Date.parse("2026-11-01T12:00:00-05:00");
 const HOUR = 3_600_000;
@@ -62,8 +62,8 @@ describe("one sync for everything", () => {
   test("the board's task finds its own grade item", async () => {
     const { out, store } = await run(emptyData());
     const { data } = applySync(emptyData(), out);
-    const link = linker(Object.values(data.books), [], []);
-    assert.deepEqual(link((await store.all("tasks"))[0] as never), { courseId: 50, itemId: "1" });
+    const link = linker(Object.values(data.books), [], [], Object.values(data.assignments));
+    assert.deepEqual(link((await store.all("tasks"))[0] as never), { courseId: 50, itemId: "1", cmid: 900 });
   });
 
   test("a second run brings only what changed, and knows when it was first seen", async () => {
@@ -118,6 +118,43 @@ describe("one sync for everything", () => {
   });
 });
 
+describe("assignments in the sync", () => {
+  const DUE = Math.floor(NOW / 1000) + 86_400;
+  test("come with the grades, with what was handed in", async () => {
+    const { data } = applySync(emptyData(), (await run(emptyData())).out);
+    const a = data.assignments[900];
+    assert.deepEqual([a.id, a.courseId, a.title, a.dueAt, a.submission?.status], [5, 50, "Taller 1", DUE * 1000, "new"]);
+  });
+
+  test("a failed read keeps what was known, whole or in part", async () => {
+    const first = applySync(emptyData(), (await run(emptyData())).out).data;
+    for (const fn of ["mod_assign_get_assignments", "mod_assign_get_submission_status"]) {
+      const { data } = applySync(first, (await run(first, moodle({ [fn]: `${fn}: caído` }), undefined, NOW + HOUR)).out);
+      assert.equal(data.assignments[900].submission?.readAt, NOW, fn);
+      assert.equal(data.sync.grades.state, "partial", fn);
+    }
+  });
+
+  test("what was read by itself during a run is newer than the run", async () => {
+    const first = applySync(emptyData(), (await run(emptyData())).out).data;
+    const { out } = await run(first, undefined, undefined, NOW + HOUR);
+    const was = first.assignments[900];
+    const handed = { ...was, readAt: NOW + 2 * HOUR, submission: { ...was.submission!, status: "submitted" as const, readAt: NOW + 2 * HOUR } };
+    const opened = applyAssignment(first, handed, NOW + 2 * HOUR);
+    assert.equal(opened.books[50].items[0].submitted, true);
+    const { data, news } = applySync(opened, out);
+    assert.deepEqual([data.assignments[900].submission?.status, data.books[50].items[0].submitted], ["submitted", true]);
+    assert.deepEqual(news, []);
+  });
+
+  test("one the teacher took away goes with the next read; other courses' stay", async () => {
+    const first = applySync(emptyData(), (await run(emptyData())).out).data;
+    const more = { ...first, assignments: { ...first.assignments, 901: { ...first.assignments[900], cmid: 901 }, 77: { ...first.assignments[900], cmid: 77, courseId: 8 } } };
+    const { data } = applySync(more, (await run(more, undefined, undefined, NOW + HOUR)).out);
+    assert.deepEqual(Object.keys(data.assignments).sort(), ["77", "900"]);
+  });
+});
+
 describe("the demo sync", () => {
   test("goes through the same door and brings one grade each time, then nothing", () => {
     let data = demoData(NOW);
@@ -147,7 +184,7 @@ describe("linking", () => {
   test("a task typed by hand is recognized by its subject and title", () => {
     const link = linker(Object.values(data.books), subjects, []);
     assert.equal(link({ title: "taller 3 integracion por partes", subject_id: "s9001" })?.courseId, 9001);
-    assert.deepEqual(link({ title: "Taller 3: Integración por partes", subject_id: "s9002" }), { courseId: 9002, itemId: null }, "the course is known, the activity isn't guessed");
+    assert.deepEqual(link({ title: "Taller 3: Integración por partes", subject_id: "s9002" }), { courseId: 9002, itemId: null, cmid: null }, "the course is known, the activity isn't guessed");
     assert.equal(link({ title: "Taller 3: Integración por partes", subject_id: null }), null);
   });
 
@@ -168,13 +205,43 @@ describe("linking", () => {
   test("two activities with the same name are left alone rather than guessed", () => {
     const b = structuredClone(data.books[9001]);
     b.items[1].name = b.items[0].name;
-    assert.equal(linker([b], subjects, [])({ title: b.items[0].name, subject_id: "s9001" })?.itemId, null);
+    b.items[1].dueAt = NOW;
+    const link = linker([b], subjects, []);
+    const typed = { title: b.items[0].name, subject_id: "s9001" };
+    assert.equal(link(typed)?.itemId, null);
+    assert.equal(link({ ...typed, due_date: "2026-11-01" })?.itemId, b.items[1].id, "unless the date says which");
+  });
+
+  test("a task that names its activity is that one, graded or not", () => {
+    const [book] = Object.values(data.books).filter((b) => b.courseId === 9003);
+    const twin = { ...data.assignments[900303], cmid: 990000, dueAt: NOW };
+    const all = [...Object.values(data.assignments), twin];
+    const link = linker(Object.values(data.books), subjects, [], all);
+    const key = "moodle:MAT-030:foro 3 probabilidad";
+    const title = "Foro 3: Probabilidad";
+    const graded = { courseId: 9003, itemId: "9003-3", cmid: 900303 };
+    assert.deepEqual(link({ title, subject_id: null, external_id: key }), graded, "the plain key is the first one's");
+    assert.deepEqual(link({ title, subject_id: null, external_id: key, due_date: "2026-11-01", due_time: "12:00" }), { ...graded, itemId: null, cmid: 990000 }, "but a date that fits only the other says more");
+    assert.deepEqual(link({ title, subject_id: null, external_id: `${key}:990000` }), { ...graded, itemId: null, cmid: 990000 });
+    assert.deepEqual([boardKey(book, { cmid: 900303, title }, all), boardKey(book, { cmid: 990000, title }, all)], [key, `${key}:990000`]);
+    assert.equal(boardKey(book, { cmid: null, title: "Parcial 1" }, all), "moodle:MAT-030:parcial 1");
+  });
+
+  test("a course taken twice: each task goes with its own term", () => {
+    const old = { ...data.books[9001], courseId: 7001, startsAt: 0, items: data.books[9001].items.map((i) => ({ ...i, cmid: i.cmid && i.cmid + 5e6, dueAt: i.dueAt && i.dueAt - 200 * 24 * HOUR })) };
+    const link = linker([old, data.books[9001]], subjects, []);
+    const task = { title: "x", subject_id: null, external_id: "moodle:MAT-012A:taller 3 integracion por partes", due_time: "23:59" };
+    const day = (at: number) => new Date(at - 5 * HOUR).toISOString().slice(0, 10);
+    const due = data.books[9001].items.find((i) => i.name.startsWith("Taller 3"))!.dueAt!;
+    assert.equal(link({ ...task, due_date: day(due - 200 * 24 * HOUR) })?.courseId, 7001);
+    assert.equal(link({ ...task, due_date: day(due) })?.courseId, 9001);
+    assert.equal(link({ ...task, due_date: null })?.courseId, 9001);
   });
 
   test("a Moodle task keeps its course when no grade has its title", () => {
     const link = linker(Object.values(data.books), subjects, []);
     const code = data.books[9001].code;
-    assert.deepEqual(link({ title: "Otra cosa", subject_id: null, external_id: `moodle:${code}:otra cosa` }), { courseId: 9001, itemId: null });
+    assert.deepEqual(link({ title: "Otra cosa", subject_id: null, external_id: `moodle:${code}:otra cosa` }), { courseId: 9001, itemId: null, cmid: null });
     assert.equal(link({ title: "Laboratorio 1", subject_id: null, external_id: "moodle:?:laboratorio 1" }), null);
   });
 });

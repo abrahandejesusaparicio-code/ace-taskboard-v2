@@ -6,7 +6,7 @@
 //    one: only a positive "submitted / attempted" from Moodle completes them.
 
 import { dueAt, priorityFor, type Ops, type Task } from "../ace-ops/ops.ts";
-import { externalId, normalizeTitle, prettyTitle, type Course } from "./moodle.ts";
+import { cmidOf, exactId, externalIds, normalizeTitle, prettyTitle, type Course } from "./moodle.ts";
 import type { Activity, MoodleSource, Pending } from "./moodleApi.ts";
 import { NOTES, type LogLine } from "./plan.ts";
 
@@ -15,6 +15,9 @@ export interface SyncLine {
   text: string;
   taskId?: string;
 }
+
+/** Longer than any extension, shorter than the time between two terms. */
+const ANOTHER_TERM = 60 * 86_400_000;
 
 export async function syncMoodle(ops: Ops, src: MoodleSource, now = Date.now()): Promise<SyncLine[]> {
   const log: SyncLine[] = [];
@@ -29,9 +32,12 @@ export async function syncMoodle(ops: Ops, src: MoodleSource, now = Date.now()):
   };
 
   /** Same external id, else the same title in the same subject (adopts tasks typed by hand). */
-  const find = (all: Task[], key: string, title: string, subjectId: string | null) => {
-    const byKey = all.find((t) => t.external_id === key);
-    if (byKey) return { task: byKey };
+  const find = (all: Task[], key: string, { cmid, title, due }: Pending, subjectId: string | null): { task?: Task; ambiguous?: boolean; taken?: boolean } => {
+    // Taking a course again brings the same titles back: what was done the first time isn't this one.
+    const old = (t: Task) => t.completed && !!t.due_date && !!due && Date.parse(due.date) - Date.parse(t.due_date) > ANOTHER_TERM;
+    const byKey = all.filter((t) => t.external_id === key);
+    const task = all.find((t) => cmidOf(t.external_id) === cmid) ?? byKey.find((t) => !old(t));
+    if (task || byKey.length) return { task, taken: !task };
     const n = normalizeTitle(title);
     const inScope = all.filter((t) => !t.external_id && (!subjectId || !t.subject_id || t.subject_id === subjectId));
     let hits = inScope.filter((t) => normalizeTitle(t.title) === n);
@@ -39,20 +45,37 @@ export async function syncMoodle(ops: Ops, src: MoodleSource, now = Date.now()):
     return hits.length > 1 ? { ambiguous: true } : { task: hits[0] };
   };
 
-  // ------------------------------------------------ 1. pending in Moodle
   const pending = await src.pending();
+  let acts: Activity[] = [];
+  let unread: string | null = null;
+  const read = async (scope: "running" | "all") => {
+    try {
+      acts = await src.activities(scope);
+    } catch (e) {
+      unread = (e as Error).message;
+    }
+  };
+  await read("running");
+  // Whether a title is repeated depends on everything its course has, not only on what is pending.
+  const keysOf = (list: (Activity | Pending)[]) => new Map([...new Set(list.map((a) => a.courseId))].flatMap((id) => [...externalIds(list.filter((a) => a.courseId === id))]));
+  let keys = keysOf([...acts, ...pending]);
+
+  // ------------------------------------------------ 1. pending in Moodle
   const pendingKeys = new Set<string>();
   for (const p of pending) {
-    const key = externalId(p.course, p.title);
-    pendingKeys.add(key);
+    const key = keys.get(p.cmid)!;
+    const exact = exactId(p.course, p.title, p.cmid);
     const title = prettyTitle(p.title);
     if (p.course && courses.length && !scheduled(p.course)) {
+      pendingKeys.add(key).add(exact);
       say("ignorado", `"${title}" es del curso ${p.course.code}, que no está en tu horario actual`);
       continue;
     }
     const subject = await subjectFor(p.course);
     const all = await ops.listTasks({ status: "todas" });
-    const { task, ambiguous } = find(all, key, p.title, subject?.id ?? null);
+    const { task, ambiguous, taken } = find(all, key, p, subject?.id ?? null);
+    const id = taken ? exact : key;
+    pendingKeys.add(task?.external_id ?? id);
     if (ambiguous) {
       say("aviso", `hay varias tareas que podrían ser "${title}"; no toqué ninguna`);
       continue;
@@ -66,7 +89,7 @@ export async function syncMoodle(ops: Ops, src: MoodleSource, now = Date.now()):
         due_time: due.time,
         priority,
         subject_id: subject?.id ?? null,
-        external_id: key,
+        external_id: id,
         source: "moodle",
         status_note: p.overdue ? NOTES.overdue : null,
       });
@@ -81,7 +104,7 @@ export async function syncMoodle(ops: Ops, src: MoodleSource, now = Date.now()):
     }
     const patch: Parameters<Ops["updateTask"]>[1] = {};
     if (p.due && (task.due_date !== p.due.date || task.due_time !== p.due.time)) Object.assign(patch, { due_date: p.due.date, due_time: p.due.time });
-    if (!task.external_id) patch.external_id = key;
+    if (!task.external_id) patch.external_id = id;
     if (!task.subject_id && subject) patch.subject_id = subject.id;
     if (task.source === "moodle" && task.priority !== priority) patch.priority = priority;
     if (p.overdue && task.status_note !== NOTES.overdue) patch.status_note = NOTES.overdue;
@@ -95,14 +118,16 @@ export async function syncMoodle(ops: Ops, src: MoodleSource, now = Date.now()):
   // ------------------------------------------------ 2. no longer pending: submitted?
   const open = (await ops.listTasks({ status: "pendientes" })).filter((t) => t.external_id?.startsWith("moodle:") && !pendingKeys.has(t.external_id));
   if (open.length) {
-    let acts: Activity[] = [];
-    try {
-      acts = await src.activities();
-    } catch (e) {
-      say("aviso", `no pude revisar entregas: ${(e as Error).message}`);
+    const listed = (t: Task) => acts.filter((a) => keys.get(a.cmid) === t.external_id || cmidOf(t.external_id) === a.cmid);
+    if (!unread && open.some((t) => !listed(t).length)) {
+      await read("all");
+      keys = keysOf(acts);
     }
+    if (unread) say("aviso", `no pude revisar entregas: ${unread}`);
     for (const t of open) {
-      const act = acts.find((a) => externalId(a.course, a.title) === t.external_id);
+      // A course taken twice has the same titles both times: the date tells them apart, else the latest one.
+      const same = listed(t).sort((a, b) => `${b.due?.date} ${b.due?.time}`.localeCompare(`${a.due?.date} ${a.due?.time}`));
+      const act = same.find((a) => a.due?.date === t.due_date && a.due?.time === t.due_time) ?? same[0];
       if (!act) {
         if (acts.length) say("aviso", `"${t.title}" ya no aparece en Moodle (¿la quitaron?); no la toqué`, t.id);
         continue;

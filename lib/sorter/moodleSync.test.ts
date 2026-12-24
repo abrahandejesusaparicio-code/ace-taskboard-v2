@@ -1,5 +1,5 @@
 // node --test lib/sorter/
-import { test } from "node:test";
+import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { createOps } from "../ace-ops/ops.ts";
 import { MemoryStore, type Row, type Store } from "../ace-ops/store.ts";
@@ -38,6 +38,7 @@ const pend = (cmid: number, title: string, course: typeof FIS, date: string, tim
   cmid,
   module: "assign",
   title,
+  courseId: 1,
   course,
   due: { date, time },
   url: `https://moodle/x?id=${cmid}`,
@@ -98,7 +99,7 @@ test("a task typed by hand is adopted instead of duplicated, and its date correc
 });
 
 test("only a confirmed submission completes a task Moodle stopped listing", async () => {
-  const act = (cmid: number, title: string): Activity => ({ cmid, instance: cmid + 1000, module: "assign", title, course: CIRC, due: { date: "2026-10-17", time: "23:59" }, url: "" });
+  const act = (cmid: number, title: string): Activity => ({ cmid, instance: cmid + 1000, module: "assign", title, courseId: 1, course: CIRC, due: { date: "2026-10-17", time: "23:59" }, url: "" });
   // first run creates both; second run: Moodle lists neither, one was submitted
   const store = new MemoryStore(seed);
   const ops = createOps(store);
@@ -114,6 +115,55 @@ test("only a confirmed submission completes a task Moodle stopped listing", asyn
   assert.equal(t9.status_note, NOTES.overdue, "past due, not submitted");
   assert.deepEqual(src.asked.sort(), [10, 11]);
   assert.ok(log.some((l) => l.action === "completada"));
+});
+
+describe("titles that repeat", () => {
+  const act = (cmid: number, title: string, date: string, courseId = 1): Activity => ({ cmid, instance: cmid + 1000, module: "assign", title, courseId, course: CIRC, due: { date, time: "23:59" }, url: "" });
+  const both = [act(20, "Taller 3", "2026-10-20"), act(21, "TALLER 3", "2026-10-27")];
+  const mine = async (ops: ReturnType<typeof createOps>) => (await ops.listTasks({ status: "todas" })).filter((t) => t.external_id?.startsWith("moodle:IMP-08:taller 3")).map((t) => [t.external_id, t.due_date, t.completed]);
+
+  test("two activities of one course are two tasks, and stay that way", async () => {
+    const ops = createOps(new MemoryStore(seed));
+    const src = fake([pend(21, "TALLER 3", CIRC, "2026-10-27", "23:59"), pend(20, "Taller 3", CIRC, "2026-10-20", "23:59")], both);
+    const expected = [["moodle:IMP-08:taller 3", "2026-10-20", false], ["moodle:IMP-08:taller 3:21", "2026-10-27", false]];
+    await syncMoodle(ops, src, NOW);
+    assert.deepEqual((await mine(ops)).sort(), expected);
+    const log = await syncMoodle(ops, src, NOW);
+    assert.deepEqual((await mine(ops)).sort(), expected);
+    assert.deepEqual(log.map((l) => l.action), ["sin cambios", "sin cambios"]);
+  });
+
+  test("handing in the first doesn't hide the second", async () => {
+    const ops = createOps(new MemoryStore(seed));
+    await syncMoodle(ops, fake([pend(20, "Taller 3", CIRC, "2026-10-20", "23:59")], both), NOW);
+    await syncMoodle(ops, fake([pend(21, "TALLER 3", CIRC, "2026-10-27", "23:59")], both, [20]), NOW);
+    assert.deepEqual((await mine(ops)).sort(), [["moodle:IMP-08:taller 3", "2026-10-20", true], ["moodle:IMP-08:taller 3:21", "2026-10-27", false]]);
+    await syncMoodle(ops, fake([], both, [20, 21]), NOW);
+    assert.deepEqual((await mine(ops)).map((t) => t[2]), [true, true]);
+  });
+
+  test("a course taken again: what was done the first time isn't this one", async () => {
+    const ops = createOps(new MemoryStore(seed));
+    await ops.createTask({ title: "Taller 3", due_date: "2026-02-10", due_time: "23:59", external_id: "moodle:IMP-08:taller 3", source: "moodle" });
+    const [old] = (await ops.listTasks({ status: "todas" })).filter((t) => t.external_id === "moodle:IMP-08:taller 3");
+    await ops.updateTask(old.id, { completed: true });
+    const src = fake([pend(20, "Taller 3", CIRC, "2026-10-20", "23:59")], [both[0]]);
+    await syncMoodle(ops, src, NOW);
+    await syncMoodle(ops, src, NOW);
+    assert.deepEqual((await mine(ops)).sort(), [["moodle:IMP-08:taller 3", "2026-02-10", true], ["moodle:IMP-08:taller 3:20", "2026-10-20", false]]);
+    await syncMoodle(ops, fake([], [both[0]], [20]), NOW);
+    assert.deepEqual((await mine(ops)).map((t) => t[2]), [true, true], "and it is completed by its own number");
+  });
+
+  test("without the list of activities nothing is lost", async () => {
+    const ops = createOps(new MemoryStore(seed));
+    const pending = [pend(20, "Taller 3", CIRC, "2026-10-20", "23:59"), pend(21, "TALLER 3", CIRC, "2026-10-27", "23:59")];
+    await syncMoodle(ops, fake(pending, both), NOW);
+    const down = { ...fake([pending[1]]), activities: async () => { throw new Error("caído"); } };
+    const log = await syncMoodle(ops, down, NOW);
+    assert.deepEqual((await mine(ops)).sort(), [["moodle:IMP-08:taller 3", "2026-10-20", false], ["moodle:IMP-08:taller 3:21", "2026-10-27", false]]);
+    assert.ok(log.some((l) => l.action === "aviso" && /caído/.test(l.text)));
+  });
 });
 
 test("courses not in the current schedule are ignored", async () => {

@@ -6,6 +6,7 @@ import type { Change } from "../grades/history.ts";
 import { DEFAULT_POLICY } from "../grades/policy.ts";
 import type { CourseOverrides, Gradebook, GradeCategory, GradeItem } from "../grades/types.ts";
 import { externalId } from "../sorter/moodle.ts";
+import { demoAssignments } from "./demoAssignments.ts";
 import { emptyData, type PulseData } from "./storage.ts";
 import type { Outcome } from "./sync.ts";
 
@@ -166,6 +167,7 @@ export function demoData(now = Date.now()): PulseData {
   return {
     ...emptyData(),
     books, overrides, policy: DEFAULT_POLICY,
+    assignments: Object.fromEntries(demoAssignments(Object.values(books), now - 12 * 60_000).map((a) => [a.cmid, a])),
     changes: [
       { id: "9004:status", at: now - 4 * DAY + 1, kind: "status_changed", courseId: 9004, courseName: "Programación III", from: "on_track", to: "secured" },
       change(2, 9001, "Parcial 2", 8.3),
@@ -203,7 +205,7 @@ export function demoRun(data: PulseData, now = Date.now()): Outcome {
     });
   return {
     at: now, tasks: { ok: true, value: [] }, surveys: { ok: true, value: data.surveys },
-    grades: { ok: true, value: { userId: 0, books, listed: Object.keys(data.books).map(Number), failed: [], partial: false } },
+    grades: { ok: true, value: { userId: 0, books, assignments: demoAssignments(books, now), listed: Object.keys(data.books).map(Number), failed: [], partial: false } },
   };
 }
 

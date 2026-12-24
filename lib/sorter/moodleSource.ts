@@ -21,6 +21,8 @@ export interface Activity {
   instance: number;
   module: "assign" | "quiz";
   title: string;
+  /** Moodle's number for the course. The same course taken twice has two. */
+  courseId: number;
   course?: Course;
   due: Due | null;
   url: string;
@@ -33,10 +35,16 @@ export interface Pending extends Omit<Activity, "instance"> {
 
 export interface MoodleSource {
   pending(): Promise<Pending[]>;
-  activities(): Promise<Activity[]>;
+  /** Of the courses still running, or of every course the student ever took. */
+  activities(scope?: "running" | "all"): Promise<Activity[]>;
   /** true = submitted/attempted, false = not yet, null = couldn't tell. */
   finished(a: Activity): Promise<boolean | null>;
 }
+
+const DAY = 86_400_000;
+/** Grades trickle in after the last day; past this, a course doesn't change and isn't read again. */
+const SETTLED_DAYS = 60;
+export const isSettledCourse = (c: { enddate?: number }, now: number) => Boolean(c.enddate) && c.enddate! * 1000 < now - SETTLED_DAYS * DAY;
 
 /** Unix seconds → Panama date and time (UTC−5, no DST). */
 export function panamaDue(unix: number): Due {
@@ -63,12 +71,12 @@ export function checkMoodle<T>(fn: string, json: any): T {
 export function moodleSourceWith(call: Caller, opts: { now?: number; lookbackDays?: number } = {}): MoodleSource {
   const now = opts.now ?? Date.now();
   let userid: number | undefined;
-  let courses: { id: number; fullname: string }[] | undefined;
-  let acts: Activity[] | undefined;
+  let courses: { id: number; fullname: string; enddate?: number }[] | undefined;
+  const acts: Partial<Record<"running" | "all", Activity[]>> = {};
 
   const user = async () => (userid ??= (await call("core_webservice_get_site_info")).userid as number);
   const myCourses = async () =>
-    (courses ??= ((await call<any[]>("core_enrol_get_users_courses", { userid: await user() })) ?? []).map((c) => ({ id: c.id, fullname: c.fullname ?? c.shortname })));
+    (courses ??= ((await call<any[]>("core_enrol_get_users_courses", { userid: await user() })) ?? []).map((c) => ({ id: c.id, fullname: c.fullname ?? c.shortname, enddate: c.enddate })));
   const courseOf = (cs: { id: number; fullname: string }[], id: number) => findCourse(cs.find((c) => c.id === id)?.fullname ?? "");
 
   return {
@@ -90,6 +98,7 @@ export function moodleSourceWith(call: Caller, opts: { now?: number; lookbackDay
             cmid: cmidFrom(e.url),
             module: e.modulename,
             title: clean(e.activityname || e.name),
+            courseId: e.course?.id ?? 0,
             course: findCourse(e.course?.fullname ?? ""),
             due: e.timesort ? panamaDue(e.timesort) : null,
             url: e.url,
@@ -102,22 +111,24 @@ export function moodleSourceWith(call: Caller, opts: { now?: number; lookbackDay
       return out;
     },
 
-    async activities() {
-      if (acts) return acts;
+    async activities(scope = "running") {
+      const known = acts[scope];
+      if (known) return known;
       const cs = await myCourses();
-      const courseids = cs.map((c) => c.id);
-      if (!courseids.length) return (acts = []);
+      // The same courses the gradebook reads, so that in the app it is one request for both.
+      const courseids = cs.filter((c) => scope === "all" || !isSettledCourse(c, now)).map((c) => c.id);
+      if (!courseids.length) return (acts[scope] = []);
       const [a, q] = await Promise.all([
         call("mod_assign_get_assignments", { courseids }),
         call("mod_quiz_get_quizzes_by_courses", { courseids }).catch(() => ({ quizzes: [] })),
       ]);
-      acts = [];
+      const out: Activity[] = [];
       for (const c of a.courses ?? [])
         for (const x of c.assignments ?? [])
-          acts.push({ cmid: x.cmid, instance: x.id, module: "assign", title: clean(x.name), course: courseOf(cs, c.id), due: x.duedate ? panamaDue(x.duedate) : null, url: `${SITE}/mod/assign/view.php?id=${x.cmid}` });
+          out.push({ cmid: x.cmid, instance: x.id, module: "assign", title: clean(x.name), courseId: c.id, course: courseOf(cs, c.id), due: x.duedate ? panamaDue(x.duedate) : null, url: `${SITE}/mod/assign/view.php?id=${x.cmid}` });
       for (const x of q.quizzes ?? [])
-        acts.push({ cmid: x.coursemodule, instance: x.id, module: "quiz", title: clean(x.name), course: courseOf(cs, x.course), due: x.timeclose ? panamaDue(x.timeclose) : null, url: `${SITE}/mod/quiz/view.php?id=${x.coursemodule}` });
-      return acts;
+        out.push({ cmid: x.coursemodule, instance: x.id, module: "quiz", title: clean(x.name), courseId: x.course, course: courseOf(cs, x.course), due: x.timeclose ? panamaDue(x.timeclose) : null, url: `${SITE}/mod/quiz/view.php?id=${x.coursemodule}` });
+      return (acts[scope] = out);
     },
 
     async finished(a) {

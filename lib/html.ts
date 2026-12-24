@@ -13,7 +13,10 @@ export type HtmlNode = string | HtmlElement;
 export interface HtmlElement {
   tag: Tag;
   children: HtmlNode[];
-  /** Links, pictures and media: where to. Only http, https, mailto and, for pictures, data. */
+  /**
+   * Links, pictures and media: where to. Only http, https, mailto and, for pictures, data.
+   * A picture without it is one that can't be shown here.
+   */
   to?: string;
   alt?: string;
   /** Headings: 1 to 6. */
@@ -49,6 +52,7 @@ function address(raw: string | undefined, base: string, kinds: RegExp): string |
 
 /** The page of a video instead of its player. */
 const watchable = (url: string) => url.replace(/^https?:\/\/(?:www\.)?youtube(?:-nocookie)?\.com\/embed\/([\w-]+).*$/, "https://www.youtube.com/watch?v=$1");
+/** Columns or rows of a cell. */
 const count = (raw: string | undefined) => (Number(raw) > 1 ? Math.min(Number(raw), 50) : undefined);
 
 /** `base` completes the addresses that aren't whole. */
@@ -130,7 +134,8 @@ export function parseHtml(html: string, base = "https://moodle.ulatina.edu.pa/")
         top().children.push({ tag: "hr", children: [] });
       } else if (name === "img") {
         const to = address(attrs.src, base, /^(https?:|data:image\/(png|jpe?g|gif|webp);base64,)/);
-        if (to) add({ tag: "img", to, alt: attrs.alt?.trim() || undefined, children: [] });
+        // Even without its address: part of what the teacher wrote is missing, and that has to show.
+        add({ tag: "img", ...(to && { to }), alt: attrs.alt?.trim() || undefined, children: [] });
       } else if (MARKS[name]) {
         const to = name === "a" ? address(attrs.href, base, /^(https?|mailto):/) : undefined;
         if (to !== null) marks.push({ name, mark: { tag: MARKS[name], ...(to ? { to } : {}), children: [] } });
@@ -153,9 +158,9 @@ export function parseHtml(html: string, base = "https://moodle.ulatina.edu.pa/")
           if (top().tag !== "table") open({ tag: "table", children: [] });
           open({ tag: "row", children: [] });
         }
-        const start = tag === "ol" ? count(attrs.start) : undefined;
+        const start = tag === "ol" && /^\d{1,4}$/.test(attrs.start ?? "") && attrs.start !== "1" ? Number(attrs.start) : undefined;
         const [cols, rows] = [count(attrs.colspan), count(attrs.rowspan)];
-        const el: HtmlElement = { tag, ...(start && { start }), ...(cols && { cols }), ...(rows && { rows }), children: [] };
+        const el: HtmlElement = { tag, ...(start != null && { start }), ...(cols && { cols }), ...(rows && { rows }), children: [] };
         // A page nested without end is not a text; past this point it stays flat.
         if (boxes.length < DEEPEST) open(el);
       } else if (PLAIN.has(name)) endLine();

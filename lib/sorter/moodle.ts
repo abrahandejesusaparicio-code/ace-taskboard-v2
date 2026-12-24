@@ -99,6 +99,28 @@ export function prettyTitle(s: string): string {
 
 export const externalId = (course: Course | undefined, title: string) => `moodle:${course?.code ?? "?"}:${normalizeTitle(title)}`;
 
+/** The longer key, with the activity's own number in Moodle: for when the plain one is taken. */
+export const exactId = (course: Course | undefined, title: string, cmid: number) => `${externalId(course, title)}:${cmid}`;
+/** The activity's number in a longer key, or null. */
+export const cmidOf = (key?: string | null): number | null => Number(/^moodle:[^:]*:[^:]*:(\d+)$/.exec(key ?? "")?.[1]) || null;
+
+/**
+ * The key of everything one course has, by its number in Moodle. Teachers do repeat titles:
+ * the first activity keeps the plain key and the others get the longer one, so that each is
+ * a task of its own.
+ */
+export function externalIds(list: { cmid: number; title: string; course?: Course }[]): Map<number, string> {
+  const out = new Map<number, string>();
+  const taken = new Set<string>();
+  for (const a of [...list].sort((x, y) => x.cmid - y.cmid)) {
+    if (out.has(a.cmid)) continue;
+    const key = externalId(a.course, a.title);
+    out.set(a.cmid, taken.has(key) ? exactId(a.course, a.title, a.cmid) : key);
+    taken.add(key);
+  }
+  return out;
+}
+
 /** "viernes, 16 de octubre de 2026, 18:00" (time optional). */
 export function parseLongDate(s: string): Due | undefined {
   const m = s.match(/(\d{1,2}) de ([a-záéíóú]+) de (\d{4})(?:,?\s*(\d{1,2}):(\d{2}))?/i);

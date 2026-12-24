@@ -6,16 +6,16 @@ import { createOps } from "../ace-ops/ops.ts";
 import type { Store } from "../ace-ops/store.ts";
 import { diffCourse, type Change } from "../grades/history.ts";
 import type { RawCourse } from "../grades/moodle.ts";
+import { newest, withActivity, type Assignment } from "../moodle/assignments.ts";
 import { readGrades, type ReadResult } from "../moodle/readGrades.ts";
 import { isAuthError, runner } from "../moodle/run.ts";
-import { moodleSourceWith, type Caller } from "../sorter/moodleSource.ts";
+import { isSettledCourse, moodleSourceWith, type Caller } from "../sorter/moodleSource.ts";
 import { syncMoodle, type SyncLine } from "../sorter/moodleSync.ts";
 import { recordSync } from "../sorter/syncStatus.ts";
 import { summary } from "../sorter/plan.ts";
 import { findPendingSurveys, type Survey } from "../surveys/feedback.ts";
 import type { PartStatus, PulseData } from "./storage.ts";
 
-const DAY = 86_400_000;
 const KEEP_CHANGES = 400;
 
 type Result<T> = { ok: true; value: T } | { ok: false; error: string; auth: boolean };
@@ -31,7 +31,7 @@ export interface Outcome {
 export interface SyncOptions {
   send: Caller;
   store: Store;
-  data: Pick<PulseData, "books">;
+  data: Pick<PulseData, "books" | "assignments">;
   now?: number;
   /** Re-read finished terms too. */
   full?: boolean;
@@ -46,14 +46,16 @@ const settle = <T>(p: Promise<T>): Promise<Result<T>> =>
 
 export async function runSync({ send, store, data, now = Date.now(), full, onProgress }: SyncOptions): Promise<Outcome> {
   const call = runner(send);
+  // A device that has grades from before assignments were kept reads everything once.
+  full ||= !Object.keys(data.assignments).length;
   const [tasks, grades, surveys] = await Promise.all([
     settle(syncMoodle(createOps(store), moodleSourceWith(call, { now }), now)),
-    settle(readGrades(call, { now, previous: data.books, full, onProgress })),
+    settle(readGrades(call, { now, previous: data.books, known: data.assignments, full, onProgress })),
     settle(
       (async () => {
         const userid = (await call<{ userid: number }>("core_webservice_get_site_info")).userid;
         const courses = (await call<RawCourse[]>("core_enrol_get_users_courses", { userid })) ?? [];
-        const recent = courses.filter((c) => !c.enddate || c.enddate * 1000 > now - 60 * DAY);
+        const recent = courses.filter((c) => !isSettledCourse(c, now));
         return findPendingSurveys(call, userid, recent.map((c) => ({ id: c.id, name: data.books[c.id]?.name ?? c.fullname ?? "" })));
       })(),
     ),
@@ -88,7 +90,16 @@ export function applySync(data: PulseData, run: Outcome): { data: PulseData; new
     next.sync.grades = failed(data.sync.grades, run.grades, at);
     return { data: next, news };
   }
-  const { books, failed: missed, listed, partial } = run.grades.value;
+  const { failed: missed, listed, partial, assignments } = run.grades.value;
+  let { books } = run.grades.value;
+  if (assignments) {
+    const read = new Set(books.map((b) => b.courseId));
+    const kept = assignments.map((a) => newest(a, data.assignments[a.cmid]));
+    next.assignments = Object.fromEntries([...Object.values(data.assignments).filter((a) => !read.has(a.courseId)), ...kept].map((a) => [a.cmid, a]));
+    // One that was opened while this run was on knows more than the run.
+    const later = kept.filter((a, i) => a !== assignments[i]);
+    books = books.map((b) => later.filter((a) => a.courseId === b.courseId).reduce((book, a) => withActivity(book, a, at), b));
+  }
   const first = Object.keys(data.books).length === 0;
   next.books = { ...data.books };
   next.seenAt = { ...data.seenAt };
@@ -110,6 +121,13 @@ export function applySync(data: PulseData, run: Outcome): { data: PulseData; new
   next.sync.grades =
     missed.length && !books.length ? failed(data.sync.grades, { error: missed[0].error, auth: false }, at) : worked(at, missed.length || partial ? "partial" : "ok", names);
   return { data: next, news };
+}
+
+/** One assignment read again by itself, and what it means for its grade. */
+export function applyAssignment(data: PulseData, fresh: Assignment, now: number): PulseData {
+  const a = newest(fresh, data.assignments[fresh.cmid]);
+  const book = data.books[a.courseId];
+  return { ...data, assignments: { ...data.assignments, [a.cmid]: a }, books: book ? { ...data.books, [a.courseId]: withActivity(book, a, now) } : data.books };
 }
 
 // ───────────────────────────────────────────────────────────── when to sync by itself

@@ -1,7 +1,9 @@
 // One assignment, complete: what the teacher asks for, what Moodle accepts and what was
 // handed in. No browser or Node code, so the app and the organizer read it the same way.
 
-import { prettyTitle, normalizeTitle } from "../sorter/moodle.ts";
+import type { ActivityInfo } from "../grades/moodle.ts";
+import type { Gradebook } from "../grades/types.ts";
+import { prettyTitle } from "../sorter/moodle.ts";
 import { SITE, type Caller } from "../sorter/moodleSource.ts";
 import { toFiles, type RemoteFile } from "./files.ts";
 
@@ -78,6 +80,8 @@ export interface Assignment {
 type Loose = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const ms = (unix?: number | null) => (unix ? unix * 1000 : null);
 const html = (s: unknown) => (typeof s === "string" && s.trim() ? s : null);
+/** A big picture pasted inside the text would fill what the device lets the app keep. It is still in Moodle. */
+const light = (s: string) => s.replace(/\bsrc\s*=\s*(["'])data:[^"']*\1/gi, (src) => (src.length > 100_000 ? 'src=""' : src));
 const list = (v: unknown): Loose[] => (Array.isArray(v) ? v : []);
 
 /** Plugins that don't hand anything in. */
@@ -106,7 +110,7 @@ export function toAssignment(raw: Loose, courseId: number, now: number, submissi
     title: prettyTitle(String(raw.name ?? "").replace(/\s+/g, " ").trim()),
     url: `${SITE}/mod/assign/view.php?id=${raw.cmid}`,
     // Some teachers write them in the box shown only while handing in.
-    instructions: [html(raw.intro), html(raw.activity)].filter(Boolean).join("\n"),
+    instructions: light([html(raw.intro), html(raw.activity)].filter(Boolean).join("\n")),
     files: [...toFiles(raw.introattachments), ...toFiles(raw.activityattachments)],
     embedded: toFiles(raw.introfiles),
     opensAt: ms(raw.allowsubmissionsfromdate), dueAt: ms(raw.duedate), closesAt: ms(raw.cutoffdate),
@@ -130,7 +134,8 @@ export function toSubmission(raw: Loose, at: number): Submission {
     text: written(own.plugins, "onlinetext"),
     changedAt: own.status && own.status !== "new" ? ms(own.timemodified) : null,
     attempt: (own.attemptnumber ?? 0) + 1,
-    editable: Boolean(last.canedit),
+    // Without a way to hand in there is nothing to change, whatever the rest says.
+    editable: Boolean(last.canedit) && last.submissionsenabled !== false,
     locked: Boolean(last.locked),
     graded: Boolean(last.graded),
     grade: feedback?.gradefordisplay ? String(feedback.gradefordisplay).replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").trim() || null : null,
@@ -147,6 +152,33 @@ export function deadlines(a: Pick<Assignment, "dueAt" | "closesAt" | "submission
   const later = a.submission?.extendedTo;
   if (!later) return { dueAt: a.dueAt, closesAt: a.closesAt };
   return { dueAt: Math.max(later, a.dueAt ?? 0), closesAt: a.closesAt ? Math.max(later, a.closesAt) : null };
+}
+
+/** What the gradebook takes from this: dates, and whether it was handed in. */
+export function activityOf(a: Assignment, graded: boolean, now: number): ActivityInfo {
+  const { dueAt, closesAt } = deadlines(a);
+  const s = a.submission;
+  const submitted = graded ? true : s ? s.status === "submitted" : null;
+  // Past its date and Moodle takes nothing more, although nobody wrote a closing date: the teacher closed it.
+  const shut = submitted === false && !s!.editable && dueAt != null && dueAt < now && !(closesAt != null && closesAt < now);
+  return { cmid: a.cmid, opensAt: a.opensAt, dueAt, closesAt: shut ? dueAt : closesAt, submitted, online: a.online, attempts: null };
+}
+
+/** The gradebook with what this assignment says now. The same one when nothing changed. */
+export function withActivity(book: Gradebook, a: Assignment, now: number): Gradebook {
+  const item = book.items.find((i) => i.cmid === a.cmid);
+  if (!item) return book;
+  const { opensAt, dueAt, closesAt, submitted, online } = activityOf(a, item.score != null, now);
+  const next = { opensAt, dueAt, closesAt, submitted: submitted ?? item.submitted, online };
+  if ((Object.keys(next) as (keyof typeof next)[]).every((k) => next[k] === item[k])) return book;
+  return { ...book, items: book.items.map((i) => (i === item ? { ...i, ...next } : i)) };
+}
+
+/** Two readings of one assignment: each part from whichever asked Moodle later. */
+export function newest(fresh: Assignment, was?: Assignment): Assignment {
+  if (!was) return fresh;
+  const [late, early] = was.readAt > fresh.readAt ? [was, fresh] : [fresh, was];
+  return (early.submission?.readAt ?? 0) > (late.submission?.readAt ?? 0) ? { ...late, submission: early.submission } : late;
 }
 
 export type AssignmentState =
@@ -199,33 +231,4 @@ export async function readAssignment(call: Caller, was: Pick<Assignment, "id" | 
   const raw = list(all?.courses).flatMap((c) => list(c.assignments)).find((a) => a.cmid === was.cmid);
   if (!raw) throw new AssignmentGoneError("Moodle ya no muestra esta tarea.");
   return toAssignment(raw, was.courseId, at, toSubmission(status, at));
-}
-
-// ───────────────────────────────────────────────────────────── which one is it
-
-export interface Clue {
-  courseId: number | null;
-  /** The activity's number, when it is known: then there is nothing to guess. */
-  cmid: number | null;
-  title: string;
-  dueAt: number | null;
-}
-
-/**
- * The assignments a task can be about. Usually one or none; several when the course repeats a
- * title and the date doesn't settle it. Then the student says which, nobody guesses.
- */
-export function assignmentFinder(all: Assignment[]): (clue: Clue) => Assignment[] {
-  const byCmid = new Map(all.map((a) => [a.cmid, a]));
-  const byTitle = new Map<string, Assignment[]>();
-  const key = (courseId: number, title: string) => `${courseId} ${normalizeTitle(title)}`;
-  for (const a of all) byTitle.set(key(a.courseId, a.title), [...(byTitle.get(key(a.courseId, a.title)) ?? []), a]);
-  const minute = (at: number | null) => (at == null ? null : Math.floor(at / 60_000));
-  return ({ courseId, cmid, title, dueAt }) => {
-    if (cmid != null) return byCmid.has(cmid) ? [byCmid.get(cmid)!] : [];
-    const same = courseId == null ? [] : (byTitle.get(key(courseId, title)) ?? []);
-    if (same.length < 2) return same;
-    const onTime = same.filter((a) => minute(deadlines(a).dueAt) === minute(dueAt));
-    return onTime.length === 1 ? onTime : same;
-  };
 }

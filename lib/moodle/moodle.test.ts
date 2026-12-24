@@ -159,6 +159,19 @@ describe("reading grades", () => {
     await assert.rejects(readGrades(runner(fakeMoodle({ gradereport_user_get_grade_items: expired }).call, { wait: noWait }), { now: NOW }), MoodleAuthError);
   });
 
+  test("every assignment comes along, also the ones outside the gradebook", async () => {
+    const list = { mod_assign_get_assignments: () => ({ courses: [{ id: 1, assignments: [{ id: 72, cmid: 102, name: "Taller 2", duedate: at(3) }, { id: 90, cmid: 190, name: "Encuesta", duedate: at(3) }, { id: 91, cmid: 191, name: "En papel", nosubmissions: 1 }] }] }) };
+    const m = fakeMoodle(list);
+    const r = await readGrades(runner(m.call), { now: NOW });
+    assert.deepEqual(r.assignments!.map((a) => [a.cmid, a.submission != null]).sort(), [[102, true], [190, true], [191, false]]);
+    const down = fakeMoodle({ ...list, mod_assign_get_submission_status: () => { throw new Error("ETIMEDOUT"); } });
+    const known = Object.fromEntries(r.assignments!.map((a) => [a.cmid, a]));
+    const later = await readGrades(runner(down.call, { wait: noWait }), { now: NOW + 5, known });
+    assert.equal(later.assignments!.find((a) => a.cmid === 102)!.submission!.readAt, NOW, "an answer that didn't come leaves the last one");
+    const none = await readGrades(runner(fakeMoodle({ mod_assign_get_assignments: () => { throw new Error("ETIMEDOUT"); } }).call, { wait: noWait }), { now: NOW });
+    assert.equal(none.assignments, null);
+  });
+
   test("a personal extension and a hand-closed assignment are respected", async () => {
     const late = (status: object) => ({
       mod_assign_get_assignments: () => ({ courses: [{ id: 1, assignments: [{ id: 72, cmid: 102, name: "Taller 2", duedate: at(-4), cutoffdate: at(-2), allowsubmissionsfromdate: 0, nosubmissions: 0 }] }] }),

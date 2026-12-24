@@ -3,17 +3,16 @@
 
 import { QUIZ_METHOD, toGradebook, type ActivityInfo, type RawCourse, type RawGradeItem } from "../grades/moodle.ts";
 import type { Gradebook } from "../grades/types.ts";
-import type { Caller } from "../sorter/moodleSource.ts";
+import { isSettledCourse, type Caller } from "../sorter/moodleSource.ts";
+import { activityOf, toAssignment, toSubmission, type Assignment } from "./assignments.ts";
 import { isAuthError } from "./run.ts";
-
-const DAY = 86_400_000;
-/** Grades trickle in after the last day; older courses don't change and aren't re-read. */
-const SETTLED_DAYS = 60;
 
 export interface ReadResult {
   userId: number;
   /** Freshly read courses only. */
   books: Gradebook[];
+  /** Every assignment of those courses. null when Moodle didn't give the list: the known ones stay. */
+  assignments: Assignment[] | null;
   /** Ids Moodle still lists for this student, read or not. */
   listed: number[];
   /** Courses that failed this time: their previous copy is still the truth. */
@@ -25,6 +24,8 @@ export interface ReadResult {
 export interface ReadOptions {
   now?: number;
   previous?: Record<string, Gradebook>;
+  /** The assignments already on this device. */
+  known?: Record<string, Assignment>;
   /** Re-read finished terms too. */
   full?: boolean;
   onProgress?: (done: number, total: number) => void;
@@ -33,12 +34,12 @@ export interface ReadOptions {
 const ms = (unix?: number | null) => (unix ? unix * 1000 : null);
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-export async function readGrades(call: Caller, { now = Date.now(), previous = {}, full = false, onProgress }: ReadOptions = {}): Promise<ReadResult> {
+export async function readGrades(call: Caller, { now = Date.now(), previous = {}, known = {}, full = false, onProgress }: ReadOptions = {}): Promise<ReadResult> {
   const userId = (await call<{ userid: number }>("core_webservice_get_site_info")).userid;
   const all = (await call<RawCourse[]>("core_enrol_get_users_courses", { userid: userId })) ?? [];
-  const settled = (c: RawCourse) => Boolean(c.enddate) && c.enddate! * 1000 < now - SETTLED_DAYS * DAY;
+  const settled = (c: RawCourse) => isSettledCourse(c, now);
   const wanted = all.filter((c) => full || !settled(c) || !previous[c.id]);
-  if (!wanted.length) return { userId, books: [], listed: all.map((c) => c.id), failed: [], partial: false };
+  if (!wanted.length) return { userId, books: [], assignments: null, listed: all.map((c) => c.id), failed: [], partial: false };
 
   let partial = false;
   const courseids = wanted.map((c) => c.id);
@@ -54,6 +55,7 @@ export async function readGrades(call: Caller, { now = Date.now(), previous = {}
   ]);
 
   const failed: ReadResult["failed"] = [];
+  const read: Assignment[] = [];
   let done = 0;
   const books = await Promise.all(
     wanted.map(async (course): Promise<Gradebook | null> => {
@@ -61,7 +63,8 @@ export async function readGrades(call: Caller, { now = Date.now(), previous = {}
         const report = await call<any>("gradereport_user_get_grade_items", { courseid: course.id, userid: userId });
         const raw: RawGradeItem[] = report.usergrades?.[0]?.gradeitems ?? [];
         const old = previous[course.id];
-        const activities = await readActivities(course, raw, assigns, quizzes, old);
+        const { activities, assignments } = await readActivities(course, raw, assigns, quizzes, old);
+        read.push(...assignments);
         return toGradebook(course, raw, activities, now);
       } catch (e) {
         if (isAuthError(e)) throw e;
@@ -72,10 +75,11 @@ export async function readGrades(call: Caller, { now = Date.now(), previous = {}
       }
     }),
   );
-  return { userId, books: books.filter((b): b is Gradebook => b != null), listed: all.map((c) => c.id), failed, partial };
+  return { userId, books: books.filter((b): b is Gradebook => b != null), assignments: assigns && read, listed: all.map((c) => c.id), failed, partial };
 
-  async function readActivities(course: RawCourse, raw: RawGradeItem[], assigns: any, quizzes: any, old?: Gradebook): Promise<Map<number, ActivityInfo>> {
+  async function readActivities(course: RawCourse, raw: RawGradeItem[], assigns: any, quizzes: any, old?: Gradebook): Promise<{ activities: Map<number, ActivityInfo>; assignments: Assignment[] }> {
     const out = new Map<number, ActivityInfo>();
+    const mine: Assignment[] = [];
     // What was known last time, for whatever can't be read now.
     for (const i of old?.items ?? []) {
       if (i.cmid != null) out.set(i.cmid, { cmid: i.cmid, opensAt: i.opensAt, dueAt: i.dueAt, closesAt: i.closesAt, submitted: i.submitted, online: i.online, attempts: i.attempts });
@@ -85,24 +89,23 @@ export async function readGrades(call: Caller, { now = Date.now(), previous = {}
     const inGradebook = new Set(raw.map((r) => r.cmid));
     const jobs: Promise<unknown>[] = [];
 
-    for (const a of assigns?.courses?.find((c: any) => c.id === course.id)?.assignments ?? []) {
-      const info: ActivityInfo = {
-        cmid: a.cmid, opensAt: ms(a.allowsubmissionsfromdate), dueAt: ms(a.duedate), closesAt: ms(a.cutoffdate),
-        submitted: graded.has(a.cmid) ? true : null, online: !a.nosubmissions, attempts: null,
+    for (const listed of assigns?.courses?.find((c: any) => c.id === course.id)?.assignments ?? []) {
+      const was = out.get(listed.cmid);
+      const done = graded.has(listed.cmid);
+      // What is known about the submission stays until Moodle answers about it.
+      const a = toAssignment(listed, course.id, now, known[listed.cmid]?.submission ?? null);
+      const note = () => {
+        const info = activityOf(a, done, now);
+        out.set(a.cmid, { ...info, submitted: info.submitted ?? was?.submitted ?? null });
       };
-      const was = out.get(a.cmid);
-      out.set(a.cmid, info);
-      if (!inGradebook.has(a.cmid) || graded.has(a.cmid) || over || a.nosubmissions) continue;
+      mine.push(a);
+      note();
+      if (done || over || !a.online) continue;
       jobs.push(
         orPartial(call<any>("mod_assign_get_submission_status", { assignid: a.id })).then((s) => {
-          if (!s) return void (info.submitted = was?.submitted ?? null);
-          const last = s.lastattempt ?? {};
-          const status = last.submission?.status ?? last.teamsubmission?.status;
-          info.submitted = status === "submitted";
-          // A personal extension moves both dates; a teacher closing it by hand ends it now.
-          const extension = ms(last.extensionduedate);
-          if (extension) Object.assign(info, { dueAt: Math.max(extension, info.dueAt ?? 0), closesAt: info.closesAt ? Math.max(extension, info.closesAt) : null });
-          else if (last.submissionsenabled === false && info.dueAt && info.dueAt < now) info.closesAt = Math.min(info.closesAt ?? now, now);
+          if (!s) return;
+          a.submission = toSubmission(s, now);
+          note();
         }),
       );
     }
@@ -131,6 +134,6 @@ export async function readGrades(call: Caller, { now = Date.now(), previous = {}
       );
     }
     await Promise.all(jobs);
-    return out;
+    return { activities: out, assignments: mine };
   }
 }

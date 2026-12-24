@@ -15,7 +15,7 @@ describe("a teacher's text", () => {
 
   test("a list inside an item stays inside it", () => {
     assert.equal(seen("<ol><li>Uno<ul><li>a</li><li>b</li></ul></li><li>Dos</li></ol>"), "ol[li[Unoul[li[a]li[b]]]li[Dos]]");
-    assert.equal(parseHtml('<ol start="4"><li>x</li></ol>')[0].start, 4);
+    assert.deepEqual(["4", "61", "0", "1", "x"].map((n) => parseHtml(`<ol start="${n}"><li>x</li></ol>`)[0].start), [4, 61, 0, undefined, undefined]);
   });
 
   test("what Word leaves behind is gone", () => {
@@ -62,7 +62,8 @@ describe("what a text can't do", () => {
   test("pictures come from a page or are inside the text", () => {
     assert.equal(seen('<img src="https://moodle.ulatina.edu.pa/webservice/pluginfile.php/1/a%20b.png" alt="Circuito">'), "p[img(https://moodle.ulatina.edu.pa/webservice/pluginfile.php/1/a%20b.png)[]]");
     assert.equal(seen('<img src="data:image/png;base64,AAAA">'), "p[img(data:image/png;base64,AAAA)[]]");
-    for (const no of ['<img src="data:image/svg+xml;base64,AAAA">', '<img src="javascript:1">', "<img>", '<img src="">']) assert.equal(seen(no), "", no);
+    // Not shown, but its place stays: the student has to know that something is missing.
+    for (const no of ['<img src="data:image/svg+xml;base64,AAAA">', '<img src="javascript:1">', "<img>", '<img src="">']) assert.equal(seen(no), "p[img[]]", no);
   });
 
   test("a video becomes a link to its page", () => {

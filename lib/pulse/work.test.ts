@@ -40,7 +40,7 @@ describe("open work", () => {
     const w = describeTask(late, link(late), byId, NOW);
     assert.deepEqual([w.course?.id, w.over, isSettled(w)], [8001, true, true]);
     assert.equal(isSettled(describeTask(retake, link(retake), byId, NOW)), false);
-    assert.equal(isSettled(describeTask(task({ title: "Devolver el libro" }), { courseId: 8001, itemId: null }, byId, NOW)), false);
+    assert.equal(isSettled(describeTask(task({ title: "Devolver el libro" }), { courseId: 8001, itemId: null, cmid: null }, byId, NOW)), false);
     assert.deepEqual(openWork([late, retake], link, courses, NOW).filter((x) => x.task).map((x) => x.task!.id), ["r"]);
   });
 

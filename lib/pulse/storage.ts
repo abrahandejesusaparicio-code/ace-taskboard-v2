@@ -6,6 +6,7 @@ import type { Change } from "../grades/history.ts";
 import { DEFAULT_POLICY } from "../grades/policy.ts";
 import type { Scenario } from "../grades/simulate.ts";
 import type { CourseOverrides, Gradebook, GradePolicy } from "../grades/types.ts";
+import type { Assignment } from "../moodle/assignments.ts";
 import type { Survey } from "../surveys/feedback.ts";
 
 export type Part = "tasks" | "grades" | "surveys";
@@ -22,6 +23,8 @@ export interface PartStatus {
 
 export interface PulseData {
   books: Record<string, Gradebook>;
+  /** By their activity number (cmid). */
+  assignments: Record<string, Assignment>;
   overrides: Record<string, CourseOverrides>;
   policy: GradePolicy;
   scenarios: Scenario[];
@@ -41,7 +44,7 @@ export interface PulseData {
 const never = (): PartStatus => ({ state: "never", at: null, tried: null, message: null, auth: false });
 
 export const emptyData = (): PulseData => ({
-  books: {}, overrides: {}, policy: DEFAULT_POLICY, scenarios: [], changes: [], seenAt: {}, effort: {}, surveys: [], gone: [],
+  books: {}, assignments: {}, overrides: {}, policy: DEFAULT_POLICY, scenarios: [], changes: [], seenAt: {}, effort: {}, surveys: [], gone: [],
   sync: { tasks: never(), grades: never(), surveys: never() }, readUntil: 0,
 });
 
@@ -53,9 +56,11 @@ const number = (...v: unknown[]) => v.every((x) => typeof x === "number" && Numb
 type Loose = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const each = (list: unknown, ok: (x: Loose) => boolean) => Array.isArray(list) && list.every((x) => isObject(x) && ok(x));
 
+const file = (f: Loose) => text(f.name, f.url);
 /** What a record needs for the screens to work. One without it is left out. */
 const SOUND: Partial<Record<keyof PulseData, (v: Loose) => boolean>> = {
   books: (b) => number(b.courseId, b.fetchedAt) && text(b.name, b.code, b.url) && isObject(b.total) && each(b.items, (i) => text(i.id, i.name) && number(i.min, i.max)) && each(b.categories, (c) => text(c.id, c.name)),
+  assignments: (a) => number(a.id, a.cmid, a.courseId, a.readAt) && text(a.title, a.url, a.instructions) && each(a.files, file) && each(a.embedded, file) && isObject(a.rules) && (a.submission === null || (isObject(a.submission) && number(a.submission.readAt) && text(a.submission.status) && each(a.submission.files, file) && each(a.submission.returned, file))),
   overrides: () => true,
   scenarios: (s) => text(s.id, s.name) && number(s.target, s.updatedAt) && isObject(s.courses),
   changes: (c) => text(c.id, c.kind, c.courseName) && number(c.at, c.courseId),
@@ -153,8 +158,8 @@ export function makeBackup(data: PulseData, store: KeyValue): Backup {
       extras[k] = raw;
     }
   }
-  // Sync status describes this device, not the data.
-  const { sync: _sync, ...rest } = data;
+  // Sync status describes this device, not the data. Assignments come back with the next read.
+  const { sync: _sync, assignments: _assignments, ...rest } = data;
   return { app: APP, version: 1, exportedAt: new Date().toISOString(), data: rest, extras };
 }
 
