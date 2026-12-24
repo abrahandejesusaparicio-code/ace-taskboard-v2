@@ -1,0 +1,12 @@
+<resources>
+    <!-- The page's own background, so opening the app doesn't flash another color. -->
+    <style name="Theme.ace_taskboard" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="android:windowBackground">@color/canvas</item>
+        <!-- Android 12 shows the icon while the app opens. Here that screen stays empty, because the logo
+             comes rolling in right after (components/LaunchAnimation.tsx). -->
+        <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
+    </style>
+    <style name="Theme.ace_taskboard.dark">
+        <item name="android:windowBackground">@color/canvas_dark</item>
+    </style>
+</resources>

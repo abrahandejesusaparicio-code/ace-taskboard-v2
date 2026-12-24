@@ -1,0 +1,161 @@
+mod net;
+
+use std::io::Write;
+use tauri::Manager;
+#[cfg(desktop)]
+use tauri::window::Color;
+use tauri_plugin_dialog::DialogExt;
+use tauri_plugin_fs::{FsExt, OpenOptions};
+use tauri_plugin_opener::OpenerExt;
+
+fn paths(app: &tauri::AppHandle) -> Result<net::Paths, String> {
+  let dir = app.path().app_config_dir().map_err(|e| e.to_string())?;
+  Ok(net::Paths { token: dir.join("moodle-token") })
+}
+
+/// Blocking network work off the main thread.
+async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T, String> + Send + 'static) -> Result<T, String> {
+  tauri::async_runtime::spawn_blocking(f).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn moodle_connected(app: tauri::AppHandle) -> Result<bool, String> {
+  Ok(net::read_token(&paths(&app)?).is_some())
+}
+
+#[tauri::command]
+async fn moodle_login(app: tauri::AppHandle, username: String, password: String) -> Result<(), String> {
+  let p = paths(&app)?;
+  blocking(move || net::login(&p, &username, &password)).await
+}
+
+#[tauri::command]
+fn moodle_logout(app: tauri::AppHandle) -> Result<(), String> {
+  net::write_token(&paths(&app)?, "")
+}
+
+#[tauri::command]
+async fn moodle_rest(app: tauri::AppHandle, pairs: Vec<(String, String)>) -> Result<serde_json::Value, String> {
+  let p = paths(&app)?;
+  blocking(move || net::rest(&p, net::READ_FUNCTIONS, pairs)).await
+}
+
+/// Answers an opinion survey. Separate from `moodle_rest` so that reading can never write.
+#[tauri::command]
+async fn moodle_survey(app: tauri::AppHandle, pairs: Vec<(String, String)>) -> Result<serde_json::Value, String> {
+  let p = paths(&app)?;
+  blocking(move || net::rest(&p, net::SURVEY_FUNCTIONS, pairs)).await
+}
+
+#[tauri::command]
+async fn backend_post(path: String, fields: Vec<(String, String)>, file: Option<net::FilePart>) -> Result<net::Reply, String> {
+  blocking(move || net::backend_post(&path, fields, file)).await
+}
+
+/// Asks where to save a text file and writes it. None when the student changes their mind.
+#[tauri::command]
+async fn save_file(app: tauri::AppHandle, name: String, text: String) -> Result<Option<String>, String> {
+  blocking(move || {
+    let Some(target) = app.dialog().file().set_file_name(name).blocking_save_file() else { return Ok(None) };
+    let mut how = OpenOptions::new();
+    how.write(true).create(true).truncate(true);
+    let mut file = app.fs().open(target.clone(), how).map_err(|e| e.to_string())?;
+    file.write_all(text.as_bytes()).map_err(|e| e.to_string())?;
+    Ok(Some(target.to_string()))
+  })
+  .await
+}
+
+/// Moodle and the other sites open in the browser, never inside the app.
+#[tauri::command]
+async fn open_link(app: tauri::AppHandle, url: String) -> Result<(), String> {
+  if !is_web(&url) {
+    return Err("Ese enlace no es una página web.".into());
+  }
+  app.opener().open_url(url, None::<&str>).map_err(|e| e.to_string())
+}
+
+fn is_web(url: &str) -> bool {
+  tauri::Url::parse(url).is_ok_and(|u| matches!(u.scheme(), "https" | "http") && u.has_host())
+}
+
+/// An empty file that is there when the app was left in its dark theme.
+fn dark_mark(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
+  Ok(app.path().app_config_dir().map_err(|e| e.to_string())?.join("dark"))
+}
+
+/// The page says which theme it shows, so that next time the window opens already in that color.
+/// On Android, MainActivity.kt does it.
+#[tauri::command]
+fn look(app: tauri::AppHandle, dark: bool) -> Result<(), String> {
+  let mark = dark_mark(&app)?;
+  let done = if dark {
+    mark.parent().map_or(Ok(()), std::fs::create_dir_all).and_then(|()| std::fs::write(&mark, ""))
+  } else if mark.exists() {
+    std::fs::remove_file(&mark)
+  } else {
+    Ok(())
+  };
+  done.map_err(|e| e.to_string())
+}
+
+/// A system notification on the computer. On Android the watcher sends them (MoodleWatch.kt).
+#[tauri::command]
+async fn notice(title: String, body: String) -> Result<(), String> {
+  #[cfg(target_os = "linux")]
+  return blocking(move || {
+    // Desktops that read markup need these escaped; the others would show the codes.
+    let markup = notify_rust::get_capabilities().map_err(|e| e.to_string())?.iter().any(|c| c == "body-markup");
+    let body = if markup { body.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;") } else { body };
+    // scripts/build-apps.sh installs the icon with the name of the program.
+    let icon = std::env::current_exe().ok().and_then(|p| Some(p.file_name()?.to_string_lossy().into_owned())).unwrap_or_default();
+    notify_rust::Notification::new().appname("Ace Taskboard").summary(&title).body(&body).icon(&icon).show().map(|_| ()).map_err(|e| e.to_string())
+  })
+  .await;
+  #[cfg(not(target_os = "linux"))]
+  {
+    let _ = (title, body);
+    Err("Este sistema no muestra avisos.".into())
+  }
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+  // The page can't use these plugins itself (capabilities/default.json), only the commands above.
+  tauri::Builder::default()
+    .plugin(tauri_plugin_dialog::init())
+    .plugin(tauri_plugin_fs::init())
+    .plugin(tauri_plugin_opener::Builder::new().open_js_links_on_click(false).build())
+    .invoke_handler(tauri::generate_handler![moodle_connected, moodle_login, moodle_logout, moodle_rest, moodle_survey, backend_post, save_file, open_link, look, notice])
+    .setup(|app| {
+      if cfg!(debug_assertions) {
+        app.handle().plugin(
+          tauri_plugin_log::Builder::default()
+            .level(log::LevelFilter::Info)
+            .build(),
+        )?;
+      }
+      #[cfg(desktop)]
+      if let Some(window) = app.get_webview_window("main") {
+        // The same as in app/globals.css.
+        let canvas = if dark_mark(app.handle()).is_ok_and(|m| m.exists()) { Color(20, 25, 23, 255) } else { Color(247, 246, 242, 255) };
+        window.set_background_color(Some(canvas))?;
+      }
+      Ok(())
+    })
+    .run(tauri::generate_context!())
+    .expect("error while building tauri application");
+}
+
+#[cfg(test)]
+mod tests {
+  #[test]
+  fn only_web_links_open() {
+    for ok in ["https://moodle.ulatina.edu.pa/mod/assign/view.php?id=1", "http://example.com"] {
+      assert!(super::is_web(ok), "{ok}");
+    }
+    for no in ["file:///etc/passwd", "javascript:alert(1)", "mailto:a@b.c", "/home/ace", "https://", ""] {
+      assert!(!super::is_web(no), "{no}");
+    }
+  }
+}

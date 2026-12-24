@@ -1,0 +1,11 @@
+[Unit]
+Description=Sync ULatina Moodle into the ACE board every 15 minutes
+
+[Timer]
+OnBootSec=2min
+OnCalendar=*:0/15
+# If the PC was off or asleep, run as soon as it's back.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

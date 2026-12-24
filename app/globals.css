@@ -1,0 +1,128 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Soft Academic tokens, as RGB channels so Tailwind's /alpha works. Contrast of every text
+   pair is at least 4.5:1 and of every chart mark at least 3:1, in both themes. */
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  --canvas: 247 246 242;
+  --surface: 255 255 255;
+  --sunken: 239 238 232;
+  --ink: 41 56 49;
+  --soft: 76 90 83;
+  --muted: 98 109 103;
+  --line: 228 227 221;
+  --sage: 225 233 222;
+  --sage-ink: 70 103 81;
+  --blue: 221 230 243;
+  --blue-ink: 73 103 131;
+  --lavender: 233 226 242;
+  --lavender-ink: 107 89 131;
+  --peach: 243 227 210;
+  --peach-ink: 128 87 46;
+  --terracotta: 240 220 215;
+  --terracotta-ink: 152 75 64;
+  /* Chart marks: checked for color blindness in pairs. Awaiting and simulated never share a chart. */
+  --earned: 88 163 116;
+  --awaiting: 92 144 203;
+  --sim: 142 108 196;
+  /* The grade scale: what color a position from 0 to 100 has. */
+  --scale-low: 226 156 142;
+  --scale-mid: 238 203 148;
+  --scale-high: 143 196 158;
+  --shadow: 41 56 49;
+  --glow: 243 227 210;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: 20 25 23;
+  --surface: 28 35 32;
+  --sunken: 38 46 42;
+  --ink: 233 237 231;
+  --soft: 192 202 196;
+  --muted: 152 164 157;
+  --line: 48 58 53;
+  --sage: 38 57 45;
+  --sage-ink: 168 207 180;
+  --blue: 34 50 68;
+  --blue-ink: 169 198 228;
+  --lavender: 50 42 64;
+  --lavender-ink: 205 189 230;
+  --peach: 61 47 32;
+  --peach-ink: 232 194 148;
+  --terracotta: 67 40 36;
+  --terracotta-ink: 239 174 162;
+  --earned: 93 170 121;
+  --awaiting: 94 147 209;
+  --sim: 160 127 214;
+  --scale-low: 190 110 97;
+  --scale-mid: 201 160 98;
+  --scale-high: 98 163 118;
+  --shadow: 0 0 0;
+  --glow: 44 40 34;
+}
+
+:root {
+  /* Room for a phone's own bars and camera hole; the Android app fills --bar-* (lib/native.ts). */
+  --safe-top: max(env(safe-area-inset-top, 0px), var(--bar-top, 0px));
+  --safe-right: max(env(safe-area-inset-right, 0px), var(--bar-right, 0px));
+  --safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--bar-bottom, 0px));
+  --safe-left: max(env(safe-area-inset-left, 0px), var(--bar-left, 0px));
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    scrollbar-gutter: stable;
+  }
+  body {
+    @apply bg-canvas font-sans text-[15px] leading-relaxed text-ink antialiased;
+    word-spacing: 0.06em; /* this typeface sets words very close */
+    text-rendering: geometricPrecision; /* without it, small text gets uneven gaps on 1x screens */
+    background-image: radial-gradient(60rem 32rem at 88% -8rem, rgb(var(--glow) / 0.55), transparent 70%);
+    background-repeat: no-repeat;
+  }
+  h1, h2, h3 { @apply font-semibold; letter-spacing: -0.018em; word-spacing: 0.08em; text-wrap: balance; }
+  button, input, select, textarea { font: inherit; color: inherit; word-spacing: inherit; text-rendering: inherit; }
+  button { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 2px solid rgb(var(--ink) / 0.75); outline-offset: 2px; }
+  * { scrollbar-width: thin; scrollbar-color: rgb(var(--muted) / 0.35) transparent; }
+  ::selection { background: rgb(var(--lavender)); color: rgb(var(--ink)); }
+}
+
+@layer components {
+  .field {
+    @apply w-full rounded-ctl border border-line bg-surface px-3 py-2 text-ink outline-none transition-colors placeholder:text-muted hover:border-muted/50 focus:border-ink/60;
+  }
+  /* Striped = not decided yet. Used for hypothetical and still-possible amounts. */
+  .stripes {
+    background-image: repeating-linear-gradient(-45deg, rgb(var(--stripe, var(--earned)) / 0.38) 0 3px, transparent 3px 7px);
+  }
+  .grade-scale {
+    background-image: linear-gradient(90deg, rgb(var(--scale-low)) 0%, rgb(var(--scale-low)) 38%, rgb(var(--scale-mid)) 64%, rgb(var(--scale-high)) 78%, rgb(var(--scale-high)) 100%);
+  }
+}
+
+/* Sheets: the browser's own <dialog>, which already traps focus and closes with Esc. */
+dialog { color: inherit; }
+dialog::backdrop { background: rgb(var(--shadow) / 0.28); animation: fade 160ms ease-out; }
+[data-theme="dark"] dialog::backdrop { background: rgb(0 0 0 / 0.55); }
+@keyframes fade { from { opacity: 0; } }
+
+/* What-if sliders */
+.what-if { appearance: none; height: 28px; background: transparent; width: 100%; cursor: pointer; touch-action: pan-y; }
+.what-if::-webkit-slider-runnable-track { height: 8px; border-radius: 99px; background: linear-gradient(90deg, rgb(var(--sim)) var(--v), rgb(var(--sunken)) var(--v)); }
+.what-if::-moz-range-track { height: 8px; border-radius: 99px; background: linear-gradient(90deg, rgb(var(--sim)) var(--v), rgb(var(--sunken)) var(--v)); }
+.what-if::-webkit-slider-thumb { appearance: none; width: 22px; height: 22px; margin-top: -7px; border-radius: 99px; background: rgb(var(--surface)); border: 5px solid rgb(var(--sim)); box-shadow: 0 1px 4px rgb(var(--shadow) / 0.25); }
+.what-if::-moz-range-thumb { box-sizing: border-box; width: 22px; height: 22px; border-radius: 99px; background: rgb(var(--surface)); border: 5px solid rgb(var(--sim)); }
+.what-if[data-origin="expected"]::-webkit-slider-runnable-track { background: linear-gradient(90deg, rgb(var(--sim) / 0.35) var(--v), rgb(var(--sunken)) var(--v)); }
+.what-if[data-origin="expected"]::-moz-range-track { background: linear-gradient(90deg, rgb(var(--sim) / 0.35) var(--v), rgb(var(--sunken)) var(--v)); }
+.what-if:disabled { cursor: not-allowed; opacity: 0.6; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; scroll-behavior: auto !important; }
+}

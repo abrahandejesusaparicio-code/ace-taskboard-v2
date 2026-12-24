@@ -1,0 +1,14 @@
+[Unit]
+Description=ACE: sync ULatina Moodle (API) into the task board
+Documentation=file://%h/ace-task-board/docs/ace-chatgpt-integration.md
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/ace-task-board
+# Server-side secrets (SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY) only when targeting production.
+EnvironmentFile=-%h/.config/ace-sorter/env
+# Writes to the live Supabase (needs the env file above). Drop --prod to use the local data instead.
+ExecStart=/usr/bin/node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/sorter.ts --prod
+TimeoutStartSec=5min
+Nice=10

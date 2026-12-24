@@ -1,0 +1,71 @@
+/* Four layers, because each one moves by itself: the splash fades, the origin stays in the
+   center, the travel goes sideways, the bop hops and the disk turns. */
+.splash {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  overflow: hidden;
+  background: rgb(var(--canvas));
+}
+
+:global([data-launch]) .splash { display: block; }
+
+.origin {
+  position: absolute;
+  top: 50%;
+  left: 50vw; /* the middle of the window, scrollbar included */
+  width: var(--launch-size);
+  height: var(--launch-size);
+  transform: translate(-50%, -50%);
+}
+
+.travel,
+.bop,
+.disk,
+.disk svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* On the dark background the green disk would get lost: a fine edge draws it, the logo stays as it is. */
+:global([data-theme="dark"]) .disk {
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.16);
+}
+
+/* Same time and same curve: the disk turns exactly as much as it travels. */
+.travel { animation: travel var(--launch-roll) cubic-bezier(0.18, 0.68, 0.28, 1) both; }
+.disk { animation: turn var(--launch-roll) cubic-bezier(0.18, 0.68, 0.28, 1) both; }
+/* 350 ms of hop and 150 of rest. */
+.bop { animation: bop 500ms ease-in-out var(--launch-roll) both; }
+
+:global([data-launch="out"]) .splash {
+  pointer-events: none;
+  animation: reveal 300ms cubic-bezier(0.2, 0.65, 0.35, 1) both;
+}
+
+@keyframes travel {
+  from { transform: translate3d(var(--launch-travel), 0, 0); }
+  to { transform: translate3d(0, 0, 0); }
+}
+
+@keyframes turn {
+  from { transform: rotate(var(--launch-turn)); }
+  to { transform: rotate(0deg); }
+}
+
+/* In parts of the disk, so the hop is the same at any size: 12 pixels of 76. */
+@keyframes bop {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  15.4% { transform: translate3d(0, 2.6%, 0) scale(1.08, 0.91); }
+  35% { transform: translate3d(0, -15.8%, 0) scale(0.96, 1.04); }
+  53.2% { transform: translate3d(0, 0, 0) scale(1.03, 0.97); }
+  70%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes reveal {
+  from { opacity: 1; transform: scale(1); }
+  to { opacity: 0; transform: scale(1.08); }
+}

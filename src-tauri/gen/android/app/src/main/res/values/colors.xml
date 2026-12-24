@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The page's background in each theme, the same as in app/globals.css. -->
+    <color name="canvas">#FFF7F6F2</color>
+    <color name="canvas_dark">#FF141917</color>
+</resources>

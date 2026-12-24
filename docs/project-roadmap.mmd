@@ -1,0 +1,237 @@
+%% ACE TASKBOARD V2 — THE ACADEMIC SURVIVAL CAMPAIGN
+%% Source snapshot: 2026-12-24. Based on README.md, docs/, and current source.
+%% EXISTS means present in source, not independently verified in production.
+%% NEXT means documented unfinished work or the documented V1 retirement checklist.
+%% IDEA means a proposed improvement, not an existing commitment.
+%% GATE means a check to perform, not a check already passed.
+%% Future order is suggested; no delivery dates are promised.
+%% Paste this entire file into Excalidraw's Mermaid insertion dialog.
+
+flowchart TB
+    ACE["ACE TASKBOARD V2<br/>The Academic Survival Campaign<br/>One student. Many deadlines. Suspicious amounts of caffeine."]
+    MAP["Roadmap snapshot: December 24, 2026<br/>EXISTS = in source | NEXT = documented work<br/>IDEA = proposed | GATE = check before advancing"]
+    ACE --> MAP
+    MAP --> NOW["PHASE 0 — WHAT ALREADY EXISTS<br/>The task board has developed a main character arc"]
+
+    subgraph FOUNDATION["EXISTS — Foundation and data: where the brain cells live"]
+        F0["Next.js 15 + React 19 + TypeScript<br/>Tailwind UI and Tauri 2 native shell"]
+        F1["Shared app state<br/>Tasks, subjects, schedule, and grades meet here"]
+        F2["Hash routes and lazy screens<br/>Back button included; time travel sold separately"]
+        F3["Supabase shared board<br/>Tasks, subjects, courses, and class schedule"]
+        F4["Realtime updates across devices<br/>The deadline follows you home"]
+        F5["Local development database<br/>.ace-local/db.json keeps experiments separate"]
+        F6["Device-only academic data<br/>Grades, plans, scenarios, history, and series"]
+        F7["Last good cloud cache<br/>Read cached data when the internet rage-quits"]
+        F8["Versioned JSON backup and restore<br/>Includes local academic data and series"]
+        F9["Isolated sample term<br/>A fictional semester with very real emotional damage"]
+        F0 --> F1
+        F0 --> F2
+        F1 --> F3 --> F4
+        F1 --> F5
+        F1 --> F6 --> F8
+        F3 --> F7
+        F5 --> F9
+    end
+
+    subgraph TASKS["EXISTS — Tasks and calendar: organized panic"]
+        T0["Task workspace<br/>Manual creation, editing, and completion"]
+        T1["High, medium, and low priority<br/>Drag-and-drop board plus list view"]
+        T2["Subjects, colors, due dates, and times<br/>Color-coding the chaos is still progress"]
+        T3["Completion and deletion with undo<br/>A tiny time machine for bad clicks"]
+        T4["PDF task import with Claude<br/>Review extracted tasks before importing"]
+        T5["Enrollment PDF extraction<br/>Student profile, courses, and class meetings"]
+        T6["Week, month, and day calendar views<br/>Deadlines now available in several shapes"]
+        T7["Timetable and class reminders<br/>Your calendar has entered the group chat"]
+        T0 --> T1 --> T2
+        T0 --> T3
+        T4 --> T0
+        T5 --> T6 --> T7
+        T2 --> T6
+    end
+
+    subgraph GRADES["EXISTS — Grade engine: math with emotional consequences"]
+        G0["Pure TypeScript grade engine<br/>No UI, storage, or network inside the calculations"]
+        G1["Normalize Moodle gradebooks<br/>Items, categories, scores, dates, and attempts"]
+        G2["Resolve grading plans and weights<br/>Track Moodle, manual, inferred, and unknown sources"]
+        G3["Student confirms the plan<br/>Keep manual overrides when Moodle changes"]
+        G4["Explain assumptions and blocking issues<br/>Missing information gets a label, not a crystal ball"]
+        G5["Calculate earned, remaining, awaiting, and lost points<br/>Best case, worst case, projection, and required average"]
+        G6["Course status and confidence<br/>Secured, on track, recoverable, critical, and more"]
+        G7["Configurable pass and revalida policy<br/>Defaults: 71 to pass and 61 for revalida"]
+        G8["Explicit rounding rules<br/>70.99 does not get a fake mustache and become 71"]
+        G9["Nested categories, dropped scores, extra credit<br/>Because apparently plain averages were too peaceful"]
+        G10["Retake opportunities and course lifecycle<br/>Active, closing, ended, and archived snapshots"]
+        G11["Term average and grade change history<br/>A plain average, clearly labeled"]
+        G0 --> G1 --> G2 --> G3
+        G2 --> G4
+        G3 --> G5 --> G6
+        G7 --> G8 --> G5
+        G9 --> G5
+        G5 --> G10
+        G5 --> G11
+    end
+
+    subgraph STUDENT["EXISTS — Student cockpit: choose your next boss fight"]
+        U0["Home overview<br/>Term health, courses needing attention, and next work"]
+        U1["Subject details and plan editor<br/>Weights, categories, missing activities, and targets"]
+        U2["Recovery plan<br/>Remaining opportunities grouped and ranked"]
+        U3["Effort estimates and points per hour<br/>Academic return on suffering"]
+        U4["Explainable work ranking<br/>Urgency, grade impact, and course risk"]
+        U5["Task-to-grade linking<br/>Board tasks meet their Moodle activities"]
+        U6["What-if simulator<br/>Try scores, lock items, reopen results, and solve targets"]
+        U7["Saved scenarios and real-grade comparison<br/>What if I actually studied: the simulation"]
+        U8["Pending opinion surveys<br/>Submit only after the student chooses a rating"]
+        U9["Series and anime tracker<br/>Season, episode, timestamp, links, and undo<br/>For research purposes, obviously"]
+        U10["Settings and preferences<br/>Spanish or English, themes, profile, rules, and alerts"]
+        U0 --> U1 --> U2 --> U3
+        U4 --> U0
+        U5 --> U4
+        U1 --> U6 --> U7
+        U0 --> U8
+        U0 --> U9
+        U10 --> U0
+    end
+
+    subgraph AUTOMATION["EXISTS — Automation: the unpaid robot intern"]
+        A0["Sorter CLI<br/>Direct Moodle API is the current default source"]
+        A1["Read assignments, deadlines, and submissions<br/>Match active courses and existing tasks"]
+        A2["Validated ace-ops action layer<br/>List, create, update, complete, delete, and prioritize"]
+        A3["Stable external IDs and deduplication<br/>One assignment, one existential crisis"]
+        A4["Local and production stores plus dry-run mode<br/>Preview changes before letting the intern touch things"]
+        A5["Repository systemd timer: every 15 minutes<br/>Catch up after the computer wakes"]
+        A6["Sync status and activity summaries<br/>Show when the board last heard from Moodle"]
+        A7["Legacy optional Gmail ingestion<br/>Read-only OAuth and university email filtering"]
+        A8["Email rules and ingestion history<br/>Due, submitted, overdue, cancelled, or ignored"]
+        A9["Optional Codex step for ambiguous emails<br/>Structured proposal, then validation"]
+        A10["Notifications for new or overdue work<br/>The robot has discovered the panic button"]
+        A5 --> A0 --> A1 --> A2 --> A3
+        A4 --> A2
+        A2 --> A6
+        A2 --> A10
+        A7 --> A8 --> A2
+        A8 --> A9 --> A2
+    end
+
+    subgraph NATIVE["EXISTS — Devices and boundaries: deadlines are cross-platform"]
+        N0["Desktop and Android apps<br/>Tauri Rust bridge with bundled interface"]
+        N1["Local Moodle session storage<br/>Password is not saved"]
+        N2["Allowed Moodle function lists<br/>Reads and explicit survey writes use separate paths"]
+        N3["Partial sync and last good grade data<br/>A failed fetch does not become a zero"]
+        N4["Android background worker: every 30 minutes<br/>New work, overdue work, grades, and session alerts"]
+        N5["Native file saving and external links<br/>Backups leave through the front door"]
+        N6["Separate V2 identity for comparison<br/>Build scripts also support replacing V1"]
+        N7["Web deployment path<br/>Shared board and calendar; Moodle grades stay off the website"]
+        N8["Android backup exclusions<br/>Keep private app data out of cloud backup"]
+        N0 --> N1 --> N2 --> N3
+        N0 --> N4
+        N0 --> N5
+        N0 --> N6
+        N0 --> N8
+    end
+
+    NOW --> F0
+    NOW --> T0
+    NOW --> G0
+    NOW --> U0
+    NOW --> A0
+    NOW --> N0
+    F4 -.-> T0
+    G6 -.-> U2
+    G5 -.-> U6
+    A3 -.-> T0
+    N2 -.-> G1
+    N7 -.-> T6
+
+    BASE["CURRENT BASELINE<br/>The source already covers the core student workflow<br/>Existence is confirmed here; deployment health is a separate check"]
+    F8 --> BASE
+    T7 --> BASE
+    G11 --> BASE
+    U7 --> BASE
+    A6 --> BASE
+    N6 --> BASE
+
+    subgraph RELEASE["PHASE 1 — NEXT: finish the V2 handoff before adding more tentacles"]
+        R0["Reconcile the documentation with the current code<br/>Old notes still describe email-first sync and a 10-minute timer"]
+        R1["Confirm live migration and deployment status<br/>Old checklist text contradicts its own checkmarks"]
+        R2["Back up local data on phone and desktop<br/>Save the character before changing the game"]
+        R3{"GATE: V2 ready for daily use?<br/>Review changes, run the existing checks,<br/>and produce clean web and native builds"}
+        R4["Resolve release blockers<br/>Grades, dates, sync, imports, and backup restore"]
+        R5["Replace V1 using the build script<br/>Restore and compare local academic data"]
+        R6["Point the installed sorter service at V2<br/>Reload it and verify an actual sync"]
+        R7["Publish the website from this project<br/>Confirm the deployed board and calendar work"]
+        R8["Apply the pending Labs archive migration when retiring Labs<br/>Move old tables aside without deleting them"]
+        R9["V2 becomes the daily driver<br/>V1 gets a retirement party and fewer responsibilities"]
+        R0 --> R1 --> R2 --> R3
+        R3 -->|Needs work| R4 --> R3
+        R3 -->|Ready| R5 --> R6 --> R7 --> R8 --> R9
+    end
+    BASE --> R0
+
+    subgraph CONNECTOR["PHASE 2 — NEXT: let ChatGPT operate the board"]
+        M0["Build the documented MCP connector<br/>Reuse lib/ace-ops as the action layer"]
+        M1["Add the remote MCP route and HTTP transport<br/>The missing bridge gets an actual bridge"]
+        M2["Add authenticated access<br/>Select an OAuth approach and protect the endpoint"]
+        M3["Expose task and subject tools<br/>List, create, update, complete, delete, and set priority"]
+        M4["Define input schemas and clear tool descriptions<br/>Tuesday at noon should mean Tuesday at noon"]
+        M5["Preview deletion and bulk changes<br/>Require confirmation before applying them"]
+        M6["Record tool calls and outcomes<br/>Who moved my deadline: the investigation"]
+        M7{"GATE: connector ready?<br/>Check auth, permissions, validation,<br/>audit records, and the confirmation flow"}
+        M8["Connect a supported assistant client<br/>Ask it to read and update ACE through the connector"]
+        M9["Milestone: conversational task management<br/>Add the task from chat; watch it appear on the board"]
+        M0 --> M1 --> M2 --> M3 --> M4 --> M5 --> M6 --> M7
+        M7 -->|Ready| M8 --> M9
+        M7 -->|Fix the gremlins| M2
+    end
+    R9 --> M0
+    A2 -.-> M0
+
+    subgraph VISIBILITY["PHASE 3 — NEXT: explain what the robot did"]
+        V0["Add a server endpoint for production email history<br/>The browser cannot directly read ingested_emails"]
+        V1["Build the documented Inbox or activity panel<br/>Show what changed, when, and why"]
+        V2["Add the proposed undo action for organizer changes<br/>Give the robot a Ctrl+Z department"]
+        V3["Revisit the documented always-on scheduler idea<br/>Choose hosting and credential handling before moving it"]
+        V4["Evaluate the older iCal-feed proposal<br/>Check what direct Moodle API sync already covers"]
+        V5{"GATE: automation is explainable?<br/>One change has one clear source,<br/>an understandable result, and a recovery path"}
+        V0 --> V1 --> V2 --> V5
+        V1 --> V3 --> V5
+        V1 --> V4 --> V5
+    end
+    M9 --> V0
+    A8 -.-> V0
+
+    subgraph FUTURE["PHASE 4 — IDEAS: optional upgrades, not accidental promises"]
+        I0["Choose the next improvement from real daily friction<br/>The backlog is not a competitive eating contest"]
+        I1["Offline write queue and conflict handling<br/>Currently cached reads survive; cloud writes can fail offline"]
+        I2["Automated release checks and repeatable packaging<br/>Let CI do the repetitive staring"]
+        I3["Review access controls before broader sharing<br/>Keep the current single-student scope explicit"]
+        I4["Keyboard, accessibility, and small-screen polish<br/>Make the board easier to use during low-battery brain mode"]
+        I5["Richer sync diagnostics and retry guidance<br/>Replace mysterious failure with a useful next step"]
+        I6["Safer preview for restoring or merging backups<br/>Show what will change before the nostalgia import"]
+        I7["Focus blocks based on recovery effort estimates<br/>Turn points per hour into a realistic study session"]
+        I8{"GATE: does the idea help this student?<br/>Pick a small slice, define success,<br/>ship it, and check actual use"}
+        I0 --> I1 --> I8
+        I0 --> I2 --> I8
+        I0 --> I3 --> I8
+        I0 --> I4 --> I8
+        I0 --> I5 --> I8
+        I0 --> I6 --> I8
+        I0 --> I7 --> I8
+    end
+    V5 --> I0
+
+    WIN["THE ACTUAL GOAL<br/>Know what matters. Do the right work. Pass the term.<br/>Then watch one episode. ONE. We have the timestamp."]
+    I8 --> WIN
+
+    classDef title fill:#172554,stroke:#60a5fa,color:#ffffff,stroke-width:3px;
+    classDef exists fill:#dcfce7,stroke:#15803d,color:#14532d;
+    classDef next fill:#dbeafe,stroke:#2563eb,color:#1e3a8a;
+    classDef idea fill:#f3e8ff,stroke:#9333ea,color:#581c87;
+    classDef gate fill:#fef3c7,stroke:#d97706,color:#78350f,stroke-width:2px;
+    classDef milestone fill:#ccfbf1,stroke:#0f766e,color:#134e4a,stroke-width:3px;
+
+    class ACE,NOW title;
+    class F0,F1,F2,F3,F4,F5,F6,F7,F8,F9,T0,T1,T2,T3,T4,T5,T6,T7,G0,G1,G2,G3,G4,G5,G6,G7,G8,G9,G10,G11,U0,U1,U2,U3,U4,U5,U6,U7,U8,U9,U10,A0,A1,A2,A3,A4,A5,A6,A7,A8,A9,A10,N0,N1,N2,N3,N4,N5,N6,N7,N8 exists;
+    class R0,R1,R2,R4,R5,R6,R7,R8,M0,M1,M2,M3,M4,M5,M6,M8,V0,V1,V2,V3,V4 next;
+    class I0,I1,I2,I3,I4,I5,I6,I7 idea;
+    class R3,M7,V5,I8 gate;
+    class BASE,R9,M9,WIN milestone;
