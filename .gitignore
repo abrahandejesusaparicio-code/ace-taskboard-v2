@@ -14,6 +14,9 @@
 # misc
 .DS_Store
 *.pem
+# These are Moodle's public certificates, which the apps need to build.
+!/src-tauri/assets/*.pem
+!/src-tauri/gen/android/app/src/main/res/raw/*.pem
 
 # debug
 npm-debug.log*

@@ -6,7 +6,7 @@ What comes after the revamp, in order. Written on December 24, 2026, from the th
 
 | Stage | Comes from | Needs from you | Done when | Claude's time |
 | --- | --- | --- | --- | --- |
-| **0. V2 in daily use** | Revamp | Install it and use it. Then point the organizer's timer here (README, "Retiring the first version") | You no longer open the old app | – |
+| **0. V2 in daily use** | Revamp | Install it and use it. Then point the organizer's timer here ([how](guide.md#retiring-the-first-version)) | You no longer open the old app | – |
 | **1. The assignment, complete** | Submissions 1, Workspaces 2 | Nothing | A task shows its instructions, attachments, rules, your files and its real state in Moodle | 25 min |
 | **2. Submit from the app** | Submissions 2 and 3 | The first real submission, done together | Moodle confirms it, and GFROG Scan sees the same | 40 min |
 | **3. Folders that prepare themselves** | Workspaces 1, 2 and 3 | The term's folder, and LibreOffice installed | A new assignment gets its folder, instructions, files and PDFs without touching anything | 40 min |
@@ -32,7 +32,7 @@ The times are estimates and include the checks. The polish each document leaves 
 | What do assignments accept? | 118 in 15 courses. All take files, none is text only or in groups, one asks to accept a statement |
 | Is there a draft step? | Not in any of the 118. Sending is final at once, though Moodle usually lets you replace the file until the deadline. So there will be no "Save draft" where Moodle has none |
 | Does Moodle accept submissions from an app? | Yes. GFROG Scan's notes say so for this server, usually with up to 20 files of 20 MB |
-| What do professors attach? | 46 assignments have files: 23 PDF and 23 Word. No PowerPoint: if they exist, they are elsewhere in the course, to be checked in stage 3 |
+| What do professors attach? | 46 assignments have an attachment: 23 PDF and 23 Word. Another 9 PowerPoint files are linked inside the instructions, along with 38 pasted images |
 | Can this computer convert to PDF? | Not yet. LibreOffice is missing: `sudo pacman -S libreoffice-fresh` (155 MB) |
 | What is the home server? | Intel i5-10210U, 8 GB of memory, no graphics card, Docker installed |
 

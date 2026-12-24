@@ -1,107 +1,202 @@
-# Ace Taskboard
+<div align="center">
 
-Your courses, what is left to win in each one, and what to do next. For one student at Universidad Latina de Panamá.
+<img src="docs/banner.png" alt="Ace Taskboard: tus tareas y tus notas de Moodle en un solo lugar, y cuánto necesitas para pasar cada materia" width="100%">
 
-Version 2 joins two things: the task board that already filled itself from Moodle, and a grade engine that says how much you have earned, what is still open and what it takes to pass.
+<br><br>
 
-| Screen | What it answers |
-| --- | --- |
-| **Home** | How the term is going, which course needs attention and what to do first |
-| **Tasks** | The board: high, medium and low priority, drag and drop, list view, PDF import |
-| **Subjects** | Each course: weights, points earned, points left, what you need, the way back |
-| **Simulator** | "What if I get 80 on the final?" Nothing is ever sent to Moodle |
-| **Calendar** | Due dates and classes by week and month |
-| **Settings** | Moodle, grading rules, notifications, theme, language, backup |
+[![Versión](https://img.shields.io/badge/versi%C3%B3n-v2.0.0-2f6b4b?style=for-the-badge&labelColor=153626)](https://github.com/abrahandejesusaparicio-code/ace-taskboard-v2/releases/latest)
+[![Idiomas](https://img.shields.io/badge/idiomas-ES%20%7C%20EN-7fb491?style=for-the-badge&labelColor=153626)](#-english)
+[![Plataformas](https://img.shields.io/badge/plataformas-Linux%20%7C%20Android-58a374?style=for-the-badge&labelColor=153626)](#-instalación)
 
-The survey helper from Burden Over is here too: pending "Envíanos tu opinión" surveys are listed, and each one is answered only when you press a rating.
+[![Tauri](https://img.shields.io/badge/Tauri-2-2f6b4b?style=flat-square&logo=tauri&logoColor=white)](https://tauri.app)
+[![Next.js](https://img.shields.io/badge/Next.js-15-58a374?style=flat-square&logo=nextdotjs&logoColor=white)](https://nextjs.org)
+[![Supabase](https://img.shields.io/badge/Supabase-tareas-3a8f6a?style=flat-square&logo=supabase&logoColor=white)](https://supabase.com)
+[![Moodle](https://img.shields.io/badge/Moodle-API%20m%C3%B3vil-f98012?style=flat-square&logo=moodle&logoColor=white)](https://docs.moodle.org/dev/Web_service_API_functions)
+![Tus notas](https://img.shields.io/badge/tus%20notas-no%20salen%20de%20tu%20equipo-5f6b62?style=flat-square)
 
-## Use it
+**[Descargar](#-instalación)** · **[Uso](#-uso)** · **[Cómo funciona](#%EF%B8%8F-cómo-funciona)** · **[Privacidad](#-privacidad)** · **[Compilar](#%EF%B8%8F-compilar-desde-el-código)** · **[English](#-english)**
+
+</div>
+
+---
+
+## ✨ ¿Qué es?
+
+Moodle te enseña las notas que ya tienes, pero no lo que quieres saber: ¿voy a pasar?, ¿cuánto
+necesito en el parcial?, ¿por dónde empiezo hoy? Para eso toca abrir curso por curso, buscar los
+pesos en el programa y sacar la cuenta a mano.
+
+**Ace Taskboard** lo hace por ti. Lee tus tareas y tus notas de **Moodle ULatina** y te dice, materia
+por materia, cuántos puntos llevas, cuántos siguen en juego y qué promedio necesitas en lo que falta.
+Con eso ordena tus pendientes: primero lo que vence pronto, vale más y cae en la materia que más lo
+necesita.
+
+<div align="center">
+<img src="docs/ace-taskboard.png" alt="Ace Taskboard en la computadora y en el teléfono" width="100%">
+</div>
+
+> [!NOTE]
+> Las capturas usan un cuatrimestre inventado. Puedes abrirlo en la app: **Ajustes → Datos de ejemplo**.
+
+## 🚀 Características
+
+| | |
+|---|---|
+| 🎯 **Cuánto necesitas** | El promedio que hace falta en lo que queda para llegar a 71, entre qué notas puedes terminar y cuántos puntos puedes perder todavía. |
+| 🛟 **Plan de recuperación** | Qué queda por hacer, cuánto vale cada cosa y a qué nota apuntar. |
+| 🎛️ **Simulador** | «¿Y si saco 80 en el final?» Mueves las notas que faltan y ves al momento en cuánto cierras. Nada se envía a Moodle. |
+| 📋 **Tablero que se llena solo** | Las tareas y los quices de Moodle aparecen con su fecha y se marcan como hechos cuando Moodle confirma la entrega. También puedes agregar los tuyos. |
+| 🗓️ **Calendario y horario** | Entregas y clases, por semana o por mes. |
+| 🔔 **Avisos** | El teléfono revisa Moodle aunque la app esté cerrada: tarea nueva, 24 y 2 horas antes de que venza, y nota nueva. |
+| 💬 **Encuestas** | Las «Envíanos tu opinión» pendientes en una sola lista. Tocas una calificación y queda enviada. |
+| 🧮 **No inventa** | Si Moodle oculta los pesos, te lo dice y te pide copiarlos del programa. Un 70.99 nunca se muestra como 71. |
+| 🌗 **A tu gusto** | Claro u oscuro, en español o en inglés. |
+
+<div align="center">
+<img src="docs/telefono-tareas.png" alt="Tablero de tareas en el teléfono" width="30%">
+&nbsp;
+<img src="docs/telefono-materia.png" alt="Una materia: puntos ganados, por ganar y lo que necesitas" width="30%">
+&nbsp;
+<img src="docs/telefono-simulador.png" alt="Simulador de notas en el teléfono" width="30%">
+</div>
+
+<br>
+
+<div align="center">
+<img src="docs/ace-taskboard-oscuro.png" alt="Tema oscuro: el simulador en la computadora y el inicio en el teléfono" width="100%">
+</div>
+
+## 📥 Instalación
+
+> [!TIP]
+> Las descargas están en **[Releases](https://github.com/abrahandejesusaparicio-code/ace-taskboard-v2/releases/latest)**. El repositorio es privado, así que primero entra a GitHub con tu cuenta.
+
+### 🤖 Android
+
+1. En el celular, abre la [última versión](https://github.com/abrahandejesusaparicio-code/ace-taskboard-v2/releases/latest) y descarga **`AceTaskboard-Android.apk`**.
+2. Ábrelo. Si Android pregunta, permite **«Instalar apps desconocidas»** para tu navegador o tu gestor de archivos.
+3. Si aparece **Play Protect** («app no verificada»): **Más detalles → Instalar de todas formas**. Pasa porque la app no viene de Google Play.
+
+Necesita **Android 7 o más nuevo**, de 64 bits.
+
+### 🐧 Linux
+
+Descarga **`AceTaskboard-Linux.zip`**, descomprímelo y abre `ace-taskboard-v2`. Necesita WebKitGTK
+(en Arch y CachyOS, `sudo pacman -S webkit2gtk-4.1`).
+
+Para que quede en el menú de aplicaciones, instálala desde esta carpeta: `scripts/build-apps.sh desktop`.
+
+### 🔄 Actualizar
+
+Instala la versión nueva encima de la que tienes. Tus notas, planes y simulaciones se conservan.
+
+## 🧭 Uso
+
+<img src="docs/computadora-materia.png" alt="Una materia en la computadora: puntos, plan de recuperación y evolución de la nota" width="56%" align="right">
+
+1. En **Ajustes → Moodle**, entra con tu ID y contraseña de ULatina. En la computadora, si ya usas
+   [Burden Over](https://github.com/abrahandejesusaparicio-code/burden-over), la app aprovecha su sesión.
+2. **Inicio** te dice cómo va el cuatrimestre y qué hacer primero.
+3. En cada **materia**, abre **Plan del curso** y confirma cuánto vale cada parte según el programa.
+   Hasta entonces, la app no da ninguna materia por asegurada.
+4. En el **Simulador**, prueba notas y guarda los escenarios que quieras comparar.
+
+<br clear="right">
+
+## ⚙️ Cómo funciona
+
+Usa la misma **API de servicios web** que la app oficial de Moodle para móviles
+(`moodle_mobile_app`), sin simular clics en la página:
+
+```
+login/token.php                                      → token de sesión
+core_enrol_get_users_courses                         → tus cursos
+gradereport_user_get_grade_items                     → tus notas y lo que pesa cada una
+mod_assign_get_assignments / get_submission_status   → tareas, fechas y qué ya entregaste
+mod_quiz_get_quizzes_by_courses / get_user_attempts  → quices e intentos
+core_calendar_get_action_events_by_timesort          → qué sigue pendiente
+mod_feedback_…                                       → encuestas
+```
+
+Con eso, y con el plan que confirmas, hace las cuentas en tu equipo:
+
+```
+notas con su peso   → lo que ya ganaste y lo que ya se perdió
+lo que falta        → la nota más baja y la más alta que todavía son posibles
+tu meta (71)        → el promedio que necesitas, y si pasar está asegurado, en juego o fuera de alcance
+fecha × puntos × riesgo de la materia → qué conviene hacer primero
+```
+
+El programa solo puede llamar a las funciones de una lista fija. Las únicas que escriben en Moodle son
+las de las encuestas, y solo cuando tocas una calificación.
+
+## 🔐 Privacidad
+
+| Dónde | Qué |
+|---|---|
+| **Solo en tu equipo** | Tus notas, planes de curso, simulaciones y series. Para pasarlos a otro equipo: **Ajustes → Respaldo**. |
+| **Supabase** | Tareas, materias y horario, para que el teléfono y la computadora muestren lo mismo. |
+| **Un archivo que solo tu usuario puede leer** | El token de Moodle. Tu contraseña no se guarda. |
+
+- Sin anuncios, analíticas ni telemetría.
+- **Importar PDF** es opcional y es lo único que usa inteligencia artificial: envía ese archivo a la web del tablero, que lo lee con Claude.
+- La app de Android queda fuera de las copias de seguridad en la nube.
+
+## 🛠️ Compilar desde el código
+
+Necesitas [Node](https://nodejs.org) 22 o más nuevo, [Rust](https://rustup.rs) y, para Android, el SDK con su NDK.
 
 ```bash
+git clone https://github.com/abrahandejesusaparicio-code/ace-taskboard-v2.git
+cd ace-taskboard-v2
 npm install
-npm run dev          # http://127.0.0.1:3000
-npm test             # every rule about grades, sync and dates
+npm run dev                  # en el navegador; el tablero se guarda en esta carpeta
+npm test                     # las reglas de notas, fechas y sincronización
+scripts/build-apps.sh        # Linux (la instala) y Android (dist-android/)
 ```
 
-`npm run dev` keeps the board in `.ace-local/db.json` and never touches the real one. It reads Moodle with the session Burden Over saved (`~/.config/moodle-opinion-bot/token`).
+Las apps leen la dirección y la clave pública de tu Supabase en `~/.config/ace-taskboard/app.env`.
+El resto, con el organizador que llena el tablero, está en [docs/guide.md](docs/guide.md), y lo que viene
+después, en [docs/schedule.md](docs/schedule.md).
 
-No Moodle at hand? **Settings → Sample data** opens a made-up term, apart from your own data.
-
-### Phone and desktop apps
-
-```bash
-scripts/build-apps.sh                     # desktop + Android, installed next to the old app
-scripts/build-apps.sh desktop             # only one of them
-scripts/build-apps.sh --replace           # takes the old app's place
-```
-
-The first form installs "Ace Taskboard V2" with its own data, so both versions can be compared. `--replace` uses the old app's identity, so it finds the Moodle session and the series list the old one saved. On the phone it installs as an update.
-
-It needs `~/.config/ace-taskboard/app.env` (Supabase address and public key) and, for Android, the signing key in the same folder.
-
-While both versions are on the phone, both announce the same deadlines. Uninstall the old one when you stop comparing.
-
-### Logo
-
-It is drawn once, in `lib/logo.ts`. After changing it, `npm run icons` redraws the icons of the desktop app, the phone app and the website. The same drawing rolls in when the app opens (`components/LaunchAnimation.tsx`).
-
-### Website
-
-`npm run build` on Vercel, with the variables from [.env.example](.env.example). The website shows the board and the classes. Grades are not there on purpose.
-
-## Where your data is
-
-| Data | Place |
-| --- | --- |
-| Tasks, subjects, classes | Supabase, shared by phone and computer |
-| Grades, plans, what-ifs, series | Only this device (`lib/disk.ts`). Move them with **Settings → Backup** |
-| Moodle session | A file only you can read, on this device. The password is never saved |
-
-- The app can call only the Moodle functions listed in `lib/moodle/functions.ts`. The native side keeps the same list and refuses the rest, and a test compares them.
-- If Moodle is down or the session ends, what was read before stays. A failed read never turns into a zero.
-- The Android app is left out of cloud backups.
-
-## How grades are worked out
-
-Everything is in `lib/grades`, with no interface code inside.
-
-- **Weights are never made up.** When Moodle doesn't publish them, the course says so and asks for the plan in the syllabus.
-- **You confirm the plan.** Until then no course is called passed or lost while it is still running.
-- **What you type wins.** If Moodle changes its weights later, the app keeps yours and asks you to review them.
-- **The term average is a plain average** of your courses, and says so. It is not a GPA.
-- **A miss is never rounded into a pass.** 70.99 is shown as 70.99.
-
-The rules start at 71 to pass and reválida from 61, without rounding. Change them in Settings if your faculty does it differently.
-
-## Where things are
+<details>
+<summary><b>Estructura del proyecto</b></summary>
 
 ```
-app/                 the page, styles and server routes (PDF import, local development)
-components/          one folder per screen, plus ui (buttons, sheets) and charts
-lib/grades/          the grade engine: read, resolve weights, analyze, recover, simulate, rank
-lib/moodle/          what may be asked to Moodle, and how
-lib/pulse/           sync, storage on the device, links between tasks and grades, sample data
-lib/surveys/         opinion surveys
-lib/sorter/          the organizer: Moodle and email into tasks
-lib/ace-ops/         the only way the organizer writes on the board
-src-tauri/           desktop and Android apps (Moodle session, notices with the app closed)
-supabase/            database changes. pending/ holds what has not been applied
+app/              la página, los estilos y las rutas del servidor
+components/       una carpeta por pantalla, más ui (botones, paneles) y charts
+lib/grades/       el motor de notas: leer, resolver pesos, analizar, recuperar, simular, ordenar
+lib/moodle/       qué se le puede pedir a Moodle, y cómo
+lib/pulse/        sincronización, datos del equipo y cuatrimestre inventado
+lib/sorter/       el organizador: de Moodle al tablero
+src-tauri/        las apps de Linux y Android (Rust y Kotlin)
+supabase/         cambios de la base de datos
 ```
 
-## The organizer
+</details>
 
-`npm run sorter` puts Moodle's assignments on the board with no app open. A timer runs it every 15 minutes (`systemd/`). Today that timer still runs from the first version's folder, `~/ace-task-board`. More in [docs/ace-chatgpt-integration.md](docs/ace-chatgpt-integration.md) (Spanish).
+## ⚠️ Aviso
 
-## What comes next
+Proyecto personal y **no oficial**, sin relación con la Universidad Latina de Panamá ni con Moodle.
+Los cálculos salen de lo que Moodle publica y del plan que confirmas: la nota que vale es la de tu profesor.
 
-Submitting from the app, folders that prepare themselves and the official timetable, in that order: [docs/schedule.md](docs/schedule.md).
+---
 
-## Retiring the first version
+## 🌎 English
 
-Only when you are happy with this one:
+**Ace Taskboard** reads your assignments and grades from ULatina's Moodle and answers what Moodle
+doesn't: whether you will pass, what average you need on what's left, and what to do first. It has a
+task board that fills itself, a recovery plan for each course, a what-if simulator, a calendar with your
+classes, and notifications on the phone even with the app closed.
 
-1. Save a backup in **Settings → Backup**, on the phone and on the computer.
-2. Run `scripts/build-apps.sh --replace` and load the backup.
-3. Point the timer at this folder: change `WorkingDirectory` in `~/.config/systemd/user/ace-sorter.service`, then `systemctl --user daemon-reload`.
-4. Publish the website from this folder.
-5. The Labs section is gone. Its two tables still exist, and `supabase/pending/archive_labs.sql` moves them to a private place without deleting anything.
+- **Apps:** Linux and Android, from [Releases](https://github.com/abrahandejesusaparicio-code/ace-taskboard-v2/releases/latest). The interface is in Spanish and English, light and dark.
+- **Honest numbers:** when Moodle hides the weights, the app says so and asks for them. 70.99 is never shown as 71.
+- **Privacy:** grades stay on your device. Only tasks, subjects and your timetable are shared between phone and computer.
+- **Build:** `npm install && npm run dev`, then **Settings → Sample data** to try it with a made-up term. More in the [guide](docs/guide.md).
+
+Unofficial and not affiliated with the university or Moodle.
+
+<div align="center">
+<br>
+<sub>Hecho para dejar de sacar la cuenta en una servilleta.</sub>
+</div>
