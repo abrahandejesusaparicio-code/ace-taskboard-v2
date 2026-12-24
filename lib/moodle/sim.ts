@@ -5,7 +5,7 @@
 //
 // The tests use it directly; scripts/sim-moodle.ts serves it to the app.
 
-import { SITE, type Caller, type Params } from "../sorter/moodleSource.ts";
+import { SITE, refusalText, type Caller, type Params } from "../sorter/moodleSource.ts";
 import { moodleName } from "./files.ts";
 
 const DAY = 86_400;
@@ -46,9 +46,10 @@ export interface SimAssignment {
 
 /**
  * What goes wrong with the next call to a function (or "upload"):
- * lost = it is done, but the answer never comes back; cut = it never arrives; no = an error of Moodle's.
+ * lost = it is done, but the answer never comes back; cut = it never arrives; no = an error of Moodle's;
+ * out = the session ends there, until signIn().
  */
-export type Trouble = "lost" | "cut" | "no";
+export type Trouble = "lost" | "cut" | "no" | "out";
 
 const text = (s: string) => new TextEncoder().encode(s);
 
@@ -77,6 +78,7 @@ export function simMoodle(now: () => number = Date.now) {
   ];
   const areas = new Map<number, Stored[]>();
   const trouble = new Map<string, Trouble[]>();
+  let ended = false;
   const log: string[] = [];
   let nextArea = 500;
 
@@ -154,6 +156,8 @@ export function simMoodle(now: () => number = Date.now) {
   async function run<T>(what: string, which: unknown, job: () => T): Promise<T> {
     log.push(what);
     const plan = trouble.get(what)?.shift() ?? trouble.get(`${what}#${which}`)?.shift();
+    if (plan === "out") ended = true;
+    if (ended) throw refuse("invalidtoken", "Token inválido");
     if (plan === "cut") throw new SimCut();
     if (plan === "no") throw refuse("internalerror", "Algo salió mal en Moodle");
     const answer = job();
@@ -163,6 +167,8 @@ export function simMoodle(now: () => number = Date.now) {
 
   return {
     assignments, log,
+    ended: () => ended,
+    signIn: () => void (ended = false),
     /** The next calls to `what` go wrong, one after the other. */
     fail: (what: string, ...how: Trouble[]) => void trouble.set(what, [...(trouble.get(what) ?? []), ...how]),
     answer: (fn: string, params: Params) => run(fn, params.assignid ?? params.assignmentid, () => {
@@ -211,11 +217,8 @@ export class SimRefusal extends Error {
 const refuse = (code: string, message: string) => new SimRefusal(code, message);
 
 /** The same as the app's transports, straight to the simulator. */
-export const simCaller = (sim: Sim) =>
-  (async (fn: string, params: Params = {}) => {
-    try {
-      return await sim.answer(fn, params);
-    } catch (e) {
-      throw e instanceof SimRefusal ? new Error(`${fn}: ${e.message}`) : e;
-    }
-  }) as Caller;
+export const simCaller = (sim: Sim) => ((fn: string, params: Params = {}) => sim.answer(fn, params).catch(heard(fn))) as Caller;
+/** A refusal, in the words the app's transports use. */
+export const heard = (fn: string) => (e: unknown): never => {
+  throw e instanceof SimRefusal ? new Error(refusalText(fn, e)) : e;
+};

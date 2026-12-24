@@ -61,12 +61,11 @@ export type Caller = <T = any>(fn: string, params?: Params) => Promise<T>;
 
 /** Moodle's error envelope → an Error; anything else passes through. */
 export function checkMoodle<T>(fn: string, json: any): T {
-  if (json && typeof json === "object" && !Array.isArray(json) && (json.exception || json.errorcode)) {
-    const msg = json.errorcode === "invalidtoken" ? "la sesión de Moodle caducó: vuelve a conectar Moodle" : json.message || json.errorcode;
-    throw new Error(`${fn}: ${msg}`);
-  }
+  if (json && typeof json === "object" && !Array.isArray(json) && (json.exception || json.errorcode)) throw new Error(refusalText(fn, json));
   return json as T;
 }
+export const refusalText = (fn: string, no: { errorcode?: string; message?: string }) =>
+  `${fn}: ${no.errorcode === "invalidtoken" ? "la sesión de Moodle caducó: vuelve a conectar Moodle" : no.message || no.errorcode}`;
 
 export function moodleSourceWith(call: Caller, opts: { now?: number; lookbackDays?: number } = {}): MoodleSource {
   const now = opts.now ?? Date.now();

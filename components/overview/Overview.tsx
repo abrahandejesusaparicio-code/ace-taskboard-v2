@@ -53,7 +53,7 @@ export default function Overview() {
   const week = running ? termWeek(current.map((c) => c.book), now) : null;
   return (
     <>
-      <TopBar title={title} sub={`${longDate(now, lang)}${week ? t(`, semana ${week.week} de ${week.of}`, `, week ${week.week} of ${week.of}`) : ""}`} />
+      <TopBar title={title} sub={`${longDate(now, lang)}${week ? t(`, semana\u00a0${week.week}\u00a0de\u00a0${week.of}`, `, week\u00a0${week.week}\u00a0of\u00a0${week.of}`) : ""}`} />
       <Attention />
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px] xl:items-start">
         <Card className="min-w-0 !p-0">

@@ -229,6 +229,11 @@ export function useHandIn(pulse: Pulse, onEnd: (a: Assignment, end: End) => void
     outbox.stop();
   }, []);
 
+  // Signed in again: what was said about the session is over. The files are still waiting.
+  useEffect(() => {
+    if (connected) setEnds((all) => Object.fromEntries(Object.entries(all).filter(([, end]) => !end.error || !isAuthError(end.error))));
+  }, [connected]);
+
   // A doubt is over with the first thing Moodle says after it began.
   useEffect(() => {
     if (!ready) return;

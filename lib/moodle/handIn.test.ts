@@ -4,8 +4,8 @@ import { assignmentState, readAssignment, type Assignment } from "./assignments.
 import { accepts, moodleName, namesFor, pickable } from "./files.ts";
 import { elsewhere, handIn, HandInError, outcome, problems, staying, type Hands, type LocalFile, type Mark, type Plan, type Step } from "./handIn.ts";
 import { readGrades } from "./readGrades.ts";
-import { runner } from "./run.ts";
-import { simCaller, simMoodle, type Sim } from "./sim.ts";
+import { isAuthError, runner } from "./run.ts";
+import { heard, simCaller, simMoodle, type Sim } from "./sim.ts";
 
 const MB = 1024 * 1024;
 let clock = Date.parse("2026-11-01T12:00:00-05:00");
@@ -24,7 +24,7 @@ const setup = async (name: string, over: Partial<Hands> = {}) => {
     read: call, write: call, now, wait: async () => {}, mark: (m) => marks.push(m),
     async upload(f, area, told) {
       const folder = "folder" in f ? f.folder : "/";
-      const [r] = (await sim.upload({ name: f.name, bytes: f.bytes ?? 0, data: null }, area, folder)) as any[];
+      const [r] = (await sim.upload({ name: f.name, bytes: f.bytes ?? 0, data: null }, area, folder).catch(heard("upload"))) as any[];
       if (r.error) throw new Error(r.error);
       told(f.bytes ?? 0);
       return { area: r.itemid, name: r.filename, bytes: r.filesize };
@@ -300,13 +300,17 @@ describe("when something goes wrong", () => {
     assert.deepEqual([e.kind, names(e.now!)], ["other", ["Chico.pdf"]]);
   });
 
-  test("an expired session stops it at once", async () => {
-    const { go, hands, sim } = await setup("TALLER 1");
-    hands.write = (async () => {
-      throw new Error("mod_assign_save_submission: la sesión de Moodle caducó: vuelve a conectar Moodle");
-    }) as typeof hands.write;
-    await assert.rejects(go(file), /caducó/);
-    assert.ok(!sim.log.includes("mod_assign_save_submission"));
+  test("the session ends before or after the upload: it stops at once, and goes after signing in", async () => {
+    for (const when of ["upload", "mod_assign_save_submission"]) {
+      const { go, hands, sim } = await setup("TALLER 1");
+      hands.read = ((read) => (fn, params) => runner(read)(fn, params))(hands.read) as typeof hands.read;
+      sim.fail(when, "out");
+      await assert.rejects(go(file), isAuthError);
+      assert.equal(sim.log.at(-1), when, "nothing else is asked with a session that ended");
+      assert.deepEqual([sim.named("TALLER 1").status, sim.named("TALLER 1").files], ["new", []]);
+      sim.signIn();
+      assert.equal((await go(file)).submission!.status, "submitted");
+    }
   });
 });
 

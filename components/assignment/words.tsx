@@ -95,7 +95,7 @@ export function endText(e: Error, r: Rules, t: T): string {
       return `${why} ${t("No se entregó nada y tus archivos siguen aquí.", "Nothing was handed in, and your files are still here.")}`;
     }
     case "refused": return `${t("Moodle no la aceptó, y no cambió nada.", "Moodle didn't take it, and nothing changed.")}${said}`;
-    case "lost": return t("Se cortó la conexión y no llegó a Moodle. Tus archivos siguen aquí: vuelve a intentarlo.", "The connection was cut and it didn't reach Moodle. Your files are still here: try again.");
+    case "lost": return t("No llegó a Moodle. Tus archivos siguen aquí: vuelve a intentarlo.", "It didn't reach Moodle. Your files are still here: try again.");
     case "draft": return `${t("Quedó guardada en Moodle, pero sin enviar: tu profesor todavía no la recibe.", "It was saved on Moodle but not sent: your teacher doesn't have it yet.")}${said}`;
     case "other": return t("Moodle no guardó todo lo que enviaste. Mira abajo lo que sí tiene.", "Moodle didn't keep everything you sent. Below is what it does have.");
     case "unsure": return t("No se sabe si llegó, porque Moodle dejó de responder. Se le va a preguntar otra vez; no la envíes de nuevo hasta saberlo.", "It isn't known whether it arrived, because Moodle stopped answering. It will be asked again; don't send it again until then.");

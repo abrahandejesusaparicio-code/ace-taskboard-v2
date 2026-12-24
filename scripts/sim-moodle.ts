@@ -63,6 +63,7 @@ http
           const ask = JSON.parse(body.toString() || "{}");
           if (ask.reset) (sim = simMoodle()), (speed = Infinity);
           if (ask.speed) speed = ask.speed;
+          if (ask.signIn) sim.signIn();
           for (const [what, how] of Object.entries(ask.fail ?? {})) sim.fail(what, ...(how as any[]));
           for (const [name, patch] of Object.entries(ask.set ?? {})) Object.assign(sim.named(name), patch);
           for (const [name, paths] of Object.entries(ask.attach ?? {})) sim.named(name).attached = (paths as string[]).map((p) => ({ name: basename(p), data: readFileSync(p), at: Math.floor(statSync(p).mtimeMs / 1000) }));
@@ -78,8 +79,8 @@ http
         return json(await sim.upload({ name: file.name, data, bytes: data.length }, Number(form.get("itemid")), String(form.get("filepath"))));
       }
       const form = new URLSearchParams(body.toString());
-      if (url.pathname === "/login/token.php") return json(form.get("password") === "mal" ? { error: "Datos incorrectos", errorcode: "invalidlogin" } : { token: "sim" });
-      if ((form.get("wstoken") ?? form.get("token")) !== "sim") throw new SimRefusal("invalidtoken", "Token inválido");
+      if (url.pathname === "/login/token.php") return json(form.get("password") === "mal" ? { error: "Datos incorrectos", errorcode: "invalidlogin" } : (sim.signIn(), { token: "sim" }));
+      if (sim.ended() || (form.get("wstoken") ?? form.get("token")) !== "sim") throw new SimRefusal("invalidtoken", "Token inválido");
       if (url.pathname.startsWith("/webservice/pluginfile.php/")) {
         const data = sim.file(SITE + url.pathname) ?? (url.pathname.endsWith("dibujo.png") ? DOT : null);
         if (!data) return res.writeHead(404).end(JSON.stringify({ error: "No está", errorcode: "filenotfound" }));
