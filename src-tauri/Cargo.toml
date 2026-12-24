@@ -1,6 +1,6 @@
 [package]
 name = "ace-taskboard"
-version = "2.0.0"
+version = "2.1.0"
 description = "Ace Taskboard desktop and Android app"
 authors = ["Ace"]
 license = ""

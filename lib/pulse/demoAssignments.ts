@@ -4,6 +4,7 @@ import type { Gradebook, GradeItem } from "../grades/types.ts";
 import type { Assignment, Rules, Submission } from "../moodle/assignments.ts";
 import type { RemoteFile } from "../moodle/files.ts";
 import { HandInError, type Plan, type Step } from "../moodle/handIn.ts";
+import { SITE } from "../sorter/moodleSource.ts";
 
 const DAY = 86_400_000;
 const KB = 1024;
@@ -63,7 +64,7 @@ const COMMENTS: Record<string, string> = {
   "Foro 3: Probabilidad": "<p>Buen aporte y buena respuesta a tus compañeros.</p>",
 };
 
-const list = (files: [string, number][] = [], at: number): RemoteFile[] => files.map(([name, bytes]) => ({ name, folder: "/", url: `demo:${name}`, bytes: Math.round(bytes), type: null, at }));
+const list = (files: [string, number][] = [], at: number): RemoteFile[] => files.map(([name, bytes]) => ({ name, folder: "/", url: `${SITE}/webservice/pluginfile.php/0/demo/${encodeURIComponent(name)}`, bytes: Math.round(bytes), type: null, at }));
 
 export function demoAssignment(book: Gradebook, item: GradeItem, now: number): Assignment {
   const s = SCRIPTS[item.name] ?? {};

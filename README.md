@@ -4,7 +4,7 @@
 
 <br><br>
 
-[![Versión](https://img.shields.io/badge/versi%C3%B3n-v2.0.0-2f6b4b?style=for-the-badge&labelColor=153626)](https://github.com/abrahandejesusaparicio-code/ace-taskboard-v2/releases/latest)
+[![Versión](https://img.shields.io/badge/versi%C3%B3n-v2.1.0-2f6b4b?style=for-the-badge&labelColor=153626)](https://github.com/abrahandejesusaparicio-code/ace-taskboard-v2/releases/latest)
 [![Idiomas](https://img.shields.io/badge/idiomas-ES%20%7C%20EN-7fb491?style=for-the-badge&labelColor=153626)](#-english)
 [![Plataformas](https://img.shields.io/badge/plataformas-Linux%20%7C%20Android-58a374?style=for-the-badge&labelColor=153626)](#-instalación)
 
@@ -29,7 +29,7 @@ pesos en el programa y sacar la cuenta a mano.
 **Ace Taskboard** lo hace por ti. Lee tus tareas y tus notas de **Moodle ULatina** y te dice, materia
 por materia, cuántos puntos llevas, cuántos siguen en juego y qué promedio necesitas en lo que falta.
 Con eso ordena tus pendientes: primero lo que vence pronto, vale más y cae en la materia que más lo
-necesita.
+necesita. Y cuando terminas una tarea, la entregas desde la misma app.
 
 <div align="center">
 <img src="docs/ace-taskboard.png" alt="Ace Taskboard en la computadora y en el teléfono" width="100%">
@@ -45,12 +45,20 @@ necesita.
 | 🎯 **Cuánto necesitas** | El promedio que hace falta en lo que queda para llegar a 71, entre qué notas puedes terminar y cuántos puntos puedes perder todavía. |
 | 🛟 **Plan de recuperación** | Qué queda por hacer, cuánto vale cada cosa y a qué nota apuntar. |
 | 🎛️ **Simulador** | «¿Y si saco 80 en el final?» Mueves las notas que faltan y ves al momento en cuánto cierras. Nada se envía a Moodle. |
+| 📤 **Entrega desde la app** | Lees las instrucciones, eliges tus archivos, los revisas y confirmas. Dice «entregada» solo cuando Moodle lo confirma. |
+| 📁 **Carpetas que se preparan solas** | En la computadora, cada tarea nueva recibe su carpeta con las instrucciones y los archivos del profesor, también en PDF. |
 | 📋 **Tablero que se llena solo** | Las tareas y los quices de Moodle aparecen con su fecha y se marcan como hechos cuando Moodle confirma la entrega. También puedes agregar los tuyos. |
 | 🗓️ **Calendario y horario** | Entregas y clases, por semana o por mes. |
 | 🔔 **Avisos** | El teléfono revisa Moodle aunque la app esté cerrada: tarea nueva, 24 y 2 horas antes de que venza, y nota nueva. |
 | 💬 **Encuestas** | Las «Envíanos tu opinión» pendientes en una sola lista. Tocas una calificación y queda enviada. |
 | 🧮 **No inventa** | Si Moodle oculta los pesos, te lo dice y te pide copiarlos del programa. Un 70.99 nunca se muestra como 71. |
 | 🌗 **A tu gusto** | Claro u oscuro, en español o en inglés. |
+
+<div align="center">
+<img src="docs/entregar.png" alt="Una tarea: las instrucciones en el teléfono, y en la computadora su carpeta y los archivos listos para entregar" width="100%">
+</div>
+
+<br>
 
 <div align="center">
 <img src="docs/telefono-tareas.png" alt="Tablero de tareas en el teléfono" width="30%">
@@ -82,7 +90,8 @@ Necesita **Android 7 o más nuevo**, de 64 bits.
 ### 🐧 Linux
 
 Descarga **`AceTaskboard-Linux.zip`**, descomprímelo y abre `ace-taskboard-v2`. Necesita WebKitGTK
-(en Arch y CachyOS, `sudo pacman -S webkit2gtk-4.1`).
+(en Arch y CachyOS, `sudo pacman -S webkit2gtk-4.1`). Para que las carpetas incluyan los archivos en
+PDF, instala también LibreOffice (`sudo pacman -S libreoffice-fresh`).
 
 Para que quede en el menú de aplicaciones, instálala desde esta carpeta: `scripts/build-apps.sh desktop`.
 
@@ -100,6 +109,8 @@ Instala la versión nueva encima de la que tienes. Tus notas, planes y simulacio
 3. En cada **materia**, abre **Plan del curso** y confirma cuánto vale cada parte según el programa.
    Hasta entonces, la app no da ninguna materia por asegurada.
 4. En el **Simulador**, prueba notas y guarda los escenarios que quieras comparar.
+5. En la computadora, elige la carpeta del cuatrimestre en **Ajustes → Carpetas de tareas**. Lo que
+   guardes en `My Work` aparece en la tarea, listo para entregar.
 
 <br clear="right">
 
@@ -116,6 +127,7 @@ mod_assign_get_assignments / get_submission_status   → tareas, fechas y qué y
 mod_quiz_get_quizzes_by_courses / get_user_attempts  → quices e intentos
 core_calendar_get_action_events_by_timesort          → qué sigue pendiente
 mod_feedback_…                                       → encuestas
+upload.php y mod_assign_save_submission              → entregar, solo cuando confirmas
 ```
 
 Con eso, y con el plan que confirmas, hace las cuentas en tu equipo:
@@ -127,18 +139,20 @@ tu meta (71)        → el promedio que necesitas, y si pasar está asegurado, e
 fecha × puntos × riesgo de la materia → qué conviene hacer primero
 ```
 
-El programa solo puede llamar a las funciones de una lista fija. Las únicas que escriben en Moodle son
-las de las encuestas, y solo cuando tocas una calificación.
+El programa solo puede llamar a las funciones de una lista fija. Las que escriben en Moodle son las de
+entregar, cuando confirmas, y las de las encuestas, cuando tocas una calificación. Si se corta la
+conexión a mitad de una entrega, la app le pregunta a Moodle qué recibió antes de volver a intentarlo.
 
 ## 🔐 Privacidad
 
 | Dónde | Qué |
 |---|---|
-| **Solo en tu equipo** | Tus notas, planes de curso, simulaciones y series. Para pasarlos a otro equipo: **Ajustes → Respaldo**. |
+| **Solo en tu equipo** | Tus notas, planes de curso, simulaciones, series, carpetas y archivos por entregar. Para pasar las notas y los planes a otro equipo: **Ajustes → Respaldo**. |
 | **Supabase** | Tareas, materias y horario, para que el teléfono y la computadora muestren lo mismo. |
 | **Un archivo que solo tu usuario puede leer** | El token de Moodle. Tu contraseña no se guarda. |
 
 - Sin anuncios, analíticas ni telemetría.
+- Los archivos de tus profesores se convierten a PDF en tu computadora, sin conexión y con las macros desactivadas.
 - **Importar PDF** es opcional y es lo único que usa inteligencia artificial: envía ese archivo a la web del tablero, que lo lee con Claude.
 - La app de Android queda fuera de las copias de seguridad en la nube.
 
@@ -166,10 +180,11 @@ después, en [docs/schedule.md](docs/schedule.md).
 app/              la página, los estilos y las rutas del servidor
 components/       una carpeta por pantalla, más ui (botones, paneles) y charts
 lib/grades/       el motor de notas: leer, resolver pesos, analizar, recuperar, simular, ordenar
-lib/moodle/       qué se le puede pedir a Moodle, y cómo
+lib/moodle/       qué se le puede pedir a Moodle, leer una tarea y entregarla
+lib/folders/      qué lleva la carpeta de cada tarea
 lib/pulse/        sincronización, datos del equipo y cuatrimestre inventado
 lib/sorter/       el organizador: de Moodle al tablero
-src-tauri/        las apps de Linux y Android (Rust y Kotlin)
+src-tauri/        las apps de Linux y Android (Rust y Kotlin): sesión, archivos, carpetas y PDF
 supabase/         cambios de la base de datos
 ```
 
@@ -187,9 +202,11 @@ Los cálculos salen de lo que Moodle publica y del plan que confirmas: la nota q
 **Ace Taskboard** reads your assignments and grades from ULatina's Moodle and answers what Moodle
 doesn't: whether you will pass, what average you need on what's left, and what to do first. It has a
 task board that fills itself, a recovery plan for each course, a what-if simulator, a calendar with your
-classes, and notifications on the phone even with the app closed.
+classes, and notifications on the phone even with the app closed. You can also hand in your work from it.
 
 - **Apps:** Linux and Android, from [Releases](https://github.com/abrahandejesusaparicio-code/ace-taskboard-v2/releases/latest). The interface is in Spanish and English, light and dark.
+- **Handing in:** you choose the files, review and confirm. It says "handed in" only when Moodle does.
+- **Folders:** on the computer, each assignment gets one with its instructions and the teacher's files, also as PDF.
 - **Honest numbers:** when Moodle hides the weights, the app says so and asks for them. 70.99 is never shown as 71.
 - **Privacy:** grades stay on your device. Only tasks, subjects and your timetable are shared between phone and computer.
 - **Build:** `npm install && npm run dev`, then **Settings → Sample data** to try it with a made-up term. More in the [guide](docs/guide.md).
