@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { AlertTriangle, ArrowRight, BookOpen, ChevronRight, CircleHelp, Clock, FlaskConical, Leaf, MessageSquareHeart, PlugZap, RefreshCw, RotateCcw, type LucideIcon } from "lucide-react";
+import { AlertTriangle, ArrowRight, BookOpen, ChevronRight, CircleHelp, Clock, FileClock, FlaskConical, Leaf, MessageSquareHeart, PlugZap, RefreshCw, RotateCcw, type LucideIcon } from "lucide-react";
 import { ClassRow, CourseTile, outcomeLabel, WorkCard } from "@/components/app/parts";
 import { TopBar } from "@/components/app/Shell";
 import { useApp, type Course } from "@/components/app/state";
@@ -13,6 +13,7 @@ import { outcomeOf, termAverage } from "@/lib/grades/average.ts";
 import { grade, headline, STATUS, termLabel } from "@/lib/grades/describe.ts";
 import { termWeek } from "@/lib/grades/term.ts";
 import type { CourseStatus } from "@/lib/grades/types.ts";
+import { takesChanges } from "@/lib/moodle/assignments.ts";
 import { MOODLE_ACCESS } from "@/lib/moodle/transport.ts";
 import { usePrefs } from "@/lib/prefs";
 import { setDemo } from "@/lib/pulse/demoFlag.ts";
@@ -193,7 +194,7 @@ function CourseRow({ course: c }: { course: Course }) {
 /** At most one warning, and only when there is something to do about it. */
 function Attention() {
   const { t, lang } = usePrefs();
-  const { pulse, current, work, now } = useApp();
+  const { pulse, current, work, now, handin, view } = useApp();
   const { setPanel } = useUi();
 
   const pick = (): { tone: Tone; icon: LucideIcon; text: string; detail?: string; action: string; href?: string; run?: () => void } | null => {
@@ -206,6 +207,9 @@ function Attention() {
     if (critical) return { tone: "terracotta", icon: AlertTriangle, text: `${critical.name}: ${t("crítica", "critical")}.`, detail: headline(critical.a, lang), action: t("Ver el plan", "See the plan"), href: href("subjects", critical.id) };
     const retake = running.find((c) => c.a.status === "retake_only");
     if (retake) return { tone: "terracotta", icon: RotateCcw, text: `${retake.name}: ${t("solo queda la reválida", "only the reválida is left")}.`, detail: headline(retake.a, lang), action: t("Ver", "See"), href: href("subjects", retake.id) };
+    // Something still to hand in says so on its own card; what is already in Moodle has none.
+    const changed = Object.values(pulse.data.assignments).find((a) => handin.waiting[a.cmid]?.length && handin.job?.cmid !== a.cmid && a.submission?.status === "submitted" && takesChanges(a, now));
+    if (changed) return { tone: "peach", icon: FileClock, text: t("Preparaste un cambio a una entrega y no lo enviaste.", "You prepared a change to a submission and didn't send it."), detail: changed.title, action: t("Ver", "See"), run: () => view(changed.cmid) };
     const late = work.filter((w) => w.dueAt && w.dueAt < now);
     if (late.length) return { tone: "peach", icon: Clock, text: late.length === 1 ? t("Tienes 1 tarea vencida.", "You have 1 overdue task.") : t(`Tienes ${late.length} tareas vencidas.`, `You have ${late.length} overdue tasks.`), detail: late[0].title, action: t("Ver tareas", "See tasks"), href: href("tasks") };
     const blind = running.find((c) => c.a.issues.some((i) => i.blocking && i.code !== "empty"));

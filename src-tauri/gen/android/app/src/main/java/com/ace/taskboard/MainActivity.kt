@@ -30,7 +30,7 @@ class MainActivity : TauriActivity() {
     window.setBackgroundDrawable(ColorDrawable(canvas))
     super.onCreate(savedInstanceState)
     // Background Moodle watcher: notifications even with the app closed.
-    MoodleWatch.ensureChannel(this)
+    Notices.ensureChannels(this)
     MoodleWatch.schedule(this)
     if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
       ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 42)
@@ -45,6 +45,7 @@ class MainActivity : TauriActivity() {
     webView.addJavascriptInterface(Bars(), "AceBars")
     webView.addJavascriptInterface(Disk(this), "AceDisk")
     webView.addJavascriptInterface(Files(this), "AceFiles")
+    webView.addJavascriptInterface(Notices.Page(applicationContext), "AceNotices")
     // Newer web engines read the bars and the keyboard by themselves, older ones don't. Doing it here works in all.
     ViewCompat.setOnApplyWindowInsetsListener(findViewById(android.R.id.content)) { content: View, insets ->
       val keyboard = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom

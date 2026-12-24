@@ -2,11 +2,18 @@
 
 // System notifications while the app is open. A browser asks the person for permission. The
 // desktop app has its own switch and the native side shows them, because its web view never
-// answers that question. On Android the background worker does it all (MoodleWatch.kt).
+// answers that question. On Android the background worker does it all (MoodleWatch.kt), except
+// telling how a submission ended, which only the app knows.
 
 import { disk } from "./disk";
 import { IS_ANDROID_APP, IS_APP, invoke } from "./native";
 import { DEMO } from "./pulse/demoFlag.ts";
+
+declare global {
+  interface Window {
+    AceNotices?: { handin(tag: string, title: string, text: string): void };
+  }
+}
 
 export type Permission = "default" | "granted" | "denied" | "unsupported";
 
@@ -51,4 +58,10 @@ export function notify(title: string, body = "", tag?: string) {
   } catch {
     // some browsers only allow them from a service worker
   }
+}
+
+/** How a submission ended, for whoever left the app while it was going up. */
+export function notifyHandIn(title: string, body: string, tag: string) {
+  if (IS_ANDROID_APP && !DEMO) window.AceNotices?.handin(tag, title, body);
+  else notify(title, body, tag);
 }

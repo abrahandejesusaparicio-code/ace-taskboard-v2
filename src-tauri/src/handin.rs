@@ -186,7 +186,8 @@ impl<R: Read, F: FnMut(u64)> Read for Trip<'_, R, F> {
         }
         let n = self.body.read(to)?;
         self.read += n as u64;
-        if self.last.elapsed() > Duration::from_millis(120) {
+        // The end is always told: from there on it is Moodle that takes its time.
+        if self.last.elapsed() > Duration::from_millis(120) || self.read == self.extra + self.bytes {
             self.last = Instant::now();
             (self.told)(self.read.saturating_sub(self.extra).min(self.bytes));
         }
@@ -361,7 +362,7 @@ mod tests {
         let fields = [("token", "secreto"), ("itemid", "0"), ("filepath", "/a/")];
         let up = send(&ureq::Agent::new_with_defaults(), &url, &fields, &path, "Informe \"año\".pdf", &AtomicBool::new(false), |n| told.push(n)).unwrap();
         assert_eq!(up, Uploaded { area: 55, name: "Informe año.pdf".into(), bytes: bytes.len() as u64 });
-        assert_eq!(told.last(), Some(&(bytes.len() as u64)));
+        assert!(told.iter().filter(|n| **n == bytes.len() as u64).count() >= 2, "told when the last byte leaves, not only when Moodle answers");
         let asked = heard.join().unwrap();
         let text = String::from_utf8_lossy(&asked);
         assert!(text.starts_with("POST /webservice/upload.php HTTP/1.1\r\n") && !text.to_lowercase().contains("transfer-encoding"), "{}", &text[..300]);

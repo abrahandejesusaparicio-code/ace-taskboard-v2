@@ -6,7 +6,7 @@
 
 import { invoke, IS_ANDROID_APP, IS_APP } from "../native";
 import { DEMO } from "../pulse/demoFlag.ts";
-import { moodleName, type RemoteFile } from "./files.ts";
+import type { RemoteFile } from "./files.ts";
 import type { Hands, LocalFile } from "./handIn.ts";
 import { NoAppError } from "./openFile.ts";
 
@@ -116,18 +116,3 @@ const page: Outbox = {
 };
 
 export const outbox: Outbox = IS_APP && !DEMO ? device : page;
-
-/** The names files will wait under: as Moodle will call them, and without repeating inside one choice. */
-export function namesFor(files: Pick<File, "name">[]): string[] {
-  const used = new Set<string>();
-  return files.map(({ name }) => {
-    // The same as safe_name in src-tauri/src/files.rs: no dots in front, nothing that can't be seen.
-    const clean = moodleName(name).replace(/[\u061c\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, "").replace(/[*?]/g, "_").replace(/^[. ]+|[. ]+$/g, "") || "archivo";
-    const dot = clean.lastIndexOf(".");
-    const [stem, end] = dot > 0 ? [clean.slice(0, dot), clean.slice(dot)] : [clean, ""];
-    let out = clean;
-    for (let n = 2; used.has(out); n++) out = `${stem} (${n})${end}`;
-    used.add(out);
-    return out;
-  });
-}

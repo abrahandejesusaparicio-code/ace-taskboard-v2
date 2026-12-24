@@ -1,16 +1,6 @@
 package com.ace.taskboard
 
-import android.Manifest
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
-import android.content.pm.PackageManager
-import android.os.Build
-import androidx.core.app.NotificationCompat
-import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
 import androidx.core.text.HtmlCompat
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
@@ -48,24 +38,12 @@ import javax.net.ssl.X509TrustManager
  */
 object MoodleWatch {
   private const val WORK = "ace-moodle-watch"
-  const val CHANNEL = "moodle"
-  const val GRADES = "grades"
 
   fun schedule(ctx: Context) {
     val req = PeriodicWorkRequestBuilder<MoodleWatchWorker>(30, TimeUnit.MINUTES)
       .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
       .build()
     WorkManager.getInstance(ctx).enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.UPDATE, req)
-  }
-
-  fun ensureChannel(ctx: Context) {
-    if (Build.VERSION.SDK_INT >= 26) {
-      val ch = NotificationChannel(CHANNEL, "Tareas de Moodle", NotificationManager.IMPORTANCE_HIGH)
-      ch.description = "Nuevas entregas, entregas que vencen pronto y vencidas"
-      val grades = NotificationChannel(GRADES, "Notas nuevas", NotificationManager.IMPORTANCE_DEFAULT)
-      grades.description = "Cuando Moodle publica o cambia una nota"
-      ctx.getSystemService(NotificationManager::class.java).createNotificationChannels(listOf(ch, grades))
-    }
   }
 }
 
@@ -159,7 +137,7 @@ class MoodleWatchWorker(ctx: Context, params: WorkerParameters) : CoroutineWorke
         val had = if (before.has(key)) before.getDouble(key) else null
         if (had != null && kotlin.math.abs(had - score) < 0.005) continue
         val text = "${number(score)} de ${number(item.optDouble("grademax", 100.0))} · ${plain(course.optString("fullname")).substringAfter(" - ")}"
-        notify(("g$id:$key").hashCode(), "${if (had == null) "Nota nueva" else "Cambió una nota"}: ${plain(item.optString("itemname"))}", text, MoodleWatch.GRADES)
+        notify(("g$id:$key").hashCode(), "${if (had == null) "Nota nueva" else "Cambió una nota"}: ${plain(item.optString("itemname"))}", text, Notices.GRADES)
       }
       next.put(id, seen)
     }
@@ -258,20 +236,5 @@ class MoodleWatchWorker(ctx: Context, params: WorkerParameters) : CoroutineWorke
 
   private fun notify(item: Item, title: String, text: String) = notify((item.id % 100000).toInt() + title.hashCode() % 7, title, text)
 
-  private fun notify(id: Int, title: String, text: String, channel: String = MoodleWatch.CHANNEL) {
-    val ctx = applicationContext
-    if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
-    MoodleWatch.ensureChannel(ctx)
-    val open = PendingIntent.getActivity(ctx, 0, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP), PendingIntent.FLAG_IMMUTABLE)
-    val n = NotificationCompat.Builder(ctx, channel)
-      .setSmallIcon(R.drawable.ic_notify)
-      .setContentTitle(title)
-      .setContentText(text)
-      .setStyle(NotificationCompat.BigTextStyle().bigText(text))
-      .setPriority(NotificationCompat.PRIORITY_HIGH)
-      .setAutoCancel(true)
-      .setContentIntent(open)
-      .build()
-    NotificationManagerCompat.from(ctx).notify(id, n)
-  }
+  private fun notify(id: Int, title: String, text: String, channel: String = Notices.TASKS) = Notices.show(applicationContext, id, title, text, channel)
 }

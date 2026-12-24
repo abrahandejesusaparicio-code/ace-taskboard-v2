@@ -117,5 +117,20 @@ export function pickable(types: string[]): string | undefined {
   return all.length && all.every(Boolean) ? all.flat().map((x) => `.${x}`).join(",") : undefined;
 }
 
-/** The name Moodle will give a file: it drops these characters. src-tauri/src/upload.rs does the same. */
+/** The name Moodle will give a file: it drops these characters. src-tauri/src/handin.rs does the same. */
 export const moodleName = (name: string) => name.replace(/[\p{Cc}&<>"`|':\\/]/gu, "").trim();
+
+/** The names files will wait under: as Moodle will call them, and without repeating inside one choice. */
+export function namesFor(files: { name: string }[]): string[] {
+  const used = new Set<string>();
+  return files.map(({ name }) => {
+    // The same as safe_name in src-tauri/src/files.rs: no dots in front, nothing that can't be seen.
+    const clean = moodleName(name).replace(/[\u061c\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, "").replace(/[*?]/g, "_").replace(/^[. ]+|[. ]+$/g, "") || "archivo";
+    const dot = clean.lastIndexOf(".");
+    const [stem, end] = dot > 0 ? [clean.slice(0, dot), clean.slice(dot)] : [clean, ""];
+    let out = clean;
+    for (let n = 2; used.has(out); n++) out = `${stem} (${n})${end}`;
+    used.add(out);
+    return out;
+  });
+}

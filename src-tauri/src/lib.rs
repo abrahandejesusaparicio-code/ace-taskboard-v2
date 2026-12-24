@@ -2,7 +2,6 @@ mod files;
 mod handin;
 mod net;
 
-use std::io::Write;
 use tauri::Manager;
 #[cfg(desktop)]
 use tauri::window::Color;
@@ -124,18 +123,23 @@ async fn backend_post(path: String, fields: Vec<(String, String)>, file: Option<
   blocking(move || net::backend_post(&path, fields, file)).await
 }
 
-/// Asks where to save a text file and writes it. None when the student changes their mind.
+/// Asks where to save it and writes it there. None when the student changes their mind.
+fn save_as(app: &tauri::AppHandle, name: &str, mut from: impl std::io::Read) -> Result<Option<String>, String> {
+  let ask = app.dialog().file().set_file_name(name);
+  // Otherwise it opens wherever the app was started from.
+  #[cfg(desktop)]
+  let ask = if let Ok(dir) = app.path().download_dir() { ask.set_directory(dir) } else { ask };
+  let Some(target) = ask.blocking_save_file() else { return Ok(None) };
+  let mut how = OpenOptions::new();
+  how.write(true).create(true).truncate(true);
+  let mut to = app.fs().open(target.clone(), how).map_err(|e| e.to_string())?;
+  std::io::copy(&mut from, &mut to).map_err(|e| e.to_string())?;
+  Ok(Some(target.to_string()))
+}
+
 #[tauri::command]
 async fn save_file(app: tauri::AppHandle, name: String, text: String) -> Result<Option<String>, String> {
-  blocking(move || {
-    let Some(target) = app.dialog().file().set_file_name(name).blocking_save_file() else { return Ok(None) };
-    let mut how = OpenOptions::new();
-    how.write(true).create(true).truncate(true);
-    let mut file = app.fs().open(target.clone(), how).map_err(|e| e.to_string())?;
-    file.write_all(text.as_bytes()).map_err(|e| e.to_string())?;
-    Ok(Some(target.to_string()))
-  })
-  .await
+  blocking(move || save_as(&app, &name, text.as_bytes())).await
 }
 
 /// Where the copies of Moodle's files are. On Android, Files.kt opens them from there.
@@ -169,12 +173,7 @@ async fn moodle_save(app: tauri::AppHandle, file: files::Wanted) -> Result<Optio
   blocking(move || {
     let copy = files::fetch(&p, &root, &file)?;
     let name = copy.file_name().unwrap_or_default().to_string_lossy();
-    let Some(target) = app.dialog().file().set_file_name(name).blocking_save_file() else { return Ok(None) };
-    let mut how = OpenOptions::new();
-    how.write(true).create(true).truncate(true);
-    let mut to = app.fs().open(target.clone(), how).map_err(|e| e.to_string())?;
-    std::fs::File::open(&copy).and_then(|mut from| std::io::copy(&mut from, &mut to)).map_err(|e| e.to_string())?;
-    Ok(Some(target.to_string()))
+    save_as(&app, &name, std::fs::File::open(&copy).map_err(|e| e.to_string())?)
   })
   .await
 }

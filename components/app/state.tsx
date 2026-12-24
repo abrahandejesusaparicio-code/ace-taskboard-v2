@@ -11,7 +11,7 @@ import type { Change } from "@/lib/grades/history.ts";
 import { resolveCourse } from "@/lib/grades/resolve.ts";
 import { compareTerms } from "@/lib/grades/term.ts";
 import type { Gradebook } from "@/lib/grades/types.ts";
-import { notify } from "@/lib/notify";
+import { notify, notifyHandIn } from "@/lib/notify";
 import { usePrefs } from "@/lib/prefs";
 import type { Assignment } from "@/lib/moodle/assignments.ts";
 import { HandInError } from "@/lib/moodle/handIn.ts";
@@ -278,7 +278,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if ((seen && looking.current === a.cmid) || (error instanceof HandInError && error.kind === "stopped")) return;
       const text = sent ? t("Entregada", "Handed in") : !error ? t("Borrador guardado", "Draft saved") : error instanceof HandInError && error.kind === "unsure" ? t("No se sabe si llegó a Moodle", "It isn't known if it reached Moodle") : t("No se entregó", "Not handed in");
       toast({ tone: error ? "warn" : "plain", text: `${text}: ${a.title}`, action: { label: t("Ver", "View"), run: () => view(a.cmid) } });
-      if (!seen) notify(text, a.title, `handin-${a.cmid}`);
+      if (!seen) notifyHandIn(text, a.title, `handin-${a.cmid}`);
     },
     [workFor, setCompleted, toast, t],
   );

@@ -5,8 +5,10 @@
 import { useCallback, useState, type ReactNode } from "react";
 import { Download, File, FileArchive, FileAudio, FileImage, FileSpreadsheet, FileText, FileVideo, Loader2, Presentation } from "lucide-react";
 import { cx, IconButton, type Icon } from "@/components/ui";
+import { useToast } from "@/components/ui/toast";
 import { canOpen, extension, fileKind, isMoodleFile, sizeText, type FileKind, type RemoteFile } from "@/lib/moodle/files.ts";
 import { openFile, saveFile } from "@/lib/moodle/openFile.ts";
+import { IS_APP } from "@/lib/native";
 import { useT } from "@/lib/prefs";
 import { DEMO } from "@/lib/pulse/demoFlag.ts";
 import { troubleText } from "./words";
@@ -16,6 +18,7 @@ const ICON: Record<FileKind, Icon> = { pdf: FileText, text: FileText, sheet: Fil
 /** Opening or saving takes a while and can fail: both have to show next to the file. */
 export function useOpenFile() {
   const { t } = useT();
+  const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [trouble, setTrouble] = useState<string | null>(null);
   const go = useCallback(
@@ -33,7 +36,9 @@ export function useOpenFile() {
     },
     [t],
   );
-  return { busy, trouble, open: (f: RemoteFile) => go(() => openFile(f)), save: (f: RemoteFile) => go(() => saveFile(f)) };
+  // A browser says by itself that it saved something.
+  const save = (f: RemoteFile) => go(async () => (await saveFile(f)) && IS_APP && toast(t(`Guardado: ${f.name}`, `Saved: ${f.name}`)));
+  return { busy, trouble, open: (f: RemoteFile) => go(() => openFile(f)), save };
 }
 
 /** What is said next to a file, and what can be done with it, besides opening it. */

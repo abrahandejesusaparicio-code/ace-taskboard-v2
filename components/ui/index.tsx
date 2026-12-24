@@ -218,7 +218,8 @@ export function Sheet({ open, onClose, title, subtitle, children, footer, wide, 
     if (!d.open) {
       opener.current = document.activeElement;
       d.showModal();
-      d.querySelector<HTMLElement>("[data-first]")?.focus();
+      // Left to itself the browser takes the first link or button, and WebKit draws a ring around it.
+      (d.querySelector<HTMLElement>("[data-first]") ?? d).focus();
     }
     document.documentElement.style.overflow = "hidden";
     return () => {
@@ -231,12 +232,13 @@ export function Sheet({ open, onClose, title, subtitle, children, footer, wide, 
   return (
     <dialog
       ref={ref}
+      tabIndex={-1}
       aria-labelledby={id}
       onClose={onClose}
       onCancel={(e) => (e.preventDefault(), onClose())}
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
       className={cx(
-        "m-0 max-h-[min(92dvh,calc(100dvh-var(--safe-top)-0.5rem))] w-full max-w-full animate-rise flex-col overflow-hidden rounded-t-[26px] open:flex border border-line bg-surface p-0 text-ink shadow-lift max-sm:mt-auto",
+        "m-0 max-h-[min(92dvh,calc(100dvh-var(--safe-top)-0.5rem))] w-full max-w-full animate-rise flex-col overflow-hidden rounded-t-[26px] open:flex border border-line bg-surface p-0 text-ink shadow-lift outline-none max-sm:mt-auto",
         center ? "sm:m-auto sm:rounded-card" : "sm:mb-3 sm:ml-auto sm:mr-[calc(0.75rem+var(--safe-right))] sm:mt-[max(0.75rem,var(--safe-top))] sm:h-[calc(100dvh-0.75rem-max(0.75rem,var(--safe-top)))] sm:max-h-none sm:animate-slide sm:rounded-card",
         wide ? "sm:w-[720px]" : "sm:w-[460px]",
       )}

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { assignmentState, readAssignment, type Assignment } from "./assignments.ts";
-import { accepts, moodleName } from "./files.ts";
-import { elsewhere, handIn, HandInError, outcome, problems, type Hands, type LocalFile, type Mark, type Plan, type Step } from "./handIn.ts";
+import { accepts, moodleName, namesFor, pickable } from "./files.ts";
+import { elsewhere, handIn, HandInError, outcome, problems, staying, type Hands, type LocalFile, type Mark, type Plan, type Step } from "./handIn.ts";
 import { readGrades } from "./readGrades.ts";
 import { runner } from "./run.ts";
 import { simCaller, simMoodle, type Sim } from "./sim.ts";
@@ -138,6 +138,35 @@ describe("what is checked before", () => {
     assert.deepEqual([accepts([], "x.exe"), accepts([".pdf"], "A.PDF"), accepts([".pdf"], "a.docx"), accepts(["document"], "a.pdf"), accepts(["image"], "a.pdf")], [true, true, false, true, false]);
     assert.equal(accepts(["application/x-raro"], "a.pdf"), null, "Moodle decides");
     assert.equal(accepts([".pdf", "application/x-raro"], "a.pdf"), true);
+  });
+});
+
+describe("the files chosen", () => {
+  test("a new one takes the place of the one with the same name", async () => {
+    const { saw } = await setup("TALLER 2");
+    const [first, second] = saw.submission!.files;
+    assert.deepEqual(staying(saw, [], new Set()), [first, second]);
+    assert.deepEqual(staying(saw, [local(first.name)], new Set()), [second]);
+    assert.deepEqual(staying(saw, [local("otro.pdf")], new Set(["/" + second.name])), [first]);
+  });
+  test("where there is room for one, the new one stays alone", async () => {
+    const { saw } = await setup("TALLER 2");
+    const one = { ...saw, rules: { ...saw.rules, files: { ...saw.rules.files!, max: 1 } } };
+    assert.deepEqual(staying(one, [local("otro.pdf")], new Set()), []);
+    assert.equal(staying(one, [], new Set()).length, 2, "nothing goes away just by looking");
+  });
+  test("they wait under the name Moodle will give them", () => {
+    const names = (...n: string[]) => namesFor(n.map((name) => ({ name })));
+    assert.deepEqual(names("Informe: final.pdf", "a/b.pdf", "¿Qué?.pdf"), ["Informe final.pdf", "ab.pdf", "¿Qué_.pdf"]);
+    assert.deepEqual(names("Foto.jpg", "Foto.jpg", "Foto.jpg"), ["Foto.jpg", "Foto (2).jpg", "Foto (3).jpg"]);
+    assert.deepEqual(names("...", ".oculto", "sin extension", "sin extension"), ["archivo", "oculto", "sin extension", "sin extension (2)"]);
+    assert.deepEqual(names("fdp.\u202etxt"), ["fdp.txt"], "nothing that makes a name read backwards");
+  });
+  test("the picker offers what the assignment takes", () => {
+    assert.equal(pickable([]), undefined);
+    assert.equal(pickable([".pdf"]), ".pdf");
+    assert.match(pickable(["document", ".zip"])!, /\.docx,.*\.pdf,.*\.zip$/);
+    assert.equal(pickable([".pdf", "something new/kind"]), undefined, "better everything than hiding a file it takes");
   });
 });
 
