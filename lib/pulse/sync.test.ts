@@ -256,3 +256,45 @@ describe("syncing by itself", () => {
     assert.deepEqual([due(3 * 60_000, 1), due(3 * 60_000, 2), due(9 * 60_000, 3), due(3.9 * HOUR, 30), due(4.1 * HOUR, 30)], [true, false, true, false, true]);
   });
 });
+
+describe("what a teacher changes in an assignment", () => {
+  /** The reading of the simulated Moodle with other words or files in "Taller 1". */
+  const with_ = (more: Record<string, unknown>) => {
+    const m = moodle();
+    const send = (async (fn: string, params: Record<string, unknown> = {}) => {
+      const said = (await m.send(fn, params)) as any;
+      return fn === "mod_assign_get_assignments" ? { courses: [{ id: 50, assignments: [{ ...said.courses[0].assignments[0], ...more }] }] } : said;
+    }) as Caller;
+    return { ...m, send };
+  };
+  const file = (filename: string, timemodified = 1_700_000_000) => ({ filename, filepath: "/", filesize: 900, timemodified, mimetype: "application/pdf", fileurl: `https://moodle.ulatina.edu.pa/webservice/pluginfile.php/900/mod_assign/introattachment/0/${filename}` });
+  const told = async (before: Record<string, unknown>, after: Record<string, unknown>) => {
+    const first = applySync(emptyData(), (await run(emptyData(), with_(before))).out);
+    assert.deepEqual(first.news, [], "the first time isn't news");
+    const { data, news } = applySync(first.data, (await run(first.data, with_(after), undefined, NOW + HOUR)).out);
+    assert.deepEqual(data.changes, news);
+    return news.map((n) => [n.kind, n.itemName, n.cmid, n.from, n.to]);
+  };
+
+  test("another text is news; the same text written in another way isn't", async () => {
+    assert.deepEqual(await told({ intro: "<p>Haz los problemas 1 al 5.</p>" }, { intro: "<p>Haz los problemas 1 al 8.</p>" }), [["asked_changed", "Taller 1", 900, "", undefined]]);
+    assert.deepEqual(await told({ intro: "<p>Haz los problemas 1 al 5.</p>" }, { intro: "<div><p>Haz  los <b>problemas</b> 1 al 5.</p>\n</div>" }), []);
+    assert.deepEqual(await told({}, { intro: "<p>Haz los problemas.</p>" }), [["asked_changed", "Taller 1", 900, null, undefined]], "they weren't there before");
+    assert.deepEqual(await told({ intro: '<a href="https://a.example/1">Formulario</a>' }, { intro: '<a href="https://a.example/2">Formulario</a>' }), [["asked_changed", "Taller 1", 900, "", undefined]], "a link that goes somewhere else");
+  });
+
+  test("files that arrive, change or go, by their name", async () => {
+    assert.deepEqual(await told({ introattachments: [file("Guía.pdf"), file("Vieja.pdf")] }, { introattachments: [file("Guía.pdf", 1_700_500_000), file("Datos.xlsx")] }), [["files_changed", "Taller 1", 900, "Vieja.pdf", "Guía.pdf, Datos.xlsx"]]);
+    assert.deepEqual(await told({ introattachments: [file("Guía.pdf")] }, { introattachments: [file("Guía.pdf")] }), []);
+  });
+
+  test("opening one tells it too, and a reading that comes late tells nothing", async () => {
+    const { data } = applySync(emptyData(), (await run(emptyData(), with_({ intro: "<p>Uno</p>" }))).out);
+    const was = data.assignments[900];
+    const opened = applyAssignment(data, { ...was, instructions: "<p>Dos</p>", readAt: NOW + HOUR }, NOW + HOUR);
+    assert.deepEqual(opened.changes.map((c) => [c.kind, c.cmid]), [["asked_changed", 900]]);
+    const late = applyAssignment(opened, { ...was, readAt: NOW + 1 }, NOW + 2 * HOUR);
+    assert.equal(late.changes.length, 1);
+    assert.equal(late.assignments[900].instructions, "<p>Dos</p>");
+  });
+});

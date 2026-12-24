@@ -46,6 +46,8 @@ export interface Aside {
   note?: string;
   /** It is going away. */
   gone?: boolean;
+  /** Opens a copy that is already here. */
+  open?: () => void;
   action?: ReactNode;
 }
 
@@ -74,14 +76,14 @@ export function FileRow({ name, about, busy, trouble, gone, onOpen, children }: 
   );
 }
 
-function Row({ file: f, note, gone, action }: { file: RemoteFile } & Aside) {
+function Row({ file: f, note, gone, open: here, action }: { file: RemoteFile } & Aside) {
   const { t } = useT();
   const { busy, trouble, open, save } = useOpenFile();
   const outside = !DEMO && !isMoodleFile(f.url);
   const opens = outside || canOpen(f.name);
   const about = note ?? [f.folder !== "/" && f.folder.replace(/^\/|\/$/g, ""), extension(f.name).toUpperCase(), f.bytes != null && sizeText(f.bytes), outside && t("en otra página", "on another site"), !opens && t("solo se puede guardar", "can only be saved")].filter(Boolean).join(", ");
   return (
-    <FileRow name={f.name} about={about} busy={busy} trouble={trouble} gone={gone} onOpen={() => (opens ? open(f) : save(f))}>
+    <FileRow name={f.name} about={about} busy={busy} trouble={trouble} gone={gone} onOpen={here ?? (() => (opens ? open(f) : save(f)))}>
       {action ?? (!outside && opens && <IconButton icon={Download} label={t(`Guardar ${f.name}`, `Save ${f.name}`)} disabled={busy} onClick={() => save(f)} />)}
     </FileRow>
   );

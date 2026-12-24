@@ -129,6 +129,13 @@ export function estimate(jobs: Job[]): { files: number; bytes: number } {
 /** The folder of the term's that looks like a course's, or null. */
 export const matchDir = (course: string, dirs: string[]) => dirs.find((d) => d === course) ?? dirs.find((d) => plain(d) === plain(course)) ?? null;
 
+/** A name for a course's new folder that isn't taken for one of the student's. */
+export function freeDir(course: string, dirs: string[]): string {
+  let name = course;
+  for (let n = 2; matchDir(name, dirs); n++) name = `${course} (${n})`;
+  return name;
+}
+
 // ───────────────────────────────────────────────────────────── the instructions
 
 /** Changing how they are written means a higher number, so the ones that are there are written again. */

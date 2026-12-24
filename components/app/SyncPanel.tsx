@@ -1,12 +1,14 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { BookOpen, CheckCircle2, CircleAlert, CloudOff, FlaskConical, KanbanSquare, Lock, MessageSquareHeart, PlugZap, RefreshCw } from "lucide-react";
+import { BookOpen, CheckCircle2, CircleAlert, CloudOff, FlaskConical, FolderTree, KanbanSquare, Lock, MessageSquareHeart, PlugZap, RefreshCw } from "lucide-react";
+import { foldersText } from "@/components/folders/words";
 import { Button, cx, Field, Pill, Sheet, type Icon, type Tone } from "@/components/ui";
 import { DEMO, setDemo } from "@/lib/pulse/demoFlag.ts";
 import { MOODLE_ACCESS } from "@/lib/moodle/transport.ts";
 import type { PartStatus } from "@/lib/pulse/storage.ts";
 import { useT } from "@/lib/prefs";
+import { standing } from "@/lib/folders/useFolders";
 import { ago } from "@/lib/when.ts";
 import { useApp } from "./state";
 
@@ -66,6 +68,26 @@ function PartRow({ icon: I, name, status, partialText, okText, paused }: { icon:
   );
 }
 
+/** What Moodle publishes, on its way to the computer's folders. Only for who has them. */
+function FoldersRow() {
+  const { t } = useT();
+  const { folders } = useApp();
+  const { look, step, error, options } = folders;
+  if (!look?.root) return null;
+  const s = standing(folders);
+  const [tone, label]: [Tone, string] = !look.ready || error ? ["peach", t("Esperando", "Waiting")] : options.paused ? ["neutral", t("En pausa", "Paused")] : step ? ["blue", t("Preparando", "Preparing")] : s.wrong || s.fetch || s.convert ? ["peach", t("En parte", "Partly")] : ["sage", t("Al día", "Up to date")];
+  return (
+    <li className="flex gap-3 py-3.5">
+      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-ctl bg-sunken text-soft"><FolderTree className="h-5 w-5" strokeWidth={1.8} /></span>
+      <div className="min-w-0 flex-1">
+        <p className="font-semibold">{t("Carpetas de tareas", "Assignment folders")}</p>
+        <p className="text-[13px] text-muted [overflow-wrap:anywhere]">{foldersText(folders, t)}</p>
+      </div>
+      <Pill tone={tone} className="self-start">{label}</Pill>
+    </li>
+  );
+}
+
 export function SyncPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t } = useT();
   return (
@@ -114,6 +136,7 @@ export function SyncStatus() {
           <>
             <PartRow icon={BookOpen} name={t("Notas y materias", "Grades and courses")} status={sync.grades} paused={off} partialText={t("No se pudieron leer", "Couldn't read")} okText={pulse.data.gone.length ? t(`${pulse.data.gone.length} cursos ya no aparecen en Moodle; se conserva su última copia.`, `${pulse.data.gone.length} courses are no longer listed in Moodle; their last copy is kept.`) : null} />
             <PartRow icon={MessageSquareHeart} name={t("Encuestas pendientes", "Pending surveys")} status={sync.surveys} paused={off} partialText="" />
+            <FoldersRow />
           </>
         )}
       </ul>

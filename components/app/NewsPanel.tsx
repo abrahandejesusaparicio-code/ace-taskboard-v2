@@ -3,7 +3,7 @@
 import { useEffect, useMemo } from "react";
 import { Bell, BellRing, KanbanSquare } from "lucide-react";
 import { Button, cx, Dot, Empty, Sheet, TONE } from "@/components/ui";
-import type { Change } from "@/lib/grades/history.ts";
+import type { Change, ChangeKind } from "@/lib/grades/history.ts";
 import { useT } from "@/lib/prefs";
 import { href } from "@/lib/route";
 import { dueText, relativeDay, shortDate, taskDue } from "@/lib/when.ts";
@@ -15,13 +15,18 @@ export function useUnread() {
   return pulse.data.changes.filter((c) => c.at > pulse.data.readUntil).length + homework.unseen.length;
 }
 
+/** These are about what to do, so they open the assignment. The rest is about the grade. */
+const TO_DO: ChangeKind[] = ["item_added", "due_changed", "asked_changed", "files_changed"];
+
 export function ChangeRow({ change, onOpen, showCourse = true, isNew }: { change: Change; onOpen?: () => void; showCourse?: boolean; isNew?: boolean }) {
   const { t, lang } = useT();
-  const { course } = useApp();
+  const { course, pulse, view } = useApp();
   const c = changeText(change, t, lang);
   const of = course(change.courseId);
-  return (
-    <a href={href("subjects", change.courseId)} onClick={onOpen} className="-mx-2 flex gap-3 rounded-ctl px-2 py-2.5 transition-colors hover:bg-sunken">
+  const { cmid } = change;
+  const look = "-mx-2 flex w-[calc(100%+1rem)] gap-3 rounded-ctl px-2 py-2.5 text-left transition-colors hover:bg-sunken";
+  const inside = (
+    <>
       <span className={cx("grid h-9 w-9 shrink-0 place-items-center rounded-full", TONE[c.tone])}><c.icon className="h-4 w-4" strokeWidth={2} /></span>
       <span className="min-w-0 flex-1">
         {showCourse && <span className="flex items-center gap-1.5 text-[12.5px] text-muted">{of && <Dot color={of.color} className="h-2 w-2" />}{of?.name ?? change.courseName}</span>}
@@ -29,8 +34,10 @@ export function ChangeRow({ change, onOpen, showCourse = true, isNew }: { change
         {c.detail && <span className="block text-[13px] text-muted">{c.detail}</span>}
       </span>
       {isNew && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-sim"><span className="sr-only">{t("Sin leer", "Unread")}</span></span>}
-    </a>
+    </>
   );
+  if (cmid != null && TO_DO.includes(change.kind) && pulse.data.assignments[cmid]) return <button type="button" onClick={() => (onOpen?.(), view(cmid))} className={look}>{inside}</button>;
+  return <a href={href("subjects", change.courseId)} onClick={onOpen} className={look}>{inside}</a>;
 }
 
 /** Changes under the day they arrived, newest first. */

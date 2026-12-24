@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { AlertTriangle, ArrowRight, BookOpen, ChevronRight, CircleHelp, Clock, FileClock, FlaskConical, Leaf, MessageSquareHeart, PlugZap, RefreshCw, RotateCcw, type LucideIcon } from "lucide-react";
+import { AlertTriangle, ArrowRight, BookOpen, ChevronRight, CircleHelp, Clock, FileClock, FlaskConical, FolderPlus, Leaf, MessageSquareHeart, PlugZap, RefreshCw, RotateCcw, type LucideIcon } from "lucide-react";
 import { ClassRow, CourseTile, outcomeLabel, WorkCard } from "@/components/app/parts";
 import { TopBar } from "@/components/app/Shell";
 import { useApp, type Course } from "@/components/app/state";
@@ -194,7 +194,7 @@ function CourseRow({ course: c }: { course: Course }) {
 /** At most one warning, and only when there is something to do about it. */
 function Attention() {
   const { t, lang } = usePrefs();
-  const { pulse, current, work, now, handin, view } = useApp();
+  const { pulse, current, work, now, handin, view, folders } = useApp();
   const { setPanel } = useUi();
 
   const pick = (): { tone: Tone; icon: LucideIcon; text: string; detail?: string; action: string; href?: string; run?: () => void } | null => {
@@ -214,6 +214,8 @@ function Attention() {
     if (late.length) return { tone: "peach", icon: Clock, text: late.length === 1 ? t("Tienes 1 tarea vencida.", "You have 1 overdue task.") : t(`Tienes ${late.length} tareas vencidas.`, `You have ${late.length} overdue tasks.`), detail: late[0].title, action: t("Ver tareas", "See tasks"), href: href("tasks") };
     const blind = running.find((c) => c.a.issues.some((i) => i.blocking && i.code !== "empty"));
     if (blind) return { tone: "blue", icon: CircleHelp, text: t(`Falta el plan de ${blind.name}.`, `${blind.name} is missing its plan.`), detail: headline(blind.a, lang), action: t("Completar", "Complete it"), href: href("subjects", blind.id) };
+    // Whoever had folders the term before will want them in this one.
+    if (running.length && folders.look?.before && !folders.look.root) return { tone: "blue", icon: FolderPlus, text: t("Este cuatrimestre todavía no tiene carpeta.", "This term has no folder yet."), detail: t("Elígela y las tareas se preparan solas.", "Choose it and the assignments get ready on their own."), action: t("Elegir", "Choose"), run: () => void folders.choose() };
     return null;
   };
   const a = pick();

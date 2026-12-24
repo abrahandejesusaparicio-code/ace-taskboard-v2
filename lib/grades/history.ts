@@ -2,6 +2,9 @@
 
 import { analyze, currentAverage, evaluate } from "./analyze.ts";
 import { flatten, resolveCourse } from "./resolve.ts";
+import { parseHtml, plainText, type HtmlNode } from "../html.ts";
+import type { Assignment } from "../moodle/assignments.ts";
+import { isMoodleFile } from "../moodle/files.ts";
 import type { CourseOverrides, CourseStatus, Gradebook, GradePolicy, ResolvedCourse, ResolvedNode } from "./types.ts";
 
 export type ChangeKind =
@@ -11,6 +14,8 @@ export type ChangeKind =
   | "item_added"
   | "item_removed"
   | "due_changed"
+  | "asked_changed"
+  | "files_changed"
   | "weights_changed"
   | "status_changed"
   | "course_added";
@@ -23,6 +28,8 @@ export interface Change {
   courseName: string;
   itemId?: string;
   itemName?: string;
+  /** Moodle's number for the activity it is about. */
+  cmid?: number;
   from?: number | string | null;
   to?: number | string | null;
   /** Final-grade points behind it, when the weight is known. */
@@ -43,7 +50,7 @@ export function diffBooks(before: Gradebook, after: Gradebook, at: number): Chan
   for (const item of after.items) {
     const was = old.get(item.id);
     old.delete(item.id);
-    const base = { itemId: item.id, itemName: item.name };
+    const base = { itemId: item.id, itemName: item.name, ...(item.cmid != null && { cmid: item.cmid }) };
     if (!was) {
       add("item_added", { ...base, to: item.dueAt });
       if (item.score != null) add("graded", { ...base, from: null, to: item.score });
@@ -61,6 +68,27 @@ export function diffBooks(before: Gradebook, after: Gradebook, at: number): Chan
   const a = both.reduce((s, x) => s + x.was, 0);
   const b = both.reduce((s, x) => s + x.is, 0);
   if (both.length > 1 && both.some((x) => Math.abs(x.was / a - x.is / b) > 0.02)) add("weights_changed");
+  return out;
+}
+
+/** What an assignment asks for, without how it is written: its text, where its links go and its pictures. */
+function asks(a: Assignment): string {
+  const nodes = parseHtml(a.instructions);
+  const links = (list: HtmlNode[]): string[] => list.flatMap((n) => (typeof n === "string" ? [] : [...(n.to && !isMoodleFile(n.to) ? [n.to] : []), ...links(n.children)]));
+  return JSON.stringify([plainText(nodes).replace(/\s+/g, " ").trim(), links(nodes), a.embedded.map((f) => [f.name, f.at])]);
+}
+
+/** What the teacher changed in an assignment between two reads. `from` null in "asked_changed": before, it said nothing. */
+export function diffAssignment(before: Assignment, after: Assignment, courseName: string, at: number): Change[] {
+  const base = { at, courseId: after.courseId, courseName, itemName: after.title, cmid: after.cmid };
+  const out: Change[] = [];
+  if (asks(before) !== asks(after)) out.push({ ...base, id: `${after.courseId}:asked_changed:${after.cmid}:${at}`, kind: "asked_changed", from: before.instructions ? "" : null });
+  const key = (f: { folder: string; name: string }) => f.folder + f.name;
+  const old = new Map(before.files.map((f) => [key(f), f]));
+  const names = (list: { name: string }[]) => list.map((f) => f.name).join(", ") || null;
+  const fresh = names(after.files.filter((f) => !old.has(key(f)) || old.get(key(f))!.at !== f.at));
+  const gone = names(before.files.filter((f) => !after.files.some((x) => key(x) === key(f))));
+  if (fresh || gone) out.push({ ...base, id: `${after.courseId}:files_changed:${after.cmid}:${at}`, kind: "files_changed", from: gone, to: fresh });
   return out;
 }
 

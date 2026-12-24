@@ -25,7 +25,7 @@ export interface SimAssignment {
   course: number;
   name: string;
   intro: string;
-  attached: { name: string; data: Uint8Array }[];
+  attached: { name: string; data: Uint8Array; at?: number }[];
   opens: number;
   due: number;
   cutoff: number;
@@ -98,7 +98,7 @@ export function simMoodle(now: () => number = Date.now) {
       courses: courses.filter((c) => courseids.map(Number).includes(c.id)).map((c) => ({
         id: c.id,
         assignments: assignments.filter((a) => a.course === c.id).map((a) => ({
-          id: a.id, cmid: a.cmid, course: c.id, name: a.name, intro: a.intro, introfiles: [], introattachments: listed(a, "introattachment", a.attached.map((f) => ({ name: f.name, bytes: f.data.length, at: a.opens }))),
+          id: a.id, cmid: a.cmid, course: c.id, name: a.name, intro: a.intro, introfiles: [], introattachments: listed(a, "introattachment", a.attached.map((f) => ({ name: f.name, bytes: f.data.length, at: f.at ?? a.opens }))),
           allowsubmissionsfromdate: a.opens, duedate: a.due, cutoffdate: a.cutoff, nosubmissions: 0, submissiondrafts: a.drafts ? 1 : 0, requiresubmissionstatement: a.statement ? 1 : 0, ...(a.statement && { submissionstatement: a.statement }),
           teamsubmission: a.team ? 1 : 0, maxattempts: -1, grade: 100,
           configs: [config("file", "enabled", "1"), config("file", "maxfilesubmissions", String(a.max)), config("file", "maxsubmissionsizebytes", String(a.bytes)), config("file", "filetypeslist", a.types), config("comments", "enabled", "1"), ...(a.text ? [config("onlinetext", "enabled", "1")] : [])],

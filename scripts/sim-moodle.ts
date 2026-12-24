@@ -7,9 +7,12 @@
 //   curl 127.0.0.1:4500/_sim -d '{"fail":{"mod_assign_save_submission":["lost"]}}'
 //   curl 127.0.0.1:4500/_sim -d '{"speed":200000}'          uploads at 200 kB per second
 //   curl 127.0.0.1:4500/_sim -d '{"set":{"TALLER 1":{"locked":true}}}'
+//   curl 127.0.0.1:4500/_sim -d '{"attach":{"TALLER 1":["/home/yo/guia.docx"]}}'   files of this computer, as the teacher's
 //   curl 127.0.0.1:4500/_sim -d '{"reset":true}'            and with GET: what happened so far
 
+import { readFileSync, statSync } from "node:fs";
 import http from "node:http";
+import { basename } from "node:path";
 import { SITE } from "../lib/sorter/moodleSource.ts";
 import { SimCut, simMoodle, SimRefusal } from "../lib/moodle/sim.ts";
 
@@ -62,6 +65,7 @@ http
           if (ask.speed) speed = ask.speed;
           for (const [what, how] of Object.entries(ask.fail ?? {})) sim.fail(what, ...(how as any[]));
           for (const [name, patch] of Object.entries(ask.set ?? {})) Object.assign(sim.named(name), patch);
+          for (const [name, paths] of Object.entries(ask.attach ?? {})) sim.named(name).attached = (paths as string[]).map((p) => ({ name: basename(p), data: readFileSync(p), at: Math.floor(statSync(p).mtimeMs / 1000) }));
         }
         return json({ log: sim.log, assignments: sim.assignments.map((a) => ({ name: a.name, status: a.status, files: a.files.map((f) => `${f.folder}${f.name} ${f.bytes}`) })) });
       }

@@ -5,8 +5,10 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { ArrowUpRight, PenLine, Pencil, PlugZap, Plus, RefreshCw, SlidersHorizontal, Users } from "lucide-react";
 import { neededText } from "@/components/app/parts";
+import { changeText } from "@/components/app/words";
 import { useApp, type CourseWork } from "@/components/app/state";
 import { useUi } from "@/components/app/ui-state";
+import { FolderBox, useLocal, useWork } from "@/components/folders/FolderBox";
 import { Button, cx, Dot, IconButton, LinkButton, Pill, Sheet } from "@/components/ui";
 import { grade, points } from "@/lib/grades/describe.ts";
 import { AssignmentGoneError, assignmentState, deadlines, handedLate, isDone, takesChanges, type Assignment, type AssignmentState } from "@/lib/moodle/assignments.ts";
@@ -14,7 +16,7 @@ import { rulesText } from "@/lib/moodle/rules.ts";
 import { isAuthError } from "@/lib/moodle/run.ts";
 import { useT } from "@/lib/prefs";
 import { href } from "@/lib/route";
-import { ago, dueText } from "@/lib/when.ts";
+import { ago, dueText, relativeDay } from "@/lib/when.ts";
 import { FileList } from "./Files";
 import { Ending, MainButton, Orphans, Picker, Preparing, Progress, Review, Travelling, useHanding, type Handing } from "./HandIn";
 import { Html } from "./Html";
@@ -63,8 +65,8 @@ function useFresh(a: Assignment) {
 }
 
 function Panel({ assignment: a }: { assignment: Assignment }) {
-  const { t } = useT();
-  const { now, workFor, view, edit, toBoard, handin } = useApp();
+  const { t, lang } = useT();
+  const { now, workFor, view, edit, toBoard, handin, pulse } = useApp();
   const w = workFor(a);
   const state = assignmentState(a, now, w.state === "graded");
   const close = () => view(null);
@@ -79,12 +81,16 @@ function Panel({ assignment: a }: { assignment: Assignment }) {
     was.current = moves;
   }, [moves]);
   const still = !isDone(state) && state !== "closed" && !w.over;
+  const local = useLocal(a);
+  const work = useWork(a.cmid);
+  const changed = pulse.data.changes.find((c) => c.cmid === a.cmid && (c.kind === "asked_changed" || c.kind === "files_changed") && now - c.at < 14 * 86_400_000);
   const asks = (
-    <Section title={t("Instrucciones", "Instructions")}>
+    <Section title={t("Instrucciones", "Instructions")} aside={changed && <span title={changeText(changed, t, lang).detail ?? undefined}>{t("Cambiaron", "Changed")} {relativeDay(changed.at, lang, now)}</span>}>
       {a.instructions ? <Html html={a.instructions} files={[...a.embedded, ...a.files]} /> : <p className="text-muted">{a.files.length ? t("No hay texto, solo estos archivos.", "There is no text, only these files.") : t("Moodle no muestra instrucciones para esta tarea.", "Moodle shows no instructions for this assignment.")}</p>}
-      <FileList files={a.files} className="mt-4" />
+      <FileList files={a.files} aside={local} className="mt-4" />
     </Section>
   );
+  const folder = <FolderBox assignment={a} still={still} work={work} />;
   const mine = <Mine ref={own} assignment={a} state={state} hand={hand} course={w.course?.name ?? null} />;
   const main = <MainButton assignment={a} state={state} hand={hand} />;
   const here = hand.can && (hand.editing || state === "draft");
@@ -104,7 +110,7 @@ function Panel({ assignment: a }: { assignment: Assignment }) {
         )}
       >
         <Facts work={w} assignment={a} state={state} onLeave={close} />
-        {ownFirst ? <>{mine}{asks}</> : <>{asks}{mine}</>}
+        {ownFirst ? <>{mine}{asks}{folder}</> : <>{asks}{folder}{mine}</>}
         {hand.can && <Picker assignment={a} hand={hand} />}
       </Sheet>
       {/* Beside it and not inside: leaving one dialog would also leave the one around it. */}
@@ -113,9 +119,12 @@ function Panel({ assignment: a }: { assignment: Assignment }) {
   );
 }
 
-const Section = ({ title, children, ref }: { title: string; children: ReactNode; ref?: Ref<HTMLElement> }) => (
+const Section = ({ title, aside, children, ref }: { title: string; aside?: ReactNode; children: ReactNode; ref?: Ref<HTMLElement> }) => (
   <section ref={ref} className="mt-7 scroll-mt-4">
-    <h3 className="mb-2.5 text-base">{title}</h3>
+    <div className="mb-2.5 flex flex-wrap items-baseline justify-between gap-x-3">
+      <h3 className="text-base">{title}</h3>
+      {aside && <p className="text-[13px] text-peach-ink">{aside}</p>}
+    </div>
     {children}
   </section>
 );

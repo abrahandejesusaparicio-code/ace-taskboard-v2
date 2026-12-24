@@ -137,5 +137,16 @@ export interface FolderDisk extends Disk {
   stop(): void;
 }
 
+/** The questions src-tauri/src/folders.rs understands. The app and the organizer each have their own way to ask. */
+export const diskWith = (ask: <T>(question: object) => Promise<T>): Disk & Pick<FolderDisk, "set" | "folder"> => ({
+  look: (term) => ask({ do: "look", term }),
+  set: (term, options, picked) => ask({ do: "set", term, options, picked }),
+  open: (term, job) => ask({ do: "open", term, job }),
+  fetch: (term, cmid, url, inline) => ask({ do: "fetch", term, cmid, url, inline }),
+  convert: (term, cmid, url) => ask({ do: "convert", term, cmid, url }),
+  write: (term, cmid, text) => ask({ do: "write", term, cmid, text }),
+  folder: (term, cmid) => ask({ do: "folder", term, cmid }),
+});
+
 /** Courses without a term in Moodle's code. */
 export const termKey = (term: string | null) => term ?? "sin-periodo";

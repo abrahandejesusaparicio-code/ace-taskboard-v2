@@ -6,6 +6,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useToast } from "@/components/ui/toast";
 import { isOffline } from "@/lib/cloud";
 import { analyze, type Analysis } from "@/lib/grades/analyze.ts";
+import { useFolders, type Folders, type TermJob } from "@/lib/folders/useFolders";
+import { repeatedTitles } from "@/lib/folders/plan.ts";
 import { grade } from "@/lib/grades/describe.ts";
 import type { Change } from "@/lib/grades/history.ts";
 import { resolveCourse } from "@/lib/grades/resolve.ts";
@@ -19,7 +21,7 @@ import { linker, subjectFor, type ItemLink } from "@/lib/pulse/link.ts";
 import type { PulseData } from "@/lib/pulse/storage.ts";
 import { useHandIn, type End, type HandIns } from "@/lib/pulse/useHandIn";
 import { usePulse, type Pulse } from "@/lib/pulse/usePulse";
-import { describeTask, isSettled, openWork, workOf, type Work } from "@/lib/pulse/work.ts";
+import { describeTask, findItem, isSettled, openWork, workOf, type Work } from "@/lib/pulse/work.ts";
 import { DAYS, type ScheduleEntry } from "@/lib/scheduleTypes";
 import { place } from "@/lib/board.ts";
 import { SUBJECT_SWATCHES, type Priority, type Subject, type Task } from "@/lib/types";
@@ -95,6 +97,8 @@ interface App {
   assignmentOf: (w: Pick<CourseWork, "cmid">) => Assignment | null;
   /** Sending assignments to Moodle: the files chosen, what is going up and how it ended. */
   handin: HandIns;
+  /** The folder of each assignment on this computer. */
+  folders: Folders;
   /** What was left halfway about something that can still be handed in. */
   unfinished: (w: CourseWork) => Halfway | null;
   /** The piece of work an assignment is, on the board or only in Moodle. */
@@ -126,6 +130,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const { t, lang } = usePrefs();
   const toast = useToast();
   const now = useNow();
+  const [viewing, view] = useState<number | null>(null);
 
   const onFail = useCallback(
     (message: string) => toast({ tone: "warn", text: isOffline(message) ? t("Sin conexión: el cambio no se guardó.", "You're offline: the change wasn't saved.") : `${t("No se guardó el cambio", "The change wasn't saved")}: ${message}` }),
@@ -142,13 +147,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
       // A verdict that moved says more than the grade that moved it.
       const moved = news.filter((n) => n.kind === "status_changed");
       const graded = news.filter((n) => n.kind === "graded" || n.kind === "regraded");
+      // The text and the files of one assignment usually change together.
+      const asked = [...new Map(news.filter((n) => n.kind === "asked_changed" || n.kind === "files_changed").map((n) => [n.cmid, n])).values()];
       const lines = [
         ...moved.map((n) => `${n.courseName}: ${describeStatus(n.to as never, t).toLowerCase()}`),
         ...graded.filter((g) => !moved.some((m) => m.courseId === g.courseId)).map((n) => `${n.itemName}: ${grade(Number(n.to))}`),
+        ...asked.map((n) => t(`El profesor cambió ${n.itemName}`, `The teacher changed ${n.itemName}`)),
       ];
       if (!lines.length) return;
-      const title = moved.length ? t("Cambió el estado de una materia", "A course changed status") : graded.length === 1 ? t("Nota nueva", "New grade") : t(`${graded.length} notas nuevas`, `${graded.length} new grades`);
-      toast({ text: lines.slice(0, 2).join(" · ") + (lines.length > 2 ? ` · +${lines.length - 2}` : ""), action: { label: t("Ver", "View"), run: () => (window.location.hash = `#/subjects/${(moved[0] ?? graded[0]).courseId}`) } });
+      const title = moved.length ? t("Cambió el estado de una materia", "A course changed status") : graded.length === 1 ? t("Nota nueva", "New grade") : graded.length ? t(`${graded.length} notas nuevas`, `${graded.length} new grades`) : asked.length === 1 ? t("Cambió una tarea", "An assignment changed") : t(`Cambiaron ${asked.length} tareas`, `${asked.length} assignments changed`);
+      const first = moved[0] ?? graded[0];
+      toast({ text: lines.slice(0, 2).join(" · ") + (lines.length > 2 ? ` · +${lines.length - 2}` : ""), action: { label: t("Ver", "View"), run: () => (first ? (window.location.hash = `#/subjects/${first.courseId}`) : view(asked[0].cmid!)) } });
       notify(title, lines.slice(0, 4).join("\n"), "pulse-news");
       void data;
     },
@@ -257,7 +266,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const create = useCallback((d: Draft = {}) => setEditor({ draft: d }), []);
   const closeEditor = useCallback(() => setEditor(null), []);
   const toBoard = useCallback((w: Parameters<typeof draftFor>[0]) => create(draftFor(w, Object.values(assignments))), [create, assignments]);
-  const [viewing, view] = useState<number | null>(null);
   const show = useCallback(
     (w: CourseWork) => {
       if (!assignmentOf(w)) return w.task ? edit(w.task) : toBoard(w);
@@ -292,9 +300,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
     },
     [waiting],
   );
+  const jobs = useMemo<TermJob[]>(() => {
+    const mine = new Map(current.filter((c) => !c.gone).map((c) => [c.id, c]));
+    const all = Object.values(assignments).filter((a) => mine.has(a.courseId));
+    const repeated = repeatedTitles(all);
+    return all.map((a) => {
+      const c = mine.get(a.courseId)!;
+      const item = findItem(c, (i) => i.item?.cmid === a.cmid);
+      return { a, course: c.name, repeated: repeated.has(a.cmid), worth: item?.weight ? item.weight * 100 : null, graded: item?.state === "graded" };
+    });
+  }, [current, assignments]);
+  // The clock makes new objects every minute; only what they say matters.
+  const said = JSON.stringify(jobs.map(({ a, ...rest }) => [a.cmid, a.readAt, a.submission?.readAt, rest]));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const steady = useMemo(() => jobs, [said]);
+  const folders = useFolders({ ready: pulse.ready, term, jobs: steady, lang });
   const course = useCallback((id: number | string | null) => (id == null ? null : (byId.get(Number(id)) ?? null)), [byId]);
 
-  const value: App = { now, tasks, subjects, schedule, pulse, courses, course, term, terms, current, work, about, link, subjectOf, colorOf, classesOn, heldOn, board, homework, reminders, complete, completeAll, remove, editing, draft, edit, create, closeEditor, viewing, view, show, assignmentOf, handin, unfinished, workFor, toBoard, move, offline: isOffline(tasks.error) };
+  const value: App = { now, tasks, subjects, schedule, pulse, courses, course, term, terms, current, work, about, link, subjectOf, colorOf, classesOn, heldOn, board, homework, reminders, complete, completeAll, remove, editing, draft, edit, create, closeEditor, viewing, view, show, assignmentOf, handin, folders, unfinished, workFor, toBoard, move, offline: isOffline(tasks.error) };
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 

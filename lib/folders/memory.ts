@@ -13,12 +13,16 @@ const placeOf = (f: Pick<FolderFile, "name" | "picture">) => `${f.picture ? "Res
 
 interface Term {
   root: string;
+  /** Its disk was taken out. */
+  away?: boolean;
   options: Options | null;
   dirs: Set<string>;
   folders: Map<number, Folder>;
 }
 
 export interface MemoryDisk extends FolderDisk {
+  /** Everything there is, to look at it or to spoil it. */
+  state: { terms: Map<string, Term>; converter: string | null };
   /** What the instructions of one say. */
   read(term: string, cmid: number): string;
   /** The student saves something in a folder. */
@@ -35,7 +39,8 @@ export interface MemoryOptions {
 }
 
 export function memoryDisk({ before = () => {}, converter = "26.8", pick = (term) => ({ root: `~/Universidad/${term}` }), show = () => {} }: MemoryOptions = {}): MemoryDisk {
-  const terms = new Map<string, Term>();
+  const state: MemoryDisk["state"] = { terms: new Map(), converter };
+  const { terms } = state;
   const picked = new Map<string, Term>();
   const texts = new Map<string, string>();
   const works = new Map<string, Work[]>();
@@ -44,12 +49,12 @@ export function memoryDisk({ before = () => {}, converter = "26.8", pick = (term
 
   const lookAt = (term: Term | undefined): Look =>
     copy({
-      root: term?.root ?? null, ready: !!term, options: term?.options ?? null, dirs: [...(term?.dirs ?? [])].sort(), folders: [...(term?.folders.values() ?? [])],
-      converter: term ? converter : null, install: term && !converter ? "sudo pacman -S libreoffice-fresh" : null, before: false,
+      root: term?.root ?? null, ready: !!term && !term.away, options: term?.options ?? null, dirs: [...(term?.dirs ?? [])].sort(), folders: [...(term?.folders.values() ?? [])],
+      converter: term ? state.converter : null, install: term && !state.converter ? "sudo pacman -S libreoffice-fresh" : null, before: !term && terms.size > 0,
     });
   const at = (term: string): Term => {
     const found = terms.get(term);
-    if (!found) throw new Error("La carpeta del cuatrimestre no está.");
+    if (!found || found.away) throw new Error("La carpeta del cuatrimestre no está.");
     return found;
   };
   const one = (term: string, cmid: number): Folder => {
@@ -60,6 +65,7 @@ export function memoryDisk({ before = () => {}, converter = "26.8", pick = (term
   const file = (folder: Folder, url: string, step: FolderFile["step"]) => folder.files.find((f) => f.url === url && f.step === step);
 
   return {
+    state,
     look: async (term) => lookAt(terms.get(term)),
     async pick(term) {
       const chosen = pick(term);
@@ -81,10 +87,10 @@ export function memoryDisk({ before = () => {}, converter = "26.8", pick = (term
       const t = at(term);
       await before("open", job.title);
       let f = t.folders.get(job.cmid);
-      if (f && !f.here && !job.again) return copy(f);
+      if (f && !f.here && !job.again && job.choice == null) return copy(f);
       if (!f?.here) {
         const taken = new Set([...t.folders.values()].map((x) => x.path));
-        const name = `${folderName(job.into)}/${folderName(job.title)}`;
+        const name = `${folderName(job.into)}/${job.choice || folderName(job.title)}`;
         let path = name;
         for (let n = 2; taken.has(path); n++) path = `${name} (${n})`;
         f = { cmid: job.cmid, course: job.course, path, here: true, choices: [], text: null, files: [], work: null };

@@ -25,29 +25,36 @@ export interface Run {
   /** There is a LibreOffice to make the PDFs. */
   converter: boolean;
   told?: (step: Step) => void;
+  /** The folder after each step. */
+  seen?: (folder: Folder) => void;
   /** false: stop before the next step. */
   goes?: () => boolean;
 }
 
 /** Trouble that every folder would find: src-tauri/src/files.rs, convert.rs and folders.rs say these. */
 const GENERAL = /^(No se pudo conectar a Moodle|La sesión de Moodle caducó|Moodle no está conectado|No queda espacio|Se detuvo|La carpeta del cuatrimestre no está|Falta LibreOffice)/;
-export const isGeneral = (e: Error) => GENERAL.test(e.message);
+export const isGeneral = (e: Pick<Error, "message">) => GENERAL.test(e.message);
 
 /** Trouble with one file stays noted in its folder. What this throws would stop the next one too, or it is about the folder itself. */
-export async function prepare({ disk, term, options, converter, told, goes = () => true }: Run, job: Job, extra: Extra = {}): Promise<Folder> {
+export async function prepare({ disk, term, options, converter, told, seen, goes = () => true }: Run, job: Job, extra: Extra = {}): Promise<Folder> {
   const { a } = job;
-  let folder = await disk.open(term, askFor(job, options, extra));
+  let folder!: Folder;
+  const after = async (step: Promise<Folder>) => {
+    folder = await step;
+    seen?.(folder);
+  };
+  await after(disk.open(term, askFor(job, options, extra)));
   if (!folder.here) return folder;
   const write = async () => {
     const text = instructions(job, folder, options.lang);
-    if (folder.text?.key !== text.key) folder = await disk.write(term, a.cmid, text);
+    if (folder.text?.key !== text.key) await after(disk.write(term, a.cmid, text));
   };
   await write();
   for (const step of converter ? (["fetch", "convert"] as const) : (["fetch"] as const)) {
     for (const { url, name } of folder.files.filter((f) => isDue(f, step, Date.now(), extra.again))) {
       if (!goes()) return folder;
       told?.({ cmid: a.cmid, title: a.title, doing: step, file: name });
-      folder = step === "fetch" ? await disk.fetch(term, a.cmid, url, inlineOf(a, url)) : await disk.convert(term, a.cmid, url);
+      await after(step === "fetch" ? disk.fetch(term, a.cmid, url, inlineOf(a, url)) : disk.convert(term, a.cmid, url));
     }
     await write();
   }
@@ -55,12 +62,13 @@ export async function prepare({ disk, term, options, converter, told, goes = () 
 }
 
 /** One after the other, in the order they come. What stops everything is `error`; what is wrong with one folder is in `wrong`. */
-export async function prepareAll(run: Run, jobs: Job[], done: (folder: Folder) => void): Promise<{ error: Error | null; wrong: Record<number, Error> }> {
+export async function prepareAll(run: Run, jobs: Job[], done?: (folder: Folder) => void, extra?: Extra): Promise<{ error: Error | null; wrong: Record<number, Error> }> {
   const wrong: Record<number, Error> = {};
   for (const job of jobs) {
     if (run.goes && !run.goes()) break;
     try {
-      done(await prepare(run, job));
+      const folder = await prepare(run, job, extra);
+      done?.(folder);
     } catch (e) {
       const error = e instanceof Error ? e : new Error(String(e));
       if (isGeneral(error)) return { error, wrong };

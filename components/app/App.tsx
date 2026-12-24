@@ -21,6 +21,7 @@ const Calendar = later(() => import("@/components/calendar/Calendar"));
 const Series = later(() => import("@/components/series/SeriesView"));
 const Settings = later(() => import("@/components/settings/Settings"));
 const AssignmentPanel = later(() => import("@/components/assignment/AssignmentPanel"));
+const FolderSetup = later(() => import("@/components/folders/FolderSetup"));
 
 function Screen() {
   const { view, id, sub } = useRoute();
@@ -56,6 +57,7 @@ export default function App({ onReady }: { onReady: () => void }) {
             <Shell><Screens /></Shell>
             <AssignmentPanel />
             <TaskEditor />
+            <FolderSetup />
           </AppProvider>
         </ToastProvider>
       </UiProvider>

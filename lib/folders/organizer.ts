@@ -13,7 +13,7 @@ import { toAssignment, type Assignment } from "../moodle/assignments.ts";
 import { isSettledCourse, type Caller, type MoodleSource } from "../sorter/moodleSource.ts";
 import { DEFAULTS, inOrder, isWanted, repeatedTitles, type Job } from "./plan.ts";
 import { prepareAll } from "./prepare.ts";
-import { termKey, type Disk, type Folder, type FolderJob, type Look, type NewText } from "./types.ts";
+import { diskWith, termKey, type Disk, type Folder, type Look } from "./types.ts";
 
 /** V2 next to the first version, or in its place (scripts/build-apps.sh). */
 const APPS = ["com.ace.taskboard.v2", "com.ace.taskboard"];
@@ -61,14 +61,7 @@ export function connect(app: string): Disk & { close(): void } {
       waiting.push({ done, no });
       program.stdin.write(`${JSON.stringify(question)}\n`);
     });
-  return {
-    look: (term) => ask<Look>({ do: "look", term }),
-    open: (term, job: FolderJob) => ask<Folder>({ do: "open", term, job }),
-    fetch: (term, cmid, url, inline) => ask<Folder>({ do: "fetch", term, cmid, url, inline }),
-    convert: (term, cmid, url) => ask<Folder>({ do: "convert", term, cmid, url }),
-    write: (term, cmid, text: NewText) => ask<Folder>({ do: "write", term, cmid, text }),
-    close: () => void program.stdin.end(),
-  };
+  return { ...diskWith(ask), close: () => void program.stdin.end() };
 }
 
 export interface Told {

@@ -4,7 +4,7 @@
 
 import { createOps } from "../ace-ops/ops.ts";
 import type { Store } from "../ace-ops/store.ts";
-import { diffCourse, type Change } from "../grades/history.ts";
+import { diffAssignment, diffCourse, type Change } from "../grades/history.ts";
 import type { RawCourse } from "../grades/moodle.ts";
 import { newest, withActivity, type Assignment } from "../moodle/assignments.ts";
 import { readGrades, type ReadResult } from "../moodle/readGrades.ts";
@@ -95,6 +95,8 @@ export function applySync(data: PulseData, run: Outcome): { data: PulseData; new
   if (assignments) {
     const read = new Set(books.map((b) => b.courseId));
     const kept = assignments.map((a) => newest(a, data.assignments[a.cmid]));
+    const course = new Map(books.map((b) => [b.courseId, b.name]));
+    for (const a of kept) news.push(...changed(data.assignments[a.cmid], a, course.get(a.courseId) ?? "", at));
     next.assignments = Object.fromEntries([...Object.values(data.assignments).filter((a) => !read.has(a.courseId)), ...kept].map((a) => [a.cmid, a]));
     // One that was opened while this run was on knows more than the run.
     const later = kept.filter((a, i) => a !== assignments[i]);
@@ -123,11 +125,21 @@ export function applySync(data: PulseData, run: Outcome): { data: PulseData; new
   return { data: next, news };
 }
 
+/** The first time isn't news, and neither is an older read. */
+const changed = (was: Assignment | undefined, is: Assignment, course: string, at: number) => (was && was !== is && was.readAt < is.readAt ? diffAssignment(was, is, course, at) : []);
+
 /** One assignment read again by itself, and what it means for its grade. */
 export function applyAssignment(data: PulseData, fresh: Assignment, now: number): PulseData {
-  const a = newest(fresh, data.assignments[fresh.cmid]);
+  const was = data.assignments[fresh.cmid];
+  const a = newest(fresh, was);
   const book = data.books[a.courseId];
-  return { ...data, assignments: { ...data.assignments, [a.cmid]: a }, books: book ? { ...data.books, [a.courseId]: withActivity(book, a, now) } : data.books };
+  const news = changed(was, a, book?.name ?? "", now);
+  return {
+    ...data,
+    assignments: { ...data.assignments, [a.cmid]: a },
+    books: book ? { ...data.books, [a.courseId]: withActivity(book, a, now) } : data.books,
+    ...(news.length > 0 && { changes: [...news, ...data.changes].slice(0, KEEP_CHANGES) }),
+  };
 }
 
 // ───────────────────────────────────────────────────────────── when to sync by itself

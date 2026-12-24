@@ -164,11 +164,14 @@ export function demoData(now = Date.now()): PulseData {
     const it = book.items.find((i) => i.name === item)!;
     return { id: `${courseId}:graded:${it.id}`, at: now - days * DAY, kind: from == null ? "graded" : "regraded", courseId, courseName: book.name, itemId: it.id, itemName: it.name, from, to: it.score, points };
   };
+  const assignments = demoAssignments(Object.values(books), now - 12 * 60_000);
+  const guide = assignments.find((a) => a.title.startsWith("Taller 3"))!;
   return {
     ...emptyData(),
     books, overrides, policy: DEFAULT_POLICY,
-    assignments: Object.fromEntries(demoAssignments(Object.values(books), now - 12 * 60_000).map((a) => [a.cmid, a])),
+    assignments: Object.fromEntries(assignments.map((a) => [a.cmid, a])),
     changes: [
+      { id: `${guide.courseId}:files_changed:${guide.cmid}`, at: now - DAY, kind: "files_changed", courseId: guide.courseId, courseName: books[guide.courseId].name, itemName: guide.title, cmid: guide.cmid, from: null, to: guide.files[0].name },
       { id: "9004:status", at: now - 4 * DAY + 1, kind: "status_changed", courseId: 9004, courseName: "Programación III", from: "on_track", to: "secured" },
       change(2, 9001, "Parcial 2", 8.3),
       change(4, 9004, "Proyecto: Sistema de inventario", 33.6),

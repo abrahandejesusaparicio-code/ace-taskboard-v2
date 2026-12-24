@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, test } from "node:test";
 import type { Assignment } from "../moodle/assignments.ts";
 import { memoryDisk, OneFileError } from "./memory.ts";
-import { askFor, DEFAULTS, estimate, filesOf, inlineOf, inOrder, instructions, isDue, isWanted, matchDir, repeatedTitles, type Job } from "./plan.ts";
+import { askFor, DEFAULTS, estimate, filesOf, freeDir, inlineOf, inOrder, instructions, isDue, isWanted, matchDir, repeatedTitles, type Job } from "./plan.ts";
 import { isGeneral, prepare, prepareAll, type Step } from "./prepare.ts";
 import type { Folder } from "./types.ts";
 
@@ -83,6 +83,8 @@ describe("which assignments get a folder", () => {
     assert.equal(matchDir("Física II", ["Cálculo", "fisica ii"]), "fisica ii");
     assert.equal(matchDir("Física II", ["fisica ii", "Física II"]), "Física II");
     assert.equal(matchDir("Física II", ["Física"]), null);
+    assert.equal(freeDir("Física II", ["Física"]), "Física II");
+    assert.equal(freeDir("Física II", ["fisica ii", "Física II (2)"]), "Física II (3)", "a new one is never one of the student's");
     assert.equal(askFor(job(), { ...DEFAULTS, into: { 7: "fisica ii" } }).into, "fisica ii");
     assert.equal(askFor(job(), DEFAULTS).into, "Física II");
   });

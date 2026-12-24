@@ -1,10 +1,12 @@
 "use client";
 
 import { useRef, useState, type ReactNode } from "react";
-import { BellRing, Database, Download, FlaskConical, GraduationCap, Link2, ListX, Palette, Ruler, Trash2, Upload } from "lucide-react";
+import { BellRing, Database, Download, FlaskConical, FolderOpen, FolderTree, GraduationCap, Link2, ListX, Palette, Ruler, Trash2, Upload } from "lucide-react";
 import { TopBar } from "@/components/app/Shell";
 import { SyncActions, SyncStatus } from "@/components/app/SyncPanel";
 import { useApp } from "@/components/app/state";
+import { Converter, fileTrouble, foldersText, useShow } from "@/components/folders/words";
+import { troubleText } from "@/components/assignment/words";
 import { Button, Card, ConfirmButton, cx, Field, NumberField, SavedInput, Segmented, Sheet, Toggle, type Icon } from "@/components/ui";
 import { useToast } from "@/components/ui/toast";
 import { toISODate } from "@/lib/dateRange";
@@ -24,7 +26,7 @@ export default function Settings() {
     <>
       <TopBar title={t("Ajustes", "Settings")} />
       <div className="grid items-start gap-5 lg:grid-cols-2">
-        <div className="space-y-5"><Moodle /><Rules /><Board /></div>
+        <div className="space-y-5"><Moodle /><Folders /><Rules /><Board /></div>
         <div className="space-y-5"><Look /><Notices /><Profile /><Data /><Sample /></div>
       </div>
     </>
@@ -64,6 +66,51 @@ function Moodle() {
     <Section icon={Link2} title={t("Conexión con Moodle", "Moodle connection")} note={DEMO ? t("Estás viendo un cuatrimestre inventado.", "You are looking at a made-up term.") : t("Una sola lectura para tareas, notas y encuestas.", "One read for tasks, grades and surveys.")}>
       <SyncStatus />
       <div className="mt-3 flex flex-wrap justify-end gap-2 empty:hidden"><SyncActions /></div>
+    </Section>
+  );
+}
+
+/** The folder of each assignment, on the computer. */
+function Folders() {
+  const { t } = usePrefs();
+  const { folders, current, pulse, view } = useApp();
+  const show = useShow();
+  const { on, look, options, wrong } = folders;
+  if (!on || !look) return null;
+  const mine = current.filter((c) => !c.gone);
+  const some = mine.filter((c) => !options.off.includes(c.id)).length;
+  // The ones that wait for the student, with the way to them.
+  const title = (cmid: number) => pulse.data.assignments[cmid]?.title;
+  const waiting = look.folders.flatMap((f) => {
+    const why = wrong[f.cmid] ? troubleText(wrong[f.cmid], t) : f.choices.length ? t("Hay que decir cuál es su carpeta.", "You have to say which folder is its own.") : !f.here ? t("Su carpeta ya no está.", "Its folder isn't there any more.") : f.files.map((x) => (x.next == null && !x.gone ? fileTrouble(x, t) : null)).find(Boolean);
+    return why && title(f.cmid) ? [{ cmid: f.cmid, why }] : [];
+  });
+  return (
+    <Section icon={FolderTree} title={t("Carpetas de tareas", "Assignment folders")} note={t("Cada tarea de Moodle con su carpeta en esta computadora: instrucciones, archivos y sus PDF.", "Each Moodle assignment with its folder on this computer: instructions, files and their PDFs.")}>
+      {!look.root ? (
+        <Row label={t("Este cuatrimestre no tiene carpeta", "This term has no folder")} hint={mine.length ? t("Eliges dónde una sola vez. El resto se hace solo.", "You choose where, once. The rest is done for you.") : t("Podrás elegirla cuando haya materias.", "You can choose it once there are courses.")}>
+          <Button kind="primary" disabled={!mine.length} onClick={() => folders.choose()}>{t("Elegir carpeta", "Choose a folder")}</Button>
+        </Row>
+      ) : (
+        <>
+          <Row label={<span className="[overflow-wrap:anywhere]">{look.root}</span>} hint={<span aria-live="polite">{foldersText(folders, t)}</span>}>
+            {look.ready ? <Button kind="outline" icon={FolderOpen} onClick={() => show(null)}>{t("Abrir", "Open")}</Button> : <Button kind="outline" onClick={() => folders.choose()}>{t("Elegir otra", "Choose another")}</Button>}
+          </Row>
+          {waiting.length > 0 && (
+            <ul className="mb-1 space-y-1 rounded-ctl bg-peach px-3.5 py-2.5 text-[13px] leading-snug text-peach-ink">
+              {waiting.slice(0, 5).map(({ cmid, why }) => <li key={cmid}><button type="button" onClick={() => view(cmid)} className="text-left underline-offset-4 hover:underline"><b className="font-semibold">{title(cmid)}.</b> {why}</button></li>)}
+              {waiting.length > 5 && <li>{t(`y ${waiting.length - 5} más`, `and ${waiting.length - 5} more`)}</li>}
+            </ul>
+          )}
+          <Row label={t("Qué se prepara", "What is prepared")} hint={`${t(`${some} de ${mine.length} materias`, `${some} of ${mine.length} subjects`)}, ${options.all ? t("todas sus tareas", "all their assignments") : t("solo las tareas que faltan", "only the assignments left")}`}>
+            <Button kind="outline" disabled={!look.ready} onClick={folders.review}>{t("Cambiar", "Change")}</Button>
+          </Row>
+          <Row label={t("Preparación automática", "Automatic preparation")} hint={options.paused ? t("Está en pausa: lo que hay se queda como está.", "It's paused: what is there stays as it is.") : t("Lo que Moodle publique llega a su carpeta sin hacer nada.", "What Moodle publishes reaches its folder without you doing anything.")}>
+            <Toggle on={!options.paused} onChange={(v) => void folders.change({ paused: !v })} label={t("Preparación automática", "Automatic preparation")} />
+          </Row>
+          {look.ready && !look.converter && <div className="pt-2"><Converter version={null} install={look.install} /></div>}
+        </>
+      )}
     </Section>
   );
 }
@@ -129,7 +176,7 @@ function Notices() {
     );
   }
   return (
-    <Section icon={BellRing} title={t("Avisos", "Notifications")} note={t("Notas nuevas, tareas que llegan solas, lo que vence pronto y tus clases (2 h, 1 h 30, 10 y 5 minutos antes).", "New grades, tasks that arrive on their own, what is due soon and your classes (2 h, 1 h 30, 10 and 5 minutes before).")}>
+    <Section icon={BellRing} title={t("Avisos", "Notifications")} note={t("Notas nuevas, tareas que llegan solas o que cambian, lo que vence pronto y tus clases (2 h, 1 h 30, 10 y 5 minutos antes).", "New grades, tasks that arrive on their own or change, what is due soon and your classes (2 h, 1 h 30, 10 and 5 minutes before).")}>
       <Row
         label={permission === "granted" ? t("Activados", "On") : permission === "denied" ? t("Bloqueados", "Blocked") : permission === "unsupported" ? t("No disponibles", "Not available") : t("Desactivados", "Off")}
         hint={permission === "denied" ? t("Este dispositivo los tiene bloqueados. Actívalos en sus ajustes y vuelve.", "This device blocks them. Allow them in its settings and come back.") : permission === "unsupported" ? t("Este dispositivo no muestra avisos.", "This device doesn't show notifications.") : t("Salen mientras la app está abierta.", "They appear while the app is open.")}

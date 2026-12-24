@@ -2,7 +2,7 @@
 
 // How a course's verdict looks and reads. Color always comes with an icon and a word.
 
-import { AlertTriangle, BookOpen, CalendarClock, Circle, CircleCheck, CircleDashed, CircleHelp, CircleSlash, CircleX, Clock, FilePlus2, FileText, FileX2, Hourglass, LifeBuoy, ListChecks, MessagesSquare, PenLine, RotateCcw, Scale, Shapes, ShieldCheck, Star, TrendingUp, UserCheck } from "lucide-react";
+import { AlertTriangle, BookOpen, CalendarClock, Circle, CircleCheck, CircleDashed, CircleHelp, CircleSlash, CircleX, Clock, FilePlus2, FilePen, FileStack, FileText, FileX2, Hourglass, LifeBuoy, ListChecks, MessagesSquare, PenLine, RotateCcw, Scale, Shapes, ShieldCheck, Star, TrendingUp, UserCheck } from "lucide-react";
 import { Pill, type Icon, type Tone } from "@/components/ui";
 import type { Analysis } from "@/lib/grades/analyze.ts";
 import { grade, points, STATUS, type Lang } from "@/lib/grades/describe.ts";
@@ -89,6 +89,12 @@ export function changeText(c: Change, t: T, lang: Lang): { text: string; detail:
       return { text: t(`${item} ya no aparece en Moodle`, `${item} is no longer in Moodle`), detail: null, icon: FileX2, tone: "neutral" };
     case "due_changed":
       return { text: t(`${item} cambió de fecha`, `${item} has a new date`), detail: `${t("Ahora vence", "Now due")} ${dueText(Number(c.to), lang)}`, icon: CalendarClock, tone: "neutral" };
+    case "asked_changed":
+      return { text: c.from === null ? t(`Ya están las instrucciones de ${item}`, `The instructions for ${item} are up`) : t(`Cambiaron las instrucciones de ${item}`, `The instructions for ${item} changed`), detail: null, icon: FilePen, tone: "peach" };
+    case "files_changed": {
+      const detail = [c.to && `${t("Nuevo o cambiado", "New or changed")}: ${c.to}.`, c.from && `${t("Ya no está", "Not there any more")}: ${c.from}.`].filter(Boolean).join(" ");
+      return { text: t(`Cambiaron los archivos de ${item}`, `The files of ${item} changed`), detail, icon: FileStack, tone: "peach" };
+    }
     case "weights_changed":
       return { text: t("Moodle cambió los pesos", "Moodle changed the weights"), detail: t("Revisa el plan del curso.", "Check the course plan."), icon: Scale, tone: "peach" };
     case "status_changed": {

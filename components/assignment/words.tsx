@@ -13,6 +13,7 @@ import { HandInError, type Elsewhere, type Problem } from "@/lib/moodle/handIn.t
 import { NoAppError } from "@/lib/moodle/openFile.ts";
 import { kinds, type T } from "@/lib/moodle/rules.ts";
 import { isAuthError } from "@/lib/moodle/run.ts";
+import { inEnglish } from "@/lib/said.ts";
 import { dueText } from "@/lib/when.ts";
 
 export const STANDS: Record<AssignmentState, { tone: Tone; icon: Icon; name: [string, string] }> = {
@@ -43,7 +44,7 @@ export function troubleText(e: Error, t: T): string {
   if (e instanceof NoAppError) return t("Este teléfono no tiene una app que lo abra. Puedes guardarlo.", "This phone has no app that opens it. You can save it.");
   if (isAuthError(e)) return t("Moodle pide iniciar sesión otra vez.", "Moodle wants you to sign in again.");
   if (isOffline(e.message) || /No se pudo conectar/.test(e.message)) return t("No se pudo conectar con Moodle.", "Moodle couldn't be reached.");
-  return e.message;
+  return t(e.message, inEnglish(e.message));
 }
 
 /** Why this one is handed in on Moodle's page. */
