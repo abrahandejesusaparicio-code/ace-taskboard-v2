@@ -148,7 +148,7 @@ export function toSubmission(raw: Loose, at: number): Submission {
 }
 
 /** The dates that count for this student. */
-export function deadlines(a: Pick<Assignment, "dueAt" | "closesAt" | "submission">): { dueAt: number | null; closesAt: number | null } {
+export function deadlines(a: Pick<Assignment, "dueAt" | "closesAt"> & { submission: Pick<Submission, "extendedTo"> | null }): { dueAt: number | null; closesAt: number | null } {
   const later = a.submission?.extendedTo;
   if (!later) return { dueAt: a.dueAt, closesAt: a.closesAt };
   return { dueAt: Math.max(later, a.dueAt ?? 0), closesAt: a.closesAt ? Math.max(later, a.closesAt) : null };

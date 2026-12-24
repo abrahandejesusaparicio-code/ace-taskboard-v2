@@ -1,4 +1,8 @@
+#[cfg(desktop)]
+mod convert;
 mod files;
+#[cfg(desktop)]
+mod folders;
 mod handin;
 mod net;
 
@@ -204,6 +208,82 @@ fn is_web(url: &str) -> bool {
   tauri::Url::parse(url).is_ok_and(|u| matches!(u.scheme(), "https" | "http") && u.has_host())
 }
 
+#[cfg(desktop)]
+fn place(app: &tauri::AppHandle) -> Result<folders::Place, String> {
+  Ok(folders::Place { data: app.path().app_data_dir().map_err(|e| e.to_string())?, paths: paths(app)? })
+}
+
+/// The folders of the term. The organizer asks the same things, by `serve_folders`.
+#[cfg(desktop)]
+#[tauri::command]
+async fn folders(app: tauri::AppHandle, ask: folders::Ask) -> Result<serde_json::Value, String> {
+  let place = place(&app)?;
+  blocking(move || folders::answer(&place, ask)).await
+}
+
+/// The student chooses the term's folder in the system's window. None when they change their mind.
+#[cfg(desktop)]
+#[tauri::command]
+async fn folders_pick(app: tauri::AppHandle, term: String) -> Result<Option<folders::Look>, String> {
+  let place = place(&app)?;
+  blocking(move || {
+    let ask = app.dialog().file();
+    let start = folders::near(&place, &term).or_else(|| app.path().document_dir().ok());
+    let ask = if let Some(dir) = start { ask.set_directory(dir) } else { ask };
+    let Some(chosen) = ask.blocking_pick_folder() else { return Ok(None) };
+    folders::pick(&place, &term, &chosen.into_path().map_err(|e| e.to_string())?).map(Some)
+  })
+  .await
+}
+
+/// Opens the term's folder, an assignment's or a file in it.
+#[cfg(desktop)]
+#[tauri::command]
+async fn folders_show(app: tauri::AppHandle, term: String, cmid: Option<u64>, path: Option<String>) -> Result<(), String> {
+  let place = place(&app)?;
+  blocking(move || {
+    let at = folders::locate(&place, &term, cmid, path.as_deref())?;
+    // A program, for example, isn't opened: it is shown in its folder.
+    let shown = if at.is_dir() || files::can_open(&at.to_string_lossy()) { app.opener().open_path(at.to_string_lossy(), None::<&str>) } else { app.opener().reveal_item_in_dir(&at) };
+    shown.map_err(|e| e.to_string())
+  })
+  .await
+}
+
+#[cfg(desktop)]
+#[tauri::command]
+fn folders_stop() {
+  folders::stop();
+}
+
+/// The same, without a window: a question in each line that comes in, an answer in each line
+/// that goes out. For the organizer (lib/folders/organizer.ts), while the app is closed.
+#[cfg(target_os = "linux")]
+pub fn serve_folders() {
+  use std::io::{BufRead, Write};
+  // The same places as `place`, which needs a running app.
+  let base = |variable: &str, usual: &str| std::env::var_os(variable).map(std::path::PathBuf::from).filter(|p| p.is_absolute()).or_else(|| Some(std::env::home_dir()?.join(usual)));
+  let (Some(data), Some(config)) = (base("XDG_DATA_HOME", ".local/share"), base("XDG_CONFIG_HOME", ".config")) else { return };
+  let name = context().config().identifier.clone();
+  let place = folders::Place { data: data.join(&name), paths: net::Paths { token: config.join(&name).join("moodle-token") } };
+  let Some(_turn) = folders::turn(&place, false) else {
+    println!("{}", serde_json::json!({ "open": true }));
+    return;
+  };
+  for line in std::io::stdin().lock().lines().map_while(Result::ok) {
+    let said = serde_json::from_str(&line).map_err(|e| e.to_string()).and_then(|ask| folders::answer(&place, ask));
+    println!("{}", match said {
+      Ok(ok) => serde_json::json!({ "ok": ok }),
+      Err(no) => serde_json::json!({ "no": no }),
+    });
+    let _ = std::io::stdout().flush();
+  }
+}
+
+fn context() -> tauri::Context {
+  tauri::generate_context!()
+}
+
 /// An empty file that is there when the app was left in its dark theme.
 fn dark_mark(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
   Ok(app.path().app_config_dir().map_err(|e| e.to_string())?.join("dark"))
@@ -251,7 +331,7 @@ pub fn run() {
     .plugin(tauri_plugin_dialog::init())
     .plugin(tauri_plugin_fs::init())
     .plugin(tauri_plugin_opener::Builder::new().open_js_links_on_click(false).build())
-    .invoke_handler(tauri::generate_handler![moodle_connected, moodle_login, moodle_logout, moodle_rest, moodle_survey, moodle_submit, moodle_upload, moodle_upload_stop, outbox_list, outbox_add, outbox_remove, outbox_clear, outbox_open, moodle_open, moodle_save, moodle_picture, moodle_forget_files, backend_post, save_file, open_link, look, notice])
+    .invoke_handler(tauri::generate_handler![moodle_connected, moodle_login, moodle_logout, moodle_rest, moodle_survey, moodle_submit, moodle_upload, moodle_upload_stop, outbox_list, outbox_add, outbox_remove, outbox_clear, outbox_open, moodle_open, moodle_save, moodle_picture, moodle_forget_files, backend_post, save_file, open_link, look, notice, #[cfg(desktop)] folders, #[cfg(desktop)] folders_pick, #[cfg(desktop)] folders_show, #[cfg(desktop)] folders_stop])
     .setup(|app| {
       if cfg!(debug_assertions) {
         app.handle().plugin(
@@ -266,9 +346,17 @@ pub fn run() {
         let canvas = if dark_mark(app.handle()).is_ok_and(|m| m.exists()) { Color(20, 25, 23, 255) } else { Color(247, 246, 242, 255) };
         window.set_background_color(Some(canvas))?;
       }
+      #[cfg(desktop)]
+      if let Ok(place) = place(app.handle()) {
+        // For as long as the app is open, the organizer leaves the folders to it.
+        std::thread::spawn(move || {
+          folders::remember_app(&place);
+          std::mem::forget(folders::turn(&place, true));
+        });
+      }
       Ok(())
     })
-    .run(tauri::generate_context!())
+    .run(context())
     .expect("error while building tauri application");
 }
 

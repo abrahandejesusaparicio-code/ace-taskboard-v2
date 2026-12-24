@@ -10,6 +10,7 @@ import { useUi } from "@/components/app/ui-state";
 import { Button, cx, Dot, IconButton, LinkButton, Pill, Sheet } from "@/components/ui";
 import { grade, points } from "@/lib/grades/describe.ts";
 import { AssignmentGoneError, assignmentState, deadlines, handedLate, isDone, takesChanges, type Assignment, type AssignmentState } from "@/lib/moodle/assignments.ts";
+import { rulesText } from "@/lib/moodle/rules.ts";
 import { isAuthError } from "@/lib/moodle/run.ts";
 import { useT } from "@/lib/prefs";
 import { href } from "@/lib/route";
@@ -17,7 +18,7 @@ import { ago, dueText } from "@/lib/when.ts";
 import { FileList } from "./Files";
 import { Ending, MainButton, Orphans, Picker, Preparing, Progress, Review, Travelling, useHanding, type Handing } from "./HandIn";
 import { Html } from "./Html";
-import { closedText, elsewhereText, rulesText, STANDS, troubleText } from "./words";
+import { closedText, elsewhereText, STANDS, troubleText } from "./words";
 
 /** Read again when it is opened, or when the student comes back to it, if this old. */
 const FRESH = 60_000;

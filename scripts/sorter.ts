@@ -17,6 +17,7 @@ import { fileStore } from "../lib/ace-ops/fileStore.ts";
 import { MemoryStore, type Store } from "../lib/ace-ops/store.ts";
 import { supabaseStore } from "../lib/ace-ops/supabaseStore.ts";
 import { GMAIL_QUERY, type Email } from "../lib/sorter/moodle.ts";
+import type { Caller, MoodleSource } from "../lib/sorter/moodleSource.ts";
 import { Sorter, summary, type LogLine } from "../lib/sorter/plan.ts";
 
 const args = process.argv.slice(2);
@@ -44,14 +45,18 @@ function targetStore(): Store {
 }
 
 async function moodle() {
-  const { moodleSource } = await import("../lib/sorter/moodleApi.ts");
+  const { call, moodleSourceWith, moodleToken } = await import("../lib/sorter/moodleApi.ts");
   const { syncMoodle } = await import("../lib/sorter/moodleSync.ts");
+  const { runner } = await import("../lib/moodle/run.ts");
   const store = targetStore();
   console.log(`ACE · organizador (Moodle) — destino: ${store.label}`);
   const { recordSync } = await import("../lib/sorter/syncStatus.ts");
   let log;
+  // What the board and the folders both need is asked once.
+  const ask = runner((fn, params) => call(moodleToken(), fn, params));
+  const source = moodleSourceWith(ask);
   try {
-    log = await syncMoodle(createOps(store), moodleSource());
+    log = await syncMoodle(createOps(store), source);
   } catch (e) {
     if (!flag("--dry")) await recordSync(store, false, (e as Error).message);
     throw e;
@@ -64,6 +69,20 @@ async function moodle() {
   // one notification per new assignment, then due-soon/overdue reminders
   for (const l of log.filter((x) => x.action === "creada")) await notify("Nueva entrega en Moodle", l.text.replace(/"/g, ""));
   await remind(createOps(store));
+  await folders(ask, source);
+}
+
+/** The folders of the term, when the student chose one in the app and the app is closed. The board is already up to date: trouble here isn't a failure. */
+async function folders(ask: Caller, source: MoodleSource) {
+  const { prepareFolders } = await import("../lib/folders/organizer.ts");
+  try {
+    for (const { term, folders, files, trouble } of (await prepareFolders(ask, source)) ?? []) {
+      console.log(`\nCarpetas ${term}: ${folders} revisadas, ${files} archivos nuevos`);
+      for (const line of trouble) console.log(`${ICON.aviso} ${line}`);
+    }
+  } catch (e) {
+    console.log(`\nCarpetas: ${(e as Error).message}`);
+  }
 }
 
 /**

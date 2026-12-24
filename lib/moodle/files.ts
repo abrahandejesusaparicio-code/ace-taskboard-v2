@@ -53,7 +53,7 @@ export const extension = (name: string) => (/\.([a-z0-9]{1,8})$/i.exec(name.trim
 
 const KINDS = {
   pdf: ["pdf"],
-  text: ["doc", "docx", "odt", "rtf", "txt"],
+  text: ["doc", "docx", "odt", "rtf", "txt", "md"],
   sheet: ["xls", "xlsx", "ods", "csv"],
   slides: ["ppt", "pptx", "odp"],
   image: ["png", "jpg", "jpeg", "gif", "webp", "heic", "bmp"],

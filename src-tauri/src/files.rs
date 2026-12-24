@@ -5,15 +5,15 @@
 use crate::net::{self, MOODLE, Paths, SERVER};
 use std::fs;
 use std::hash::{DefaultHasher, Hash, Hasher};
-use std::io::{Read, Write};
+use std::io::{ErrorKind, Read, Write};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::time::{Duration, SystemTime};
 
 /// What may be opened with the system's own app. The rest, a program for example, can only
 /// be saved. Same list as lib/moodle/files.ts.
 pub const OPENABLE: &[&str] = &[
-    "pdf", "doc", "docx", "odt", "rtf", "txt", "xls", "xlsx", "ods", "csv", "ppt", "pptx", "odp", "png", "jpg", "jpeg", "gif", "webp", "heic", "bmp", "mp3", "m4a", "wav", "ogg", "mp4", "m4v", "mov",
+    "pdf", "doc", "docx", "odt", "rtf", "txt", "md", "xls", "xlsx", "ods", "csv", "ppt", "pptx", "odp", "png", "jpg", "jpeg", "gif", "webp", "heic", "bmp", "mp3", "m4a", "wav", "ogg", "mp4", "m4v", "mov",
     "webm", "mkv", "zip", "rar", "7z",
 ];
 
@@ -22,6 +22,28 @@ const DOOR: &str = "/webservice/pluginfile.php/";
 const BIGGEST: u64 = 1024 * 1024 * 1024;
 const BIGGEST_PICTURE: u64 = 40 * 1024 * 1024;
 const KEPT: Duration = Duration::from_secs(30 * 24 * 60 * 60);
+
+const UNREACHED: &str = "No se pudo conectar a Moodle";
+const EXPIRED: &str = "La sesión de Moodle caducó: vuelve a conectar Moodle.";
+const UNCONNECTED: &str = "Moodle no está conectado.";
+pub const FULL: &str = "No queda espacio en el disco.";
+pub const STOPPED: &str = "Se detuvo.";
+
+/// Trouble that isn't this file's: the next one would find the same.
+#[cfg(any(desktop, test))]
+pub fn is_general(error: &str) -> bool {
+    [UNREACHED, EXPIRED, UNCONNECTED, FULL, STOPPED].iter().any(|e| error.starts_with(e))
+}
+
+/// What went wrong while writing, in words.
+#[cfg(desktop)]
+pub fn trouble(e: std::io::Error) -> String {
+    match e.kind() {
+        ErrorKind::StorageFull | ErrorKind::QuotaExceeded => FULL.into(),
+        ErrorKind::PermissionDenied | ErrorKind::ReadOnlyFilesystem => "No hay permiso para escribir en esa carpeta.".into(),
+        _ => format!("No se pudo escribir en el disco ({e})."),
+    }
+}
 
 #[derive(serde::Deserialize)]
 pub struct Wanted {
@@ -40,10 +62,37 @@ pub fn fetch(paths: &Paths, root: &Path, f: &Wanted) -> Result<PathBuf, String> 
     if f.at.is_some() && to.is_file() {
         return Ok(to);
     }
-    let token = net::read_token(paths).ok_or("Moodle no está conectado.")?;
+    let token = net::read_token(paths).ok_or(UNCONNECTED)?;
     prune(root, SystemTime::now());
-    download(net::moodle_agents(), &url.as_str().replacen(MOODLE, SERVER, 1), &token, &to)?;
+    keep(net::moodle_agents(), &url.as_str().replacen(MOODLE, SERVER, 1), &token, &to)?;
     Ok(to)
+}
+
+/// Downloads into the cache. Only to read: changes made to that copy would be lost with it.
+fn keep(agents: &[ureq::Agent], url: &str, token: &str, to: &Path) -> Result<(), String> {
+    let (dir, name) = to.parent().zip(to.file_name()).ok_or("ruta no válida")?;
+    private_folder(dir)?;
+    let part = dir.join(part_name());
+    let going = AtomicBool::new(false);
+    download(agents, url, token, &Target { name: &name.to_string_lossy(), part: &part, private: true, stop: &going })?;
+    read_only(&part).and_then(|()| fs::rename(&part, to)).map_err(|e| {
+        let _ = fs::remove_file(&part);
+        e.to_string()
+    })
+}
+
+/// Downloads for a folder of the student's, as `part`: a file like any other, still without its name.
+#[cfg(desktop)]
+pub fn bring(paths: &Paths, url: &str, name: &str, part: &Path, stop: &AtomicBool) -> Result<(), String> {
+    let url = moodle_file(url).ok_or("Ese archivo no está en Moodle.")?;
+    let token = net::read_token(paths).ok_or(UNCONNECTED)?;
+    download(net::moodle_agents(), &url.as_str().replacen(MOODLE, SERVER, 1), &token, &Target { name, part, private: false, stop })
+}
+
+/// For a file that isn't whole yet. Hidden, and different every time.
+pub fn part_name() -> String {
+    static NEXT: AtomicU32 = AtomicU32::new(0);
+    format!(".ace-{}-{}.part", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed))
 }
 
 /// A picture inside a text: its bytes, if it really is a picture.
@@ -96,7 +145,24 @@ pub fn safe_name(name: &str) -> String {
     format!("{}{end}", clean[..cut].trim_end())
 }
 
-fn download(agents: &[ureq::Agent], url: &str, token: &str, to: &Path) -> Result<(), String> {
+/// How a download is left: whole in `part`, or not at all.
+struct Target<'a> {
+    /// Its own name, that says what to expect.
+    name: &'a str,
+    part: &'a Path,
+    private: bool,
+    stop: &'a AtomicBool,
+}
+
+/// Reads until someone says to stop.
+struct Until<'a, R>(R, &'a AtomicBool);
+impl<R: Read> Read for Until<'_, R> {
+    fn read(&mut self, some: &mut [u8]) -> std::io::Result<usize> {
+        if self.1.load(Ordering::Relaxed) { Err(std::io::Error::other(STOPPED)) } else { self.0.read(some) }
+    }
+}
+
+fn download(agents: &[ureq::Agent], url: &str, token: &str, to: &Target) -> Result<(), String> {
     let mut last = String::new();
     for agent in agents {
         // Big files may take long, but never half a minute without anything arriving.
@@ -109,36 +175,35 @@ fn download(agents: &[ureq::Agent], url: &str, token: &str, to: &Path) -> Result
             Err(e) => last = e.to_string(),
         }
     }
-    Err(format!("No se pudo conectar a Moodle ({last})."))
+    Err(format!("{UNREACHED} ({last})."))
 }
 
-/// Writes the answer next to its place and moves it there once it is whole.
-fn receive(status: u16, mut body: impl Read, to: &Path) -> Result<(), String> {
-    static NEXT: AtomicU32 = AtomicU32::new(0);
-    let broken = |e: std::io::Error| format!("El archivo no llegó completo ({e}).");
+fn receive(status: u16, body: impl Read, to: &Target) -> Result<(), String> {
+    let mut body = Until(body, to.stop);
+    let broken = |e: std::io::Error| {
+        if to.stop.load(Ordering::Relaxed) {
+            return STOPPED.into();
+        }
+        if matches!(e.kind(), ErrorKind::StorageFull | ErrorKind::QuotaExceeded) { FULL.into() } else { format!("El archivo no llegó completo ({e}).") }
+    };
     let mut head = Vec::new();
     body.by_ref().take(4096).read_to_end(&mut head).map_err(broken)?;
-    if let Some(no) = refusal(status, &head, to) {
+    if let Some(no) = refusal(status, &head, Path::new(to.name)) {
         return Err(no);
     }
-    let dir = to.parent().ok_or("ruta no válida")?;
-    private_folder(dir)?;
-    let part = dir.join(format!(".{}-{}.part", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
-    let done = write_all(&part, &head, &mut body).map_err(broken).and_then(|()| {
-        // Only to read: changes made to this copy would be lost with the cache.
-        read_only(&part).and_then(|()| fs::rename(&part, to)).map_err(|e| e.to_string())
-    });
-    if done.is_err() {
-        let _ = fs::remove_file(&part);
-    }
-    done
+    write_all(to.part, to.private, &head, &mut body).map_err(|e| {
+        let _ = fs::remove_file(to.part);
+        broken(e)
+    })
 }
 
-fn write_all(to: &Path, head: &[u8], rest: &mut impl Read) -> std::io::Result<()> {
+fn write_all(to: &Path, private: bool, head: &[u8], rest: &mut impl Read) -> std::io::Result<()> {
     let mut how = fs::OpenOptions::new();
     how.write(true).create_new(true);
     #[cfg(unix)]
-    std::os::unix::fs::OpenOptionsExt::mode(&mut how, 0o600);
+    if private {
+        std::os::unix::fs::OpenOptionsExt::mode(&mut how, 0o600);
+    }
     let mut file = how.open(to)?;
     file.write_all(head)?;
     std::io::copy(rest, &mut file)?;
@@ -152,7 +217,7 @@ fn refusal(status: u16, head: &[u8], to: &Path) -> Option<String> {
     if text.starts_with('{') && text.contains("\"errorcode\"") {
         let error: serde_json::Value = serde_json::from_str(text).unwrap_or_default();
         return Some(match error["errorcode"].as_str() {
-            Some("invalidtoken") => "La sesión de Moodle caducó: vuelve a conectar Moodle.".into(),
+            Some("invalidtoken") => EXPIRED.into(),
             Some("filenotfound") => "Moodle ya no tiene ese archivo.".into(),
             _ => format!("Moodle no dio el archivo: {}", error["error"].as_str().unwrap_or("sin explicación")),
         });
@@ -248,7 +313,7 @@ mod tests {
 
     fn get(answer: Vec<u8>, to: &Path) -> (Result<(), String>, String) {
         let (url, heard) = serve(answer);
-        let result = download(&[ureq::Agent::new_with_defaults()], &url, "secreto", to);
+        let result = keep(&[ureq::Agent::new_with_defaults()], &url, "secreto", to);
         (result, heard.join().unwrap())
     }
 
@@ -287,7 +352,26 @@ mod tests {
             assert!(!to.exists());
             assert_eq!(fs::read_dir(&dir.0).unwrap().count(), 0, "{says}");
         }
-        assert!(download(&[ureq::Agent::new_with_defaults()], "http://127.0.0.1:1/webservice/pluginfile.php/1", "secreto", &to).unwrap_err().starts_with("No se pudo conectar"));
+        let nobody = keep(&[ureq::Agent::new_with_defaults()], "http://127.0.0.1:1/webservice/pluginfile.php/1", "secreto", &to).unwrap_err();
+        assert!(nobody.starts_with("No se pudo conectar") && is_general(&nobody));
+    }
+
+    #[test]
+    fn a_download_can_be_stopped_and_leaves_nothing() {
+        let dir = Folder::new("stop");
+        let (part, stop) = (dir.0.join(part_name()), AtomicBool::new(false));
+        struct Endless<'a>(&'a AtomicBool, usize);
+        impl Read for Endless<'_> {
+            fn read(&mut self, some: &mut [u8]) -> std::io::Result<usize> {
+                self.1 += some.len();
+                self.0.store(self.1 > 200_000, Ordering::Relaxed);
+                some.fill(b'x');
+                Ok(some.len())
+            }
+        }
+        let result = receive(200, Endless(&stop, 0), &Target { name: "a.pdf", part: &part, private: false, stop: &stop });
+        assert_eq!(result, Err(STOPPED.into()));
+        assert_eq!(fs::read_dir(&dir.0).unwrap().count(), 0);
     }
 
     #[test]
