@@ -2,7 +2,7 @@
 
 // Files that live in Moodle. Only their names are here; each one is fetched when it is opened.
 
-import { useCallback, useState } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import { Download, File, FileArchive, FileAudio, FileImage, FileSpreadsheet, FileText, FileVideo, Loader2, Presentation } from "lucide-react";
 import { cx, IconButton, type Icon } from "@/components/ui";
 import { canOpen, extension, fileKind, isMoodleFile, sizeText, type FileKind, type RemoteFile } from "@/lib/moodle/files.ts";
@@ -36,31 +36,48 @@ export function useOpenFile() {
   return { busy, trouble, open: (f: RemoteFile) => go(() => openFile(f)), save: (f: RemoteFile) => go(() => saveFile(f)) };
 }
 
-export function FileList({ files, className }: { files: RemoteFile[]; className?: string }) {
-  if (!files.length) return null;
-  return <ul className={cx("divide-y divide-line rounded-[18px] border border-line", className)}>{files.map((f) => <Row key={`${f.folder}${f.name}${f.url}`} file={f} />)}</ul>;
+/** What is said next to a file, and what can be done with it, besides opening it. */
+export interface Aside {
+  note?: string;
+  /** It is going away. */
+  gone?: boolean;
+  action?: ReactNode;
 }
 
-function Row({ file: f }: { file: RemoteFile }) {
-  const { t } = useT();
-  const { busy, trouble, open, save } = useOpenFile();
-  const I = busy ? Loader2 : ICON[fileKind(f.name)];
-  const outside = !DEMO && !isMoodleFile(f.url);
-  const opens = outside || canOpen(f.name);
-  const about = [f.folder !== "/" && f.folder.replace(/^\/|\/$/g, ""), extension(f.name).toUpperCase(), f.bytes != null && sizeText(f.bytes), outside && t("en otra página", "on another site"), !opens && t("solo se puede guardar", "can only be saved")].filter(Boolean).join(", ");
+export function FileList({ files, className, aside }: { files: RemoteFile[]; className?: string; aside?: (f: RemoteFile) => Aside }) {
+  if (!files.length) return null;
+  return <ul className={cx(ROWS, className)}>{files.map((f) => <Row key={`${f.folder}${f.name}${f.url}`} file={f} {...aside?.(f)} />)}</ul>;
+}
+export const ROWS = "divide-y divide-line rounded-[18px] border border-line";
+
+export function FileRow({ name, about, busy, trouble, gone, onOpen, children }: { name: string; about: string; busy?: boolean; trouble?: string | null; gone?: boolean; onOpen?: () => void; children?: ReactNode }) {
+  const I = busy ? Loader2 : ICON[fileKind(name)];
   return (
     <li className="px-3 py-2">
       <div className="flex items-center gap-1">
-        <button type="button" disabled={busy} onClick={() => (opens ? open(f) : save(f))} className="group flex min-w-0 flex-1 items-center gap-3 rounded-ctl py-1 text-left">
+        <button type="button" disabled={busy || !onOpen} onClick={onOpen} className={cx("group flex min-w-0 flex-1 items-center gap-3 rounded-ctl py-1 text-left", gone && "opacity-55")}>
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-ctl bg-sunken text-soft"><I className={cx("h-[18px] w-[18px]", busy && "animate-spin")} strokeWidth={1.8} /></span>
           <span className="min-w-0">
-            <span className="line-clamp-2 text-sm font-semibold leading-snug underline-offset-4 [overflow-wrap:anywhere] group-hover:underline">{f.name}</span>
+            <span className={cx("line-clamp-2 text-sm font-semibold leading-snug underline-offset-4 [overflow-wrap:anywhere]", gone ? "line-through" : onOpen && "group-hover:underline")}>{name}</span>
             <span className="block text-[12.5px] text-muted">{about}</span>
           </span>
         </button>
-        {!outside && opens && <IconButton icon={Download} label={t(`Guardar ${f.name}`, `Save ${f.name}`)} disabled={busy} onClick={() => save(f)} />}
+        {children}
       </div>
       {trouble && <p role="alert" className="pb-1 pl-12 text-[13px] text-terracotta-ink">{trouble}</p>}
     </li>
+  );
+}
+
+function Row({ file: f, note, gone, action }: { file: RemoteFile } & Aside) {
+  const { t } = useT();
+  const { busy, trouble, open, save } = useOpenFile();
+  const outside = !DEMO && !isMoodleFile(f.url);
+  const opens = outside || canOpen(f.name);
+  const about = note ?? [f.folder !== "/" && f.folder.replace(/^\/|\/$/g, ""), extension(f.name).toUpperCase(), f.bytes != null && sizeText(f.bytes), outside && t("en otra página", "on another site"), !opens && t("solo se puede guardar", "can only be saved")].filter(Boolean).join(", ");
+  return (
+    <FileRow name={f.name} about={about} busy={busy} trouble={trouble} gone={gone} onOpen={() => (opens ? open(f) : save(f))}>
+      {action ?? (!outside && opens && <IconButton icon={Download} label={t(`Guardar ${f.name}`, `Save ${f.name}`)} disabled={busy} onClick={() => save(f)} />)}
+    </FileRow>
   );
 }

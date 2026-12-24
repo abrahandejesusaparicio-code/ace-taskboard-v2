@@ -2,7 +2,7 @@
 
 // Pieces that several screens show the same way.
 
-import { ArrowUpRight, Check, CircleAlert, Clock, PenLine, RotateCcw, Scale, SlidersHorizontal } from "lucide-react";
+import { ArrowUpRight, Check, CircleAlert, Clock, Paperclip, PenLine, RotateCcw, Scale, SlidersHorizontal } from "lucide-react";
 import { Button, cx, Dot, LinkButton, Pill, type Icon, type Tone } from "@/components/ui";
 import { grade, needed, points } from "@/lib/grades/describe.ts";
 import { useT } from "@/lib/prefs";
@@ -75,8 +75,8 @@ export function DueText({ at, done, className }: { at: number | null; done?: boo
 }
 
 /** What stands out about something, in two words. Work left halfway matters more than why it is on top. */
-export function reason(w: CourseWork, t: T): { label: string; tone: Tone; icon: Icon } | null {
-  if (w.handin === "draft" || w.handin === "reopened") return halfway(w.handin, t);
+export function reason(w: CourseWork, half: Halfway | null, t: T): { label: string; tone: Tone; icon: Icon } | null {
+  if (half) return halfway(half, t);
   switch (w.rank.because) {
     case "overdue": return { label: t("Vencida", "Overdue"), tone: "terracotta", icon: CircleAlert };
     case "due": return w.rank.urgency >= 0.55 ? { label: t("Vence pronto", "Due soon"), tone: "peach", icon: Clock } : null;
@@ -86,7 +86,15 @@ export function reason(w: CourseWork, t: T): { label: string; tone: Tone; icon: 
   }
 }
 
-export const halfway = (as: "draft" | "reopened", t: T) => (as === "draft" ? { label: t("Borrador sin enviar", "Draft, not sent"), tone: "peach" as Tone, icon: PenLine as Icon } : { label: t("Abierta otra vez", "Open again"), tone: "peach" as Tone, icon: RotateCcw as Icon });
+/** Files chosen here and not sent, a draft in Moodle, or another attempt. */
+export type Halfway = "waiting" | "draft" | "reopened";
+export function halfway(as: Halfway, t: T): { label: string; tone: Tone; icon: Icon } {
+  switch (as) {
+    case "waiting": return { label: t("Archivos sin enviar", "Files not sent"), tone: "peach", icon: Paperclip };
+    case "draft": return { label: t("Borrador sin enviar", "Draft, not sent"), tone: "peach", icon: PenLine };
+    case "reopened": return { label: t("Abierta otra vez", "Open again"), tone: "peach", icon: RotateCcw };
+  }
+}
 
 /**
  * The score one activity needs if everything else goes as usual. When not even a 100 here
@@ -106,9 +114,9 @@ export function neededText(w: Pick<CourseWork, "needed" | "course">, t: T): { va
 
 export function WorkCard({ work: w, className }: { work: CourseWork; className?: string }) {
   const { t, lang } = useT();
-  const { now, complete, show, assignmentOf, subjectOf } = useApp();
+  const { now, complete, show, assignmentOf, subjectOf, unfinished } = useApp();
   const subject = subjectOf(w);
-  const why = reason(w, t);
+  const why = reason(w, unfinished(w), t);
   const url = w.item?.item?.url;
   const need = neededText(w, t);
   return (

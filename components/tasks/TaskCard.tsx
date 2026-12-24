@@ -13,10 +13,11 @@ import { isSettled } from "@/lib/pulse/work.ts";
 /** What a card says. Shared by the board, the card being dragged and the list of done ones. */
 export function CardBody({ work: w, grip }: { work: CourseWork; grip?: React.ReactNode }) {
   const { t } = useT();
-  const { subjectOf, complete, show, assignmentOf, homework } = useApp();
+  const { subjectOf, complete, show, assignmentOf, homework, unfinished } = useApp();
   const task = w.task!;
   const files = assignmentOf(w)?.submission?.files.length ?? 0;
-  const pending = !task.completed && !w.over && (w.handin === "draft" || w.handin === "reopened") ? halfway(w.handin, t) : null;
+  const half = unfinished(w);
+  const pending = half && !task.completed ? halfway(half, t) : null;
   const subject = subjectOf(w);
   const handed = !task.completed && (w.state === "submitted" || w.state === "graded");
   const fresh = homework.unseen.some((x) => x.id === task.id);

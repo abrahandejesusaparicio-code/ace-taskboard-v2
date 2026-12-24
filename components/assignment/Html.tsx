@@ -82,16 +82,21 @@ function Picture({ image, files }: { image: HtmlElement; files: RemoteFile[] }) 
   const file = useMemo(() => (to && isMoodleFile(to) ? fileAt(to, files) : null), [to, files]);
   const [shown, setShown] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  // Every reading brings a new object for the same file: it's another picture only if its address or date changed.
+  const same = file && `${file.url} ${file.at ?? ""} ${file.bytes ?? ""}`;
   useEffect(() => {
     if (!file) return;
     let mine: string | null = null;
     let gone = false;
+    setShown(null);
+    setFailed(false);
     pictureOf(file).then((src) => (gone ? URL.revokeObjectURL(src) : setShown((mine = src))), () => gone || setFailed(true));
     return () => {
       gone = true;
       if (mine) URL.revokeObjectURL(mine);
     };
-  }, [file]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [same]);
   if (!to || failed) {
     return (
       <span className="inline-flex max-w-full items-center gap-2 rounded-ctl bg-sunken px-3 py-2 text-[13px] text-muted">

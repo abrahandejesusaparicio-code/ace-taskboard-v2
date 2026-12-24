@@ -3,6 +3,7 @@
 import type { Gradebook, GradeItem } from "../grades/types.ts";
 import type { Assignment, Rules, Submission } from "../moodle/assignments.ts";
 import type { RemoteFile } from "../moodle/files.ts";
+import { HandInError, type Plan, type Step } from "../moodle/handIn.ts";
 
 const DAY = 86_400_000;
 const KB = 1024;
@@ -85,3 +86,31 @@ export function demoAssignment(book: Gradebook, item: GradeItem, now: number): A
 }
 
 export const demoAssignments = (books: Gradebook[], now: number): Assignment[] => books.flatMap((b) => b.items.filter((i) => i.module === "assign").map((i) => demoAssignment(b, i, now)));
+
+/** Handing in with the sample data: the same steps, and nothing goes anywhere. */
+export async function demoHandIn(a: Assignment, plan: Plan, told: (s: Step) => void, stopped: () => boolean): Promise<Assignment> {
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  told({ at: "looking" });
+  await wait(500);
+  const now = Date.now();
+  const files = [...plan.keep, ...plan.add.map((f): RemoteFile => ({ name: f.name, folder: "/", url: "", bytes: f.bytes, type: "", at: now }))];
+  if (plan.add.length || plan.keep.length !== a.submission!.files.length) {
+    for (const [i, f] of files.entries()) {
+      for (let n = 0; n < 8; n++) {
+        if (stopped()) throw new HandInError("stopped");
+        told({ at: "uploading", name: f.name, nth: i + 1, of: files.length, part: (i + n / 8) / files.length });
+        await wait(90);
+      }
+    }
+    told({ at: "saving" });
+    await wait(500);
+  }
+  const send = plan.send || !a.rules.drafts;
+  if (a.rules.drafts && send) {
+    told({ at: "sending" });
+    await wait(500);
+  }
+  told({ at: "checking" });
+  await wait(400);
+  return { ...a, readAt: now, submission: { ...a.submission!, status: send ? "submitted" : "draft", editable: !(a.rules.drafts && send), files, changedAt: now, readAt: now } };
+}

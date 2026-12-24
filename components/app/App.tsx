@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { keepHistoryMarks } from "@/components/ui";
 import { ToastProvider } from "@/components/ui/toast";
 import Overview from "@/components/overview/Overview";
 import TaskEditor from "@/components/tasks/TaskEditor";
@@ -42,6 +43,7 @@ function Screens() {
 /** `onReady` tells that the first screen is there, so the entry animation can give way. */
 export default function App({ onReady }: { onReady: () => void }) {
   useEffect(() => {
+    keepHistoryMarks();
     onReady();
     const id = setTimeout(bringScreens, 2000); // once the entry animation is over
     return () => clearTimeout(id);

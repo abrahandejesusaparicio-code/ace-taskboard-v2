@@ -9,7 +9,7 @@ import { isMoodleFile, type RemoteFile } from "./files.ts";
 declare global {
   interface Window {
     /** Files.kt, only in the Android app. */
-    AceFiles?: { open(path: string): boolean };
+    AceFiles?: { open(path: string): boolean; openWaiting(path: string): boolean };
   }
 }
 

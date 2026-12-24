@@ -3,6 +3,7 @@
 // login. Replaces reading Moodle's notification emails: dates come exact and
 // "submitted" is something Moodle says, not something an email implies.
 
+import http from "node:http";
 import https from "node:https";
 import tls from "node:tls";
 import { readFileSync } from "node:fs";
@@ -17,8 +18,13 @@ export * from "./moodleSource.ts";
 // in, so it is bundled (verification stays on).
 const CA = [...tls.rootCertificates, SECTIGO_DV_R36];
 
-/** MOODLE_TOKEN, else the token Burden Over saved (~/.config/moodle-opinion-bot/token). */
+/** A Moodle on this computer to test with (scripts/sim-moodle.ts), or null: the real one. */
+export const SIM = process.env.ACE_MOODLE_SIM || null;
+if (SIM && !SIM.startsWith("http://127.0.0.1:")) throw new Error("ACE_MOODLE_SIM tiene que ser una dirección de esta computadora.");
+
+/** MOODLE_TOKEN, else the token Burden Over saved (~/.config/moodle-opinion-bot/token). Neither goes to a test Moodle. */
 export function moodleToken(): string {
+  if (SIM) return "sim";
   if (process.env.MOODLE_TOKEN) return process.env.MOODLE_TOKEN.trim();
   const dir = process.env.XDG_CONFIG_HOME || join(homedir(), ".config");
   try {
@@ -28,9 +34,10 @@ export function moodleToken(): string {
   }
 }
 
-function post(url: string, body: string): Promise<{ status: number; type: string; body: Buffer }> {
+export function post(url: string, body: string | Uint8Array, type = "application/x-www-form-urlencoded"): Promise<{ status: number; type: string; body: Buffer }> {
   return new Promise((resolve, reject) => {
-    const req = https.request(url, { method: "POST", ca: CA, timeout: 60_000, headers: { "content-type": "application/x-www-form-urlencoded", "content-length": Buffer.byteLength(body), "user-agent": "MoodleMobile" } }, (res) => {
+    const how = { method: "POST", ca: CA, timeout: 60_000, headers: { "content-type": type, "content-length": Buffer.byteLength(body), "user-agent": "MoodleMobile" } };
+    const req = (SIM ? http : https).request(SIM ? url.replace(SITE, SIM) : url, how, (res) => {
       const parts: Buffer[] = [];
       res.on("data", (part: Buffer) => parts.push(part));
       res.on("end", () => resolve({ status: res.statusCode ?? 0, type: res.headers["content-type"] ?? "application/octet-stream", body: Buffer.concat(parts) }));

@@ -63,11 +63,11 @@ export default function RecoveryPlan({ course: c }: { course: Course }) {
 
 function Row({ step: s, course: c, most, task }: { step: Step; course: Course; most: number; task: Task | null }) {
   const { t, lang } = usePrefs();
-  const { pulse, now, about, show, toBoard, assignmentOf } = useApp();
+  const { pulse, now, about, show, toBoard, assignmentOf, unfinished } = useApp();
   const I = KIND[s.kind].icon;
   const work = task ? about(task) : describeItem(c, s.item, now, pulse.data.assignments);
   const need = neededText({ needed: s.needed, course: c }, t);
-  const why = reason(work, t);
+  const why = reason(work, unfinished(work), t);
   const url = s.item.item?.url;
   const all = c.a.aim.required;
   return (

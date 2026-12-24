@@ -8,13 +8,22 @@ import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
 import java.io.File
 
-/** Opens with the phone's own apps the files that files.rs left in the cache (lib/moodle/openFile.ts). */
+/**
+ * Opens with the phone's own apps the files that the Rust side keeps: the copies of Moodle's (files.rs)
+ * and the ones that wait to be handed in (handin.rs).
+ */
 class Files(private val activity: Activity) {
-  private val folder = File(activity.cacheDir, "moodle").canonicalFile
+  private val copies = File(activity.cacheDir, "moodle").canonicalFile
+  private val outbox = File(activity.filesDir, "outbox").canonicalFile
 
   /** False when the phone has no app for that kind of file. */
   @JavascriptInterface
-  fun open(path: String): Boolean {
+  fun open(path: String): Boolean = show(copies, path)
+
+  @JavascriptInterface
+  fun openWaiting(path: String): Boolean = show(outbox, path)
+
+  private fun show(folder: File, path: String): Boolean {
     val file = File(folder, path).canonicalFile
     if (!file.startsWith(folder) || !file.isFile) return false
     // The other app may read this one file, and only while it is showing it.

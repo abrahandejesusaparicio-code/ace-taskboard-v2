@@ -10,6 +10,9 @@ const AUTH = /caducó|no está conectado|No hay sesión|invalidtoken/i;
 /** Moodle answered and said no: asking again gives the same answer. */
 const FINAL = /^[a-z0-9_]+: /;
 
+/** Moodle answered no. Anything else that fails is the connection, and then nobody knows what Moodle did. */
+export const isRefusal = (e: unknown) => FINAL.test(e instanceof Error ? e.message : String(e));
+
 export const isAuthError = (e: unknown) => e instanceof MoodleAuthError || AUTH.test(e instanceof Error ? e.message : String(e));
 
 export function limiter(max: number) {

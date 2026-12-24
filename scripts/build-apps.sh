@@ -23,6 +23,7 @@ for arg in "$@"; do
 done
 K="$HOME/.config/ace-taskboard"
 set -a; . "$K/app.env"; set +a
+unset ACE_MOODLE_SIM # the test Moodle of scripts/sim-moodle.ts never goes into an app that gets installed
 
 if [ "$WHAT" != android ]; then
   npx tauri build --no-bundle --config "$CONFIG"

@@ -175,6 +175,14 @@ export function NumberField({ value, onValue, min = 0, max = 100, digits = 2, la
 
 let leaving: ReturnType<typeof setTimeout> | undefined;
 
+// Next reloads the page when it goes back to a step of the history that isn't marked as its
+// own, and following a link to "#/…" makes a step without the mark. So it is kept from the start.
+let marks: Record<string, unknown> = {};
+export function keepHistoryMarks() {
+  const { sheet: _sheet, ...own } = history.state ?? {};
+  if (own.__NA) marks = own;
+}
+
 /**
  * While something is open over the screen, "back" closes it instead of leaving. It adds one
  * step to the history and takes it away again when closed some other way.
@@ -186,7 +194,7 @@ function useBackCloses(open: boolean, id: string, onClose: () => void) {
     if (!open) return;
     const mine = () => history.state?.sheet === id;
     clearTimeout(leaving);
-    if (!mine()) history.pushState({ sheet: id }, "");
+    if (!mine()) history.pushState({ ...marks, sheet: id }, "");
     const back = () => mine() || close.current();
     window.addEventListener("popstate", back);
     return () => {

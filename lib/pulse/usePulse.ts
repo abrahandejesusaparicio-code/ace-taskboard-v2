@@ -8,7 +8,7 @@ import { disk } from "../disk.ts";
 import type { Change } from "../grades/history.ts";
 import type { Scenario } from "../grades/simulate.ts";
 import type { CourseOverrides, GradePolicy } from "../grades/types.ts";
-import { readAssignment } from "../moodle/assignments.ts";
+import { readAssignment, type Assignment } from "../moodle/assignments.ts";
 import { forgetFiles } from "../moodle/openFile.ts";
 import { isAuthError, runner } from "../moodle/run.ts";
 import { answerMoodle, moodleConnected, MOODLE_ACCESS, readMoodle } from "../moodle/transport.ts";
@@ -97,6 +97,9 @@ export function usePulse({ onNews }: { onNews: (news: Change[], data: PulseData)
     [update],
   );
 
+  /** An assignment just read. */
+  const takeAssignment = useCallback((fresh: Assignment) => update((d) => applyAssignment(d, fresh, Date.now())), [update]);
+
   /** Asks Moodle about one assignment again. It fails out loud, and then the last copy stays. */
   const reading = useRef(new Map<number, Promise<void>>());
   const refreshAssignment = useCallback(
@@ -108,7 +111,7 @@ export function usePulse({ onNews }: { onNews: (news: Change[], data: PulseData)
         const at = Date.now();
         try {
           const fresh = DEMO ? (await wait(450), { ...was, readAt: at, submission: was.submission && { ...was.submission, readAt: at } }) : await readAssignment(runner(readMoodle), was, at);
-          update((d) => applyAssignment(d, fresh, Date.now()));
+          takeAssignment(fresh);
           // Handed in somewhere else, GFROG Scan or Moodle's page: the board has to know too.
           if (fresh.submission?.status === "submitted" && was.submission?.status !== "submitted") sync();
         } catch (e) {
@@ -123,7 +126,7 @@ export function usePulse({ onNews }: { onNews: (news: Change[], data: PulseData)
       reading.current.set(cmid, run);
       return run;
     },
-    [update, sync],
+    [update, takeAssignment, sync],
   );
 
   // By itself: always in the native app; in development only after a first sync by hand.
@@ -202,7 +205,7 @@ export function usePulse({ onNews }: { onNews: (news: Change[], data: PulseData)
   );
 
   const access = DEMO ? ("demo" as const) : MOODLE_ACCESS;
-  return { data, ready, saved, syncing, progress, connected, access, session: sessionOf({ access, connected, grades: data.sync.grades }), sync, refreshAssignment, ...actions };
+  return { data, ready, saved, syncing, progress, connected, access, session: sessionOf({ access, connected, grades: data.sync.grades }), sync, refreshAssignment, takeAssignment, ...actions };
 }
 
 export type Pulse = ReturnType<typeof usePulse>;

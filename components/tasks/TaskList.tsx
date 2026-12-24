@@ -37,8 +37,8 @@ export default function TaskList({ work, sort }: { work: CourseWork[]; sort: Sor
 
 function Row({ work: w }: { work: CourseWork }) {
   const { t, lang } = useT();
-  const { complete, show, assignmentOf, toBoard, subjectOf } = useApp();
-  const why = reason(w, t);
+  const { complete, show, assignmentOf, toBoard, subjectOf, unfinished } = useApp();
+  const why = reason(w, unfinished(w), t);
   const need = neededText(w, t);
   const url = w.item?.item?.url;
   const subject = subjectOf(w);

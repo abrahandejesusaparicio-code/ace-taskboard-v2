@@ -81,3 +81,41 @@ export function sizeText(bytes: number): string {
   const short = unit === "KB" ? Math.max(1, Math.round(n)) : Number(n.toFixed(n < 10 ? 1 : 0));
   return `${short}\u00a0${unit}`;
 }
+
+// ───────────────────────────────────────────────────────────── what an assignment takes
+
+/** Moodle's own groups of files (lib/classes/filetypes.php, 4.5), for what a teacher can choose. */
+const GROUPS: Record<string, string> = {
+  archive: "7z bdoc cdoc ddoc gtar tgz gz gzip hqx rar sit tar zip",
+  audio: "aac aif aiff aifc au flac m3u mp3 m4a oga ogg ra ram rm wav wma",
+  document: "doc docx epub gdoc odt ott oth pdf rtf",
+  html_audio: "aac flac mp3 m4a oga ogg wav",
+  html_track: "vtt",
+  html_video: "fmp4 mov mp4 m4v ogv webm",
+  image: "ai bmp gdraw gif ico jpe jpeg jpg pct pic pict png svg svgz tif tiff",
+  optimised_image: "gif jpe jpeg jpg png",
+  presentation: "gslides odp otp pps ppt pptx pptm potx potm ppam ppsx ppsm pub sxi sti",
+  spreadsheet: "csv gsheet ods ots xls xlsx xlsm",
+  video: "3gp avi dv dif flv f4v fmp4 mov movie mp4 m4v mpeg mpe mpg ogv qt rmvb rv ts webm wmv asf",
+  web_audio: "aac flac mp3 m4a oga ogg ra wav",
+  web_file: "css html xhtml htm js scss",
+  web_image: "gif jpe jpeg jpg png svg svgz",
+  web_video: "avi flv f4v fmp4 mov mp4 m4v mpeg mpe mpg ogv qt ts webm",
+};
+
+/** Whether a file is of the kinds an assignment asks for. null when one of them is unknown here. */
+export function accepts(types: string[], name: string): boolean | null {
+  if (!types.length) return true;
+  const end = extension(name);
+  const said = types.map((x) => (GROUPS[x] ? GROUPS[x].split(" ").includes(end) : /^\.?[a-z0-9]+$/.test(x) ? x.replace(/^\./, "") === end : null));
+  return said.includes(true) ? true : said.includes(null) ? null : false;
+}
+
+/** For the system's file picker: only what the assignment takes, or everything when that can't be said. */
+export function pickable(types: string[]): string | undefined {
+  const all = types.map((x) => (GROUPS[x] ? GROUPS[x].split(" ") : /^\.?[a-z0-9]+$/.test(x) ? [x.replace(/^\./, "")] : null));
+  return all.length && all.every(Boolean) ? all.flat().map((x) => `.${x}`).join(",") : undefined;
+}
+
+/** The name Moodle will give a file: it drops these characters. src-tauri/src/upload.rs does the same. */
+export const moodleName = (name: string) => name.replace(/[\p{Cc}&<>"`|':\\/]/gu, "").trim();

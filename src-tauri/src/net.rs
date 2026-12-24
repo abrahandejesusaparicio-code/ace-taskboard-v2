@@ -8,9 +8,32 @@ use serde_json::Value;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 pub const MOODLE: &str = "https://moodle.ulatina.edu.pa";
+/// A Moodle on this computer to test with (scripts/sim-moodle.ts). It is decided when the app is
+/// built, and scripts/build-apps.sh never builds one like that.
+const SIM: Option<&str> = option_env!("ACE_MOODLE_SIM");
+/// Where Moodle really is asked. Everything else goes by `MOODLE`.
+pub const SERVER: &str = match SIM {
+    Some(local) => local,
+    None => MOODLE,
+};
+const _: () = assert!(SIM.is_none() || starts(SERVER, "http://127.0.0.1:"), "the test Moodle has to be on this computer");
+
+const fn starts(text: &str, with: &str) -> bool {
+    let (a, b) = (text.as_bytes(), with.as_bytes());
+    let mut i = 0;
+    while i < b.len() {
+        if i >= a.len() || a[i] != b[i] {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
 pub const BACKEND: &str = "https://ace-task-board.vercel.app";
 
 const ROOT_R46: &[u8] = include_bytes!("../assets/sectigo-root-r46.pem");
@@ -39,18 +62,42 @@ pub fn moodle_agents() -> &'static [ureq::Agent] {
     A.get_or_init(|| vec![agent(true, "MoodleMobile", 60), agent(false, "MoodleMobile", 60)])
 }
 
+/// Which of them reached Moodle the last time.
+static REACHED: AtomicUsize = AtomicUsize::new(0);
+
+/// The one to send something with. Trying the other one could send it twice, so whoever
+/// writes has read something from Moodle just before.
+pub fn moodle_agent() -> &'static ureq::Agent {
+    &moodle_agents()[REACHED.load(Ordering::Relaxed)]
+}
+
+fn fields(form: &[(String, String)]) -> impl Iterator<Item = (&str, &str)> {
+    form.iter().map(|(k, v)| (k.as_str(), v.as_str()))
+}
+
+fn moodle_json(mut r: ureq::http::Response<ureq::Body>) -> Result<Value, String> {
+    let body = r.body_mut().read_to_string().map_err(|e| format!("Respuesta inválida de Moodle: {e}"))?;
+    serde_json::from_str(&body).map_err(|_| "Moodle respondió algo inesperado.".to_string())
+}
+
 fn moodle_post(path: &str, form: &[(String, String)]) -> Result<Value, String> {
     let mut last = String::new();
-    for a in moodle_agents() {
-        match a.post(&format!("{MOODLE}{path}")).send_form(form.iter().map(|(k, v)| (k.as_str(), v.as_str()))) {
-            Ok(mut r) => {
-                let body = r.body_mut().read_to_string().map_err(|e| format!("Respuesta inválida de Moodle: {e}"))?;
-                return serde_json::from_str(&body).map_err(|_| "Moodle respondió algo inesperado.".to_string());
+    for (i, a) in moodle_agents().iter().enumerate() {
+        match a.post(&format!("{SERVER}{path}")).send_form(fields(form)) {
+            Ok(r) => {
+                REACHED.store(i, Ordering::Relaxed);
+                return moodle_json(r);
             }
             Err(e) => last = e.to_string(),
         }
     }
     Err(format!("No se pudo conectar a Moodle ({last})."))
+}
+
+/// Sends something once: if it fails, nobody knows whether Moodle did it.
+fn moodle_post_once(path: &str, form: &[(String, String)]) -> Result<Value, String> {
+    let request = moodle_agent().post(&format!("{SERVER}{path}")).config().timeout_global(Some(Duration::from_secs(180))).build();
+    request.send_form(fields(form)).map_err(|e| format!("No se pudo conectar a Moodle ({e}).")).and_then(moodle_json)
 }
 
 // ---------------------------------------------------------------- token
@@ -59,9 +106,9 @@ pub struct Paths {
     pub token: PathBuf,
 }
 
-/// The app's own token, else (desktop) the one Burden Over saved.
+/// The app's own token, else (desktop) the one Burden Over saved. That one never goes to a test Moodle.
 pub fn read_token(p: &Paths) -> Option<String> {
-    let shared = std::env::var_os("HOME").map(|home| {
+    let shared = std::env::var_os("HOME").filter(|_| SIM.is_none()).map(|home| {
         let cfg = std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(home).join(".config"));
         cfg.join("moodle-opinion-bot").join("token")
     });
@@ -116,9 +163,13 @@ pub const READ_FUNCTIONS: &[&str] = &[
     "mod_feedback_get_feedback_access_information",
 ];
 
-/// Answering an opinion survey, the one thing this app sends to Moodle. Only the
-/// `moodle_survey` command reaches these, and only a click on a rating calls it.
+/// Answering an opinion survey. Only the `moodle_survey` command reaches these, and only a
+/// click on a rating calls it.
 pub const SURVEY_FUNCTIONS: &[&str] = &["mod_feedback_launch_feedback", "mod_feedback_get_page_items", "mod_feedback_process_page"];
+
+/// Handing in an assignment. Only the `moodle_submit` command reaches these, and only the
+/// button that says so calls it, after the student saw what is going to be sent.
+pub const SUBMIT_FUNCTIONS: &[&str] = &["mod_assign_save_submission", "mod_assign_submit_for_grading"];
 
 /// One web-service call; `pairs` already flattened Moodle-style by the caller.
 pub fn rest(p: &Paths, allowed: &[&str], pairs: Vec<(String, String)>) -> Result<Value, String> {
@@ -126,7 +177,8 @@ pub fn rest(p: &Paths, allowed: &[&str], pairs: Vec<(String, String)>) -> Result
     let token = read_token(p).ok_or("Moodle no está conectado.")?;
     let mut form = vec![("wstoken".to_string(), token), ("moodlewsrestformat".to_string(), "json".to_string())];
     form.extend(pairs);
-    moodle_post("/webservice/rest/server.php", &form)
+    let send = if allowed == READ_FUNCTIONS { moodle_post } else { moodle_post_once };
+    send("/webservice/rest/server.php", &form)
 }
 
 /// Exactly one function, from the list, and no way to smuggle another token or format.
@@ -178,12 +230,21 @@ mod tests {
     }
 
     #[test]
-    fn reading_and_answering_never_mix() {
-        for f in SURVEY_FUNCTIONS {
-            assert!(!READ_FUNCTIONS.contains(f));
-            assert!(check(READ_FUNCTIONS, &pairs(&[("wsfunction", f)])).is_err());
-            assert!(check(SURVEY_FUNCTIONS, &pairs(&[("wsfunction", f)])).is_ok());
+    fn reading_answering_and_handing_in_never_mix() {
+        let doors = [READ_FUNCTIONS, SURVEY_FUNCTIONS, SUBMIT_FUNCTIONS];
+        for (i, own) in doors.iter().enumerate() {
+            for f in *own {
+                for (j, door) in doors.iter().enumerate() {
+                    assert_eq!(check(door, &pairs(&[("wsfunction", f)])).is_ok(), i == j, "{f}");
+                }
+            }
         }
+    }
+
+    #[test]
+    fn this_is_the_real_moodle() {
+        assert_eq!(SERVER, SIM.unwrap_or(MOODLE));
+        assert!(starts("http://127.0.0.1:4000", "http://127.0.0.1:") && !starts("http://127.0.0.1", "http://127.0.0.1:") && !starts("https://moodle", "http://127.0.0.1:"));
     }
 
     #[test]

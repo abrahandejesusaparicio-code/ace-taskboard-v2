@@ -9,13 +9,15 @@ import { checkMoodle, flatten, type Caller, type Params } from "../sorter/moodle
 /** none = the public website. Grades are private, so nothing there can ask for them. */
 export const MOODLE_ACCESS: "app" | "dev" | "none" = IS_APP ? "app" : process.env.NODE_ENV !== "production" ? "dev" : "none";
 
-const transport = (kind: "read" | "survey") =>
+const COMMAND = { read: "moodle_rest", survey: "moodle_survey", submit: "moodle_submit" };
+
+const transport = (kind: keyof typeof COMMAND) =>
   (async (fn: string, params: Params = {}) => {
     if (MOODLE_ACCESS === "none") throw new Error("Moodle solo se puede leer desde la app.");
     if (MOODLE_ACCESS === "app") {
       const pairs: [string, string][] = [["wsfunction", fn]];
       flatten("", params, pairs);
-      const json = await invoke(kind === "read" ? "moodle_rest" : "moodle_survey", { pairs }).catch((e) => {
+      const json = await invoke(COMMAND[kind], { pairs }).catch((e) => {
         throw e instanceof Error ? e : new Error(String(e));
       });
       return checkMoodle(fn, json);
@@ -30,6 +32,8 @@ const transport = (kind: "read" | "survey") =>
 export const readMoodle = transport("read");
 /** Only for answering an opinion survey after a click on a rating. */
 export const answerMoodle = transport("survey");
+/** Only for handing in, after the student saw what is going to be sent. */
+export const submitMoodle = transport("submit");
 
 /** Whether there is a saved session. null = couldn't be checked, which is not the same as "no". */
 export async function moodleConnected(): Promise<boolean | null> {

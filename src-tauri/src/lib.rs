@@ -1,4 +1,5 @@
 mod files;
+mod handin;
 mod net;
 
 use std::io::Write;
@@ -46,6 +47,76 @@ async fn moodle_rest(app: tauri::AppHandle, pairs: Vec<(String, String)>) -> Res
 async fn moodle_survey(app: tauri::AppHandle, pairs: Vec<(String, String)>) -> Result<serde_json::Value, String> {
   let p = paths(&app)?;
   blocking(move || net::rest(&p, net::SURVEY_FUNCTIONS, pairs)).await
+}
+
+/// Hands in an assignment: saves the files that went up, or sends the draft. Separate for the same reason.
+#[tauri::command]
+async fn moodle_submit(app: tauri::AppHandle, pairs: Vec<(String, String)>) -> Result<serde_json::Value, String> {
+  let p = paths(&app)?;
+  blocking(move || net::rest(&p, net::SUBMIT_FUNCTIONS, pairs)).await
+}
+
+/// Takes one file to a draft area of Moodle's, and says how it goes.
+#[tauri::command]
+async fn moodle_upload(app: tauri::AppHandle, from: handin::Source, area: u64, told: tauri::ipc::Channel<u64>) -> Result<handin::Uploaded, String> {
+  let (p, cache, outbox) = (paths(&app)?, copies(&app)?, outbox(&app)?);
+  blocking(move || {
+    handin::upload(&p, &cache, &outbox, &from, area, move |n| {
+      let _ = told.send(n);
+    })
+  })
+  .await
+}
+
+#[tauri::command]
+fn moodle_upload_stop() {
+  handin::stop();
+}
+
+/// Where the files that wait to be handed in are. On Android, inside the folder that Files.kt can show from.
+fn outbox(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
+  let data = app.path().app_data_dir().map_err(|e| e.to_string())?;
+  Ok(if cfg!(target_os = "android") { data.join("files/outbox") } else { data.join("outbox") })
+}
+
+#[tauri::command]
+async fn outbox_list(app: tauri::AppHandle) -> Result<Vec<(u64, Vec<handin::Waiting>)>, String> {
+  let root = outbox(&app)?;
+  blocking(move || Ok(handin::list(&root, std::time::SystemTime::now()))).await
+}
+
+#[tauri::command]
+async fn outbox_add(app: tauri::AppHandle, piece: handin::Piece) -> Result<Option<handin::Waiting>, String> {
+  let root = outbox(&app)?;
+  blocking(move || handin::add(&root, &piece)).await
+}
+
+#[tauri::command]
+async fn outbox_remove(app: tauri::AppHandle, cmid: u64, name: String) -> Result<(), String> {
+  let root = outbox(&app)?;
+  blocking(move || handin::remove(&root, cmid, &name)).await
+}
+
+/// One assignment's, once it is handed in, or all of them when the student deletes what this device keeps.
+#[tauri::command]
+async fn outbox_clear(app: tauri::AppHandle, cmid: Option<u64>) -> Result<(), String> {
+  let root = outbox(&app)?;
+  blocking(move || cmid.map_or_else(|| files::forget(&root), |c| handin::clear(&root, c))).await
+}
+
+/// Opens one of them, to look at it before sending. On Android it answers where it is, as `moodle_open`.
+#[tauri::command]
+async fn outbox_open(app: tauri::AppHandle, cmid: u64, name: String) -> Result<Option<String>, String> {
+  if !files::can_open(&name) {
+    return Err("Ese tipo de archivo no se puede abrir desde aquí.".into());
+  }
+  let root = outbox(&app)?;
+  let path = handin::find(&root, cmid, &name)?;
+  if cfg!(target_os = "android") {
+    return Ok(path.strip_prefix(&root).ok().map(|c| c.to_string_lossy().into_owned()));
+  }
+  app.opener().open_path(path.to_string_lossy(), None::<&str>).map_err(|e| e.to_string())?;
+  Ok(None)
 }
 
 #[tauri::command]
@@ -181,7 +252,7 @@ pub fn run() {
     .plugin(tauri_plugin_dialog::init())
     .plugin(tauri_plugin_fs::init())
     .plugin(tauri_plugin_opener::Builder::new().open_js_links_on_click(false).build())
-    .invoke_handler(tauri::generate_handler![moodle_connected, moodle_login, moodle_logout, moodle_rest, moodle_survey, moodle_open, moodle_save, moodle_picture, moodle_forget_files, backend_post, save_file, open_link, look, notice])
+    .invoke_handler(tauri::generate_handler![moodle_connected, moodle_login, moodle_logout, moodle_rest, moodle_survey, moodle_submit, moodle_upload, moodle_upload_stop, outbox_list, outbox_add, outbox_remove, outbox_clear, outbox_open, moodle_open, moodle_save, moodle_picture, moodle_forget_files, backend_post, save_file, open_link, look, notice])
     .setup(|app| {
       if cfg!(debug_assertions) {
         app.handle().plugin(

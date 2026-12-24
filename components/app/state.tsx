@@ -14,8 +14,10 @@ import type { Gradebook } from "@/lib/grades/types.ts";
 import { notify } from "@/lib/notify";
 import { usePrefs } from "@/lib/prefs";
 import type { Assignment } from "@/lib/moodle/assignments.ts";
+import { HandInError } from "@/lib/moodle/handIn.ts";
 import { linker, subjectFor, type ItemLink } from "@/lib/pulse/link.ts";
 import type { PulseData } from "@/lib/pulse/storage.ts";
+import { useHandIn, type End, type HandIns } from "@/lib/pulse/useHandIn";
 import { usePulse, type Pulse } from "@/lib/pulse/usePulse";
 import { describeTask, isSettled, openWork, workOf, type Work } from "@/lib/pulse/work.ts";
 import { DAYS, type ScheduleEntry } from "@/lib/scheduleTypes";
@@ -29,6 +31,7 @@ import { useSchedule } from "@/lib/useSchedule";
 import { useSubjects } from "@/lib/useSubjects";
 import { useTasks, type NewTaskOptions } from "@/lib/useTasks";
 import { draftFor } from "@/components/tasks/draft";
+import type { Halfway } from "./parts";
 import { describeStatus } from "./words";
 
 export interface Course {
@@ -90,6 +93,10 @@ interface App {
   /** Opens a piece of work: its assignment if it has one, else its task, else a new task for it. */
   show: (w: CourseWork) => void;
   assignmentOf: (w: Pick<CourseWork, "cmid">) => Assignment | null;
+  /** Sending assignments to Moodle: the files chosen, what is going up and how it ended. */
+  handin: HandIns;
+  /** What was left halfway about something that can still be handed in. */
+  unfinished: (w: CourseWork) => Halfway | null;
   /** The piece of work an assignment is, on the board or only in Moodle. */
   workFor: (a: Assignment) => CourseWork;
   /** Starts a task for something Moodle lists. */
@@ -259,9 +266,35 @@ export function AppProvider({ children }: { children: ReactNode }) {
     },
     [assignmentOf, edit, toBoard, acknowledge],
   );
+  // Handed in, or not. The panel says it too, so this is for whoever isn't looking at it.
+  const looking = useRef(viewing);
+  looking.current = viewing;
+  const onEnd = useCallback(
+    (a: Assignment, { error }: End) => {
+      const sent = !error && a.submission?.status === "submitted";
+      const { task } = workFor(a);
+      if (sent && task && !task.completed) setCompleted(task.id, true);
+      const seen = document.visibilityState === "visible";
+      if ((seen && looking.current === a.cmid) || (error instanceof HandInError && error.kind === "stopped")) return;
+      const text = sent ? t("Entregada", "Handed in") : !error ? t("Borrador guardado", "Draft saved") : error instanceof HandInError && error.kind === "unsure" ? t("No se sabe si llegó a Moodle", "It isn't known if it reached Moodle") : t("No se entregó", "Not handed in");
+      toast({ tone: error ? "warn" : "plain", text: `${text}: ${a.title}`, action: { label: t("Ver", "View"), run: () => view(a.cmid) } });
+      if (!seen) notify(text, a.title, `handin-${a.cmid}`);
+    },
+    [workFor, setCompleted, toast, t],
+  );
+  const handin = useHandIn(pulse, onEnd);
+  const { waiting } = handin;
+  const unfinished = useCallback(
+    (w: CourseWork): Halfway | null => {
+      if (w.over || w.handin === "closed" || w.handin === "paper") return null;
+      if (w.cmid != null && waiting[w.cmid]?.length) return "waiting";
+      return w.handin === "draft" || w.handin === "reopened" ? w.handin : null;
+    },
+    [waiting],
+  );
   const course = useCallback((id: number | string | null) => (id == null ? null : (byId.get(Number(id)) ?? null)), [byId]);
 
-  const value: App = { now, tasks, subjects, schedule, pulse, courses, course, term, terms, current, work, about, link, subjectOf, colorOf, classesOn, heldOn, board, homework, reminders, complete, completeAll, remove, editing, draft, edit, create, closeEditor, viewing, view, show, assignmentOf, workFor, toBoard, move, offline: isOffline(tasks.error) };
+  const value: App = { now, tasks, subjects, schedule, pulse, courses, course, term, terms, current, work, about, link, subjectOf, colorOf, classesOn, heldOn, board, homework, reminders, complete, completeAll, remove, editing, draft, edit, create, closeEditor, viewing, view, show, assignmentOf, handin, unfinished, workFor, toBoard, move, offline: isOffline(tasks.error) };
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 

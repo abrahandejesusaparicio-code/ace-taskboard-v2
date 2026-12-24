@@ -2,7 +2,7 @@
 //! are fetched only when someone opens them, looked at before they are used, and kept for a
 //! while in the app's cache. The interface asks through the commands in lib.rs.
 
-use crate::net::{self, MOODLE, Paths};
+use crate::net::{self, MOODLE, Paths, SERVER};
 use std::fs;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::io::{Read, Write};
@@ -42,7 +42,7 @@ pub fn fetch(paths: &Paths, root: &Path, f: &Wanted) -> Result<PathBuf, String> 
     }
     let token = net::read_token(paths).ok_or("Moodle no está conectado.")?;
     prune(root, SystemTime::now());
-    download(net::moodle_agents(), url.as_str(), &token, &to)?;
+    download(net::moodle_agents(), &url.as_str().replacen(MOODLE, SERVER, 1), &token, &to)?;
     Ok(to)
 }
 
@@ -78,7 +78,7 @@ fn unseen(c: char) -> bool {
 }
 
 /// A name that can only be a name: no folders, nothing hidden, and it fits in any disk.
-fn safe_name(name: &str) -> String {
+pub fn safe_name(name: &str) -> String {
     const ROOM: usize = 180;
     let clean: String = name.chars().filter(|c| !unseen(*c)).map(|c| if "/\\:*?\"<>|".contains(c) { '_' } else { c }).collect();
     let clean = clean.trim().trim_start_matches('.').trim_end_matches(['.', ' ']);
@@ -170,7 +170,7 @@ fn refusal(status: u16, head: &[u8], to: &Path) -> Option<String> {
 }
 
 /// Nobody else on this computer can look inside.
-fn private_folder(dir: &Path) -> Result<(), String> {
+pub fn private_folder(dir: &Path) -> Result<(), String> {
     let mut how = fs::DirBuilder::new();
     how.recursive(true);
     #[cfg(unix)]
@@ -178,7 +178,7 @@ fn private_folder(dir: &Path) -> Result<(), String> {
     how.create(dir).map_err(|e| e.to_string())
 }
 
-fn read_only(file: &Path) -> std::io::Result<()> {
+pub fn read_only(file: &Path) -> std::io::Result<()> {
     let mut how = fs::metadata(file)?.permissions();
     how.set_readonly(true);
     fs::set_permissions(file, how)

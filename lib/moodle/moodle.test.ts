@@ -6,7 +6,7 @@ import { DEFAULT_POLICY } from "../grades/policy.ts";
 import { resolveCourse } from "../grades/resolve.ts";
 import { answerFor, findPendingSurveys, parseOptions, submitSurvey } from "../surveys/feedback.ts";
 import type { Caller, Params } from "../sorter/moodleSource.ts";
-import { isRead, isSurvey, READ_FUNCTIONS, SURVEY_FUNCTIONS } from "./functions.ts";
+import { isRead, isSubmit, isSurvey, READ_FUNCTIONS, SUBMIT_FUNCTIONS, SURVEY_FUNCTIONS } from "./functions.ts";
 import { readGrades } from "./readGrades.ts";
 import { isAuthError, limiter, MoodleAuthError, runner } from "./run.ts";
 
@@ -52,15 +52,17 @@ function fakeMoodle(patch: Record<string, (p: any) => unknown> = {}) {
 describe("what may be asked of Moodle", () => {
   test("nothing in the reading list can write", () => {
     for (const fn of READ_FUNCTIONS) assert.match(fn, /_get_/, fn);
-    for (const fn of SURVEY_FUNCTIONS) assert.ok(!isRead(fn) && isSurvey(fn));
-    for (const fn of ["mod_assign_save_submission", "core_grades_update_grades", "", undefined, "toString"]) assert.ok(!isRead(fn) && !isSurvey(fn));
+    for (const fn of SURVEY_FUNCTIONS) assert.ok(!isRead(fn) && isSurvey(fn) && !isSubmit(fn));
+    for (const fn of SUBMIT_FUNCTIONS) assert.ok(!isRead(fn) && !isSurvey(fn) && isSubmit(fn));
+    for (const fn of ["core_grades_update_grades", "mod_assign_save_grade", "", undefined, "toString"]) assert.ok(!isRead(fn) && !isSurvey(fn) && !isSubmit(fn));
   });
 
-  test("the Rust bridge enforces the same two lists", () => {
+  test("the Rust bridge enforces the same three lists", () => {
     const rust = readFileSync(new URL("../../src-tauri/src/net.rs", import.meta.url), "utf8");
     const list = (name: string) => [...rust.match(new RegExp(`${name}: &\\[&str\\] = &\\[([^\\]]*)\\]`))![1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
     assert.deepEqual(list("READ_FUNCTIONS"), [...READ_FUNCTIONS]);
     assert.deepEqual(list("SURVEY_FUNCTIONS"), [...SURVEY_FUNCTIONS]);
+    assert.deepEqual(list("SUBMIT_FUNCTIONS"), [...SUBMIT_FUNCTIONS]);
   });
 
   test("a whole grade read stays inside the reading list", async () => {

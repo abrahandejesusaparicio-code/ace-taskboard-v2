@@ -2,8 +2,8 @@
 
 // One assignment, complete: what it asks for, what it is worth and what was handed in.
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowUpRight, Pencil, PlugZap, Plus, RefreshCw, SlidersHorizontal, Users } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type ReactNode, type Ref } from "react";
+import { ArrowUpRight, PenLine, Pencil, PlugZap, Plus, RefreshCw, SlidersHorizontal, Users } from "lucide-react";
 import { neededText } from "@/components/app/parts";
 import { useApp, type CourseWork } from "@/components/app/state";
 import { useUi } from "@/components/app/ui-state";
@@ -15,8 +15,9 @@ import { useT } from "@/lib/prefs";
 import { href } from "@/lib/route";
 import { ago, dueText } from "@/lib/when.ts";
 import { FileList } from "./Files";
+import { Ending, MainButton, Orphans, Picker, Preparing, Progress, Review, Travelling, useHanding, type Handing } from "./HandIn";
 import { Html } from "./Html";
-import { closedText, rulesText, STANDS, troubleText } from "./words";
+import { closedText, elsewhereText, rulesText, STANDS, troubleText } from "./words";
 
 /** Read again when it is opened, or when the student comes back to it, if this old. */
 const FRESH = 60_000;
@@ -62,10 +63,20 @@ function useFresh(a: Assignment) {
 
 function Panel({ assignment: a }: { assignment: Assignment }) {
   const { t } = useT();
-  const { now, workFor, view, edit, toBoard } = useApp();
+  const { now, workFor, view, edit, toBoard, handin } = useApp();
   const w = workFor(a);
   const state = assignmentState(a, now, w.state === "graded");
   const close = () => view(null);
+  const hand = useHanding(a, state);
+  // What the student did goes first when there is something. The order stays while it is open.
+  const [ownFirst] = useState(isDone(state) || state === "draft" || state === "reopened" || hand.add.length > 0 || hand.running != null || hand.end != null);
+  const own = useRef<HTMLElement>(null);
+  const moves = `${hand.add.length} ${hand.copying.length > 0} ${hand.running?.step.at === "looking"} ${hand.end?.at ?? 0}`;
+  const was = useRef(moves);
+  useEffect(() => {
+    if (was.current !== moves) own.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+    was.current = moves;
+  }, [moves]);
   const still = !isDone(state) && state !== "closed" && !w.over;
   const asks = (
     <Section title={t("Instrucciones", "Instructions")}>
@@ -73,29 +84,36 @@ function Panel({ assignment: a }: { assignment: Assignment }) {
       <FileList files={a.files} className="mt-4" />
     </Section>
   );
-  const mine = <Mine assignment={a} state={state} />;
+  const mine = <Mine ref={own} assignment={a} state={state} hand={hand} course={w.course?.name ?? null} />;
+  const main = <MainButton assignment={a} state={state} hand={hand} />;
+  const here = hand.can && (hand.editing || state === "draft");
   return (
-    <Sheet
-      open
-      wide
-      onClose={close}
-      title={a.title}
-      subtitle={w.course && <a href={href("subjects", w.course.id)} onClick={close} className="inline-flex items-center gap-2 underline-offset-4 hover:underline"><Dot color={w.course.color} className="h-2 w-2" />{w.course.name}</a>}
-      footer={(w.task || still || a.url) && (
-        <>
-          {w.task ? <Button kind="ghost" icon={Pencil} onClick={() => edit(w.task!)} className="mr-auto">{t("Editar tarea", "Edit task")}</Button> : still && <Button kind="ghost" icon={Plus} onClick={() => toBoard(w)} className="mr-auto">{t("Al tablero", "To the board")}</Button>}
-          {a.url && <LinkButton kind="outline" icon={ArrowUpRight} href={a.url} target="_blank">{t("Abrir en Moodle", "Open in Moodle")}</LinkButton>}
-        </>
-      )}
-    >
-      <Facts work={w} assignment={a} state={state} onLeave={close} />
-      {isDone(state) || state === "draft" || state === "reopened" ? <>{mine}{asks}</> : <>{asks}{mine}</>}
-    </Sheet>
+    <>
+      <Sheet
+        open
+        wide
+        onClose={close}
+        title={a.title}
+        subtitle={w.course && <a href={href("subjects", w.course.id)} onClick={close} className="inline-flex items-center gap-2 underline-offset-4 hover:underline"><Dot color={w.course.color} className="h-2 w-2" />{w.course.name}</a>}
+        footer={hand.running ? <Progress job={hand.running} onStop={handin.stop} /> : (w.task || still || a.url) && (
+          <>
+            {w.task ? <Button kind="ghost" icon={Pencil} onClick={() => edit(w.task!)} className="mr-auto">{t("Editar tarea", "Edit task")}</Button> : still && <Button kind="ghost" icon={Plus} onClick={() => toBoard(w)} className="mr-auto">{t("Al tablero", "To the board")}</Button>}
+            {here ? main : a.url && <LinkButton kind={hand.why ? "primary" : "outline"} icon={ArrowUpRight} href={a.url} target="_blank">{hand.why && hand.first ? t("Entregar en Moodle", "Hand in on Moodle") : t("Abrir en Moodle", "Open in Moodle")}</LinkButton>}
+          </>
+        )}
+      >
+        <Facts work={w} assignment={a} state={state} onLeave={close} />
+        {ownFirst ? <>{mine}{asks}</> : <>{asks}{mine}</>}
+        {hand.can && <Picker assignment={a} hand={hand} />}
+      </Sheet>
+      {/* Beside it and not inside: leaving one dialog would also leave the one around it. */}
+      {hand.reviewing && <Review assignment={a} state={state} hand={hand} />}
+    </>
   );
 }
 
-const Section = ({ title, children }: { title: string; children: ReactNode }) => (
-  <section className="mt-7">
+const Section = ({ title, children, ref }: { title: string; children: ReactNode; ref?: Ref<HTMLElement> }) => (
+  <section ref={ref} className="mt-7 scroll-mt-4">
     <h3 className="mb-2.5 text-base">{title}</h3>
     {children}
   </section>
@@ -136,7 +154,7 @@ function Facts({ work: w, assignment: a, state, onLeave }: { work: CourseWork; a
 const Fact = ({ name, children }: { name: string; children: ReactNode }) => <div className="min-w-0"><dt className="text-[12.5px] text-muted">{name}</dt><dd className="font-semibold leading-snug">{children}</dd></div>;
 
 /** What was handed in, or what Moodle would accept. */
-function Mine({ assignment: a, state }: { assignment: Assignment; state: AssignmentState }) {
+function Mine({ assignment: a, state, hand, course, ref }: { assignment: Assignment; state: AssignmentState; hand: Handing; course: string | null; ref: Ref<HTMLElement> }) {
   const { t, lang } = useT();
   const { now } = useApp();
   const { setPanel } = useUi();
@@ -156,11 +174,18 @@ function Mine({ assignment: a, state }: { assignment: Assignment; state: Assignm
     closed: closedText(a, t, lang, now),
   };
   const line = says[state] ?? (when ? `${t("Entregada", "Handed in")}: ${when}.` : s?.status === "submitted" ? t("Está entregada.", "It is handed in.") : t("Tiene nota, pero en Moodle no entregaste nada.", "It has a grade, but you handed nothing in on Moodle."));
-  const rules = !isDone(state) && state !== "closed" && state !== "paper" ? rulesText(a.rules, t) : [];
+  const connect = () => (view(null), setPanel("sync"));
+  const rules = hand.editing || (!isDone(state) && state !== "closed" && state !== "paper") ? rulesText(a.rules, t, hand.why) : [];
   return (
-    <Section title={t("Tu entrega", "Your submission")}>
-      <p>{line}{isDone(state) && takesChanges(a, now) && <span className="text-muted"> {closesAt ? t(`Puedes cambiarla hasta: ${dueText(closesAt, lang, now)}.`, `You can change it until: ${dueText(closesAt, lang, now)}.`) : t("Moodle todavía deja cambiarla.", "Moodle still lets you change it.")}</span>}</p>
-      {s && <FileList files={s.files} className="mt-3" />}
+    <Section ref={ref} title={t("Tu entrega", "Your submission")}>
+      {hand.end && !hand.end.error ? null : <p>{line}{isDone(state) && takesChanges(a, now) && <span className="text-muted"> {closesAt ? t(`Puedes cambiarla hasta: ${dueText(closesAt, lang, now)}.`, `You can change it until: ${dueText(closesAt, lang, now)}.`) : t("Moodle todavía deja cambiarla.", "Moodle still lets you change it.")}</span>}</p>}
+      {hand.why && <p className="mt-1 text-muted">{elsewhereText(hand.why, t)}</p>}
+      <Ending assignment={a} hand={hand} course={course} onConnect={connect} />
+      {hand.running ? <Travelling hand={hand} /> : hand.editing ? <Preparing assignment={a} hand={hand} /> : s && <FileList files={s.files} className="mt-3" />}
+      {!hand.can && hand.add.length > 0 && <Orphans assignment={a} hand={hand} />}
+      {hand.can && !hand.running && !hand.first && (hand.editing
+        ? <Button size="sm" kind="ghost" className="mt-2" onClick={hand.cancel}>{t("Dejarla como está", "Leave it as it is")}</Button>
+        : <Button size="sm" kind="outline" icon={PenLine} className="mt-3" onClick={hand.begin}>{state === "draft" ? t("Cambiar archivos", "Change files") : t("Cambiar entrega", "Change it")}</Button>)}
       {s?.text && <div className="mt-3 rounded-[18px] border border-line p-4 text-sm"><Html html={s.text} files={s.files} /></div>}
       {rules.length > 0 && <ul className="mt-2 list-disc space-y-0.5 pl-5 text-[13px] text-muted marker:text-muted/60">{rules.map((r) => <li key={r}>{r}</li>)}</ul>}
       {s && (s.comment || s.returned.length > 0) && (
@@ -172,10 +197,11 @@ function Mine({ assignment: a, state }: { assignment: Assignment; state: Assignm
       )}
       <div className="mt-3 flex min-h-9 items-center gap-1 text-[13px] text-muted">
         <span className="min-w-0">
-          {s ? `${t("Leída de Moodle", "Read from Moodle")} ${ago(s.readAt, lang, now)}.` : ""}
+          {s ? `${t("Leída", "Read")} ${ago(s.readAt, lang, now)}.` : ""}
           {trouble && <span role="alert" className="text-terracotta-ink"> {trouble instanceof AssignmentGoneError ? t("El profesor la quitó o la ocultó: esta es la última copia.", "The teacher removed or hid it: this is the last copy.") : `${troubleText(trouble, t)} ${s ? t("Esta es la última copia.", "This is the last copy.") : ""}`}</span>}
         </span>
-        {trouble && isAuthError(trouble) ? <Button size="sm" kind="ghost" icon={PlugZap} onClick={() => (view(null), setPanel("sync"))}>{t("Conectar", "Connect")}</Button> : refresh && <IconButton icon={RefreshCw} label={t("Leer otra vez", "Read again")} disabled={busy} onClick={refresh} className={cx("!h-8 !w-8", busy && "[&_svg]:animate-spin")} />}
+        {trouble && isAuthError(trouble) ? <Button size="sm" kind="ghost" icon={PlugZap} onClick={connect}>{t("Conectar", "Connect")}</Button> : refresh && <IconButton icon={RefreshCw} label={t("Leer otra vez", "Read again")} disabled={busy || hand.running != null} onClick={refresh} className={cx("!h-8 !w-8", busy && "[&_svg]:animate-spin")} />}
+        {hand.can && (hand.editing || state === "draft" || hand.running) && a.url && <LinkButton size="sm" kind="ghost" icon={ArrowUpRight} href={a.url} target="_blank" className="ml-auto">{t("Abrir en Moodle", "Open in Moodle")}</LinkButton>}
       </div>
     </Section>
   );

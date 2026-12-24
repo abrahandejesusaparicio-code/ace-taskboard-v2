@@ -45,7 +45,7 @@ const SPAN = 30;
 /** What is due in the next month, in a row to skim. */
 function Upcoming() {
   const { t, lang } = usePrefs();
-  const { now, show } = useApp();
+  const { now, show, unfinished } = useApp();
   const agenda = useAgenda();
   const from = today().getTime();
   const list = agenda.coming(from, from + SPAN * 86_400_000);
@@ -60,7 +60,7 @@ function Upcoming() {
         {list.map((w) => {
           const d = new Date(w.dueAt!);
           const tone = w.dueAt! - now < 3 * 86_400_000 ? "peach" : (w.points ?? 0) >= 10 ? "blue" : "neutral";
-          const why = reason(w, t);
+          const why = reason(w, unfinished(w), t);
           return (
             <li key={w.key} className="shrink-0">
               <button type="button" onClick={() => show(w)} title={why?.label} className="flex h-full max-w-[250px] items-stretch overflow-hidden rounded-[14px] border border-line bg-surface text-left transition duration-150 hover:border-muted/50">

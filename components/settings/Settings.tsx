@@ -194,7 +194,7 @@ function Board() {
 
 function Data() {
   const { t } = usePrefs();
-  const { pulse } = useApp();
+  const { pulse, handin } = useApp();
   const toast = useToast();
   const input = useRef<HTMLInputElement>(null);
   if (DEMO) return null;
@@ -226,8 +226,8 @@ function Data() {
           <input ref={input} type="file" accept="application/json,.json" aria-label={t("Archivo de respaldo", "Backup file")} className="hidden" onChange={(e) => (restore(e.target.files?.[0]), (e.target.value = ""))} />
         </div>
       </Row>
-      <Row label={t("Borrar de este dispositivo", "Delete from this device")} hint={t("Notas, planes y simulaciones. En Moodle no cambia nada.", "Grades, plans and what-ifs. Nothing changes in Moodle.")}>
-        <ConfirmButton kind="outline" icon={Trash2} disabled={empty} ask={t("¿Borrarlo todo?", "Delete everything?")} onConfirm={pulse.forget}>{t("Borrar", "Delete")}</ConfirmButton>
+      <Row label={t("Borrar de este dispositivo", "Delete from this device")} hint={t("Notas, planes, simulaciones y archivos sin enviar. En Moodle no cambia nada.", "Grades, plans, what-ifs and files not sent. Nothing changes in Moodle.")}>
+        <ConfirmButton kind="outline" icon={Trash2} disabled={empty} ask={t("¿Borrarlo todo?", "Delete everything?")} onConfirm={() => (pulse.forget(), handin.forget())}>{t("Borrar", "Delete")}</ConfirmButton>
       </Row>
     </Section>
   );
