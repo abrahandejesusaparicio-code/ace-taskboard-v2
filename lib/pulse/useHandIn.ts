@@ -5,10 +5,11 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { disk } from "../disk.ts";
+import { behind, nameFor, wentWith, type Went } from "../folders/offer.ts";
+import type { Work } from "../folders/types.ts";
 import type { Assignment } from "../moodle/assignments.ts";
-import { accepts } from "../moodle/files.ts";
-import { handIn, HandInError, outcome, type LocalFile, type Mark, type Plan, type Problem, type Step } from "../moodle/handIn.ts";
 import { namesFor } from "../moodle/files.ts";
+import { handIn, HandInError, outcome, unfit, type LocalFile, type Mark, type Plan, type Problem, type Step } from "../moodle/handIn.ts";
 import { outbox, type Waiting } from "../moodle/outbox.ts";
 import { isAuthError, runner } from "../moodle/run.ts";
 import { readMoodle, submitMoodle } from "../moodle/transport.ts";
@@ -27,25 +28,36 @@ export interface End {
   error: Error | null;
 }
 
+/** The assignment's folder, to look at it once more before sending. null when it isn't there. */
+export interface Source {
+  term: string;
+  work: () => Promise<Work[] | null>;
+}
+
 // What was being saved in Moodle, in case the app closes before it is known how that ended.
 const KEY = DEMO ? "pulse.demo.handin" : "pulse.v1.handin";
-type Marks = Record<number, Mark>;
-function readMarks(): Marks {
+/** What went from each folder, to know later whether the student changed it. */
+const WENT = DEMO ? "pulse.demo.went" : "pulse.v1.went";
+type Each<T> = Record<number, T>;
+function recall<T extends { files: unknown[] }>(key: string, good: (x: T) => boolean = () => true): Each<T> {
   try {
-    const all = JSON.parse(disk.getItem(KEY) ?? "{}") as Marks;
-    return Object.fromEntries(Object.entries(all).filter(([, m]) => Array.isArray(m?.files) && Number.isFinite(m.at) && Number.isFinite(m.cmid)));
+    const all = JSON.parse(disk.getItem(key) ?? "{}") as Each<T>;
+    return Object.fromEntries(Object.entries(all).filter(([, x]) => Array.isArray(x?.files) && good(x)));
   } catch {
     return {};
   }
 }
-function writeMark(cmid: number, mark: Mark | null) {
-  const { [cmid]: _was, ...rest } = readMarks();
+function note<T extends { files: unknown[] }>(key: string, all: Each<T>, cmid: number, one: T | null): Each<T> {
+  const { [cmid]: _was, ...rest } = all;
+  const next = one ? { ...rest, [cmid]: one } : rest;
   try {
-    disk.setItem(KEY, JSON.stringify(mark ? { ...rest, [cmid]: mark } : rest));
+    disk.setItem(key, JSON.stringify(next));
   } catch {
     // no room: it goes on, only without this safety net
   }
+  return next;
 }
+const readMarks = () => recall<Mark>(KEY, (m) => Number.isFinite(m.at) && Number.isFinite(m.cmid));
 
 /** `onEnd` hears about every end, also the ones nobody is looking at. */
 export function useHandIn(pulse: Pulse, onEnd: (a: Assignment, end: End) => void) {
@@ -56,6 +68,7 @@ export function useHandIn(pulse: Pulse, onEnd: (a: Assignment, end: End) => void
   const [ends, setEnds] = useState<Record<number, End>>({});
   /** Assignments with something sent that Moodle hasn't confirmed or denied. */
   const [doubts, setDoubts] = useState<number[]>([]);
+  const [went, setWent] = useState<Each<Went>>({});
   const busy = useRef<number | null>(null);
   const stopped = useRef(false);
   const told = useRef(onEnd);
@@ -64,15 +77,24 @@ export function useHandIn(pulse: Pulse, onEnd: (a: Assignment, end: End) => void
   const { takeAssignment, refreshAssignment, sync, connected, ready } = pulse;
   const { assignments } = pulse.data;
 
+  // One thing at a time: a copy could be on its way when it is taken out, or asked for twice.
+  const line = useRef<Promise<unknown>>(Promise.resolve());
+  const inLine = useCallback(<T,>(what: () => Promise<T>): Promise<T> => {
+    const next = line.current.then(what);
+    line.current = next.catch(() => {});
+    return next;
+  }, []);
+
   const list = useCallback(() => outbox.list().then(setWaiting, () => {}), []);
   useEffect(() => {
     list();
     setDoubts(Object.keys(readMarks()).map(Number));
+    setWent(recall<Went>(WENT));
   }, [list]);
 
   const dismiss = useCallback((cmid: number) => setEnds(({ [cmid]: _was, ...rest }) => rest), []);
   const mark = useCallback((cmid: number, m: Mark | null) => {
-    writeMark(cmid, m);
+    note(KEY, readMarks(), cmid, m);
     setDoubts((d) => (m ? [...new Set([...d, cmid])] : d.filter((x) => x !== cmid)));
   }, []);
 
@@ -89,42 +111,71 @@ export function useHandIn(pulse: Pulse, onEnd: (a: Assignment, end: End) => void
     [list],
   );
 
-  /** Copies the files here, or says why not. */
-  const choose = useCallback(
-    async (a: Assignment, files: File[]): Promise<(Problem | Error)[]> => {
-      const { max, bytes, types } = a.rules.files!;
-      const out: (Problem | Error)[] = [];
-      const names = namesFor(files);
-      const good = files.map((file, i) => ({ file, name: names[i] })).filter(({ file, name }) => {
-        const kind = !file.size ? "blank" : bytes != null && file.size > bytes ? "big" : accepts(types, name) === false ? "type" : null;
-        if (kind) out.push({ kind, name: file.name });
-        return !kind;
-      });
-      dismiss(a.cmid);
+  /** Brings one file here, or says why not. */
+  const bring = useCallback(async (a: Assignment, name: string, copy: (told: (part: number) => void) => Promise<LocalFile>): Promise<(Problem | Error)[]> => {
+    const tell = (part: number) => setAdding((l) => [...l.filter((x) => x.cmid !== a.cmid || x.name !== name), { cmid: a.cmid, name, part }]);
+    tell(0);
+    try {
+      const done = await copy(tell);
       // With room for only one, the last one chosen counts.
-      const take = max === 1 ? good.slice(-1) : good;
-      for (const { file, name } of take) {
-        const tell = (part: number) => setAdding((l) => [...l.filter((x) => x.cmid !== a.cmid || x.name !== name), { cmid: a.cmid, name, part }]);
-        tell(0);
-        try {
-          const done = await outbox.add(a.cmid, file, name, tell);
-          if (max === 1) for (const old of (await outbox.list())[a.cmid] ?? []) if (old.name !== done.name) await outbox.remove(a.cmid, old.name);
-        } catch (e) {
-          // A folder looks like a file until someone tries to read it.
-          out.push(e instanceof DOMException ? { kind: "blank", name: file.name } : (e as Error));
-        } finally {
-          setAdding((l) => l.filter((x) => x.cmid !== a.cmid || x.name !== name));
-        }
-      }
-      await list();
-      return out;
+      if (a.rules.files!.max === 1) for (const old of (await outbox.list())[a.cmid] ?? []) if (old.name !== done.name) await outbox.remove(a.cmid, old.name);
+      return [];
+    } catch (e) {
+      // A folder looks like a file until someone tries to read it.
+      return [e instanceof DOMException ? { kind: "blank", name } : (e as Error)];
+    } finally {
+      setAdding((l) => l.filter((x) => x.cmid !== a.cmid || x.name !== name));
+    }
+  }, []);
+  /** Files from the system's window, or dropped on this one. */
+  const choose = useCallback(
+    (a: Assignment, files: File[]) => {
+      dismiss(a.cmid);
+      return inLine(async () => {
+        const names = namesFor(files);
+        const all = files.map((file, i) => ({ file, name: names[i], no: unfit(a.rules, { name: file.name, bytes: file.size }) }));
+        const out: (Problem | Error)[] = all.flatMap((f) => f.no ?? []);
+        const good = all.filter((f) => !f.no);
+        for (const { file, name } of a.rules.files!.max === 1 ? good.slice(-1) : good) out.push(...(await bring(a, name, (told) => outbox.add(a.cmid, file, name, told))));
+        await list();
+        return out;
+      });
     },
-    [dismiss, list],
+    [dismiss, inLine, bring, list],
   );
-  const drop = useCallback((cmid: number, name?: string) => (dismiss(cmid), (name == null ? outbox.clear(cmid) : outbox.remove(cmid, name)).then(list, list)), [dismiss, list]);
+  /** One of the assignment's folder. */
+  const take = useCallback(
+    (a: Assignment, term: string, file: Work) => {
+      dismiss(a.cmid);
+      return inLine(async () => {
+        const name = nameFor(file, a.rules.files!.max === 1 ? [] : ((await outbox.list())[a.cmid] ?? []));
+        const out = await bring(a, name, () => outbox.take(term, a.cmid, file, name));
+        await list();
+        return out;
+      });
+    },
+    [dismiss, inLine, bring, list],
+  );
+  const update = useCallback(
+    async (cmid: number, term: string, work: Work[]) => {
+      const late = behind((await outbox.list())[cmid] ?? [], work);
+      for (const { copy, now } of late) await outbox.take(term, cmid, now, copy.name);
+      if (late.length) await list();
+    },
+    [list],
+  );
+  /** The student went on working on what they had chosen: the copies follow, until they are on their way. */
+  const follow = useCallback((cmid: number, term: string, work: Work[]) => inLine(async () => void (busy.current !== cmid && (await update(cmid, term, work)))), [inLine, update]);
+  const drop = useCallback(
+    (cmid: number, name?: string) => {
+      dismiss(cmid);
+      return inLine(() => (name == null ? outbox.clear(cmid) : outbox.remove(cmid, name)).then(list, list));
+    },
+    [dismiss, inLine, list],
+  );
 
   const send = useCallback(
-    async (a: Assignment, plan: Plan) => {
+    async (a: Assignment, plan: Plan, folder?: Source) => {
       if (busy.current != null) return;
       busy.current = a.cmid;
       stopped.current = false;
@@ -135,6 +186,15 @@ export function useHandIn(pulse: Pulse, onEnd: (a: Assignment, end: End) => void
       let now: Assignment | null = null;
       let error: Error | null = null;
       try {
+        // What goes is what the student has saved, not what they had when they chose it.
+        await inLine(async () => {
+          const work = await folder?.work().catch(() => null);
+          if (work) await update(a.cmid, folder!.term, work);
+        }).catch((e: Error) => {
+          throw new HandInError("upload", { said: e.message });
+        });
+        const here = (await outbox.list())[a.cmid] ?? [];
+        plan = { ...plan, add: plan.add.map((f) => here.find((x) => x.name === f.name) ?? f) };
         now = DEMO
           ? await demoHandIn(a, plan, step, () => stopped.current)
           : await handIn(a, plan, { read: (fn, params) => runner(readMoodle)(fn, params), write: submitMoodle, upload: outbox.upload(a.cmid), stopped: () => stopped.current, mark: (m) => mark(a.cmid, (made = m)) }, step);
@@ -143,6 +203,11 @@ export function useHandIn(pulse: Pulse, onEnd: (a: Assignment, end: End) => void
         if (e instanceof HandInError) now = e.now;
       }
       const sent = made as Mark | null;
+      if (now && !error) {
+        const all = recall<Went>(WENT);
+        const what = wentWith(all[a.cmid], a.submission, plan, now.submission!);
+        setWent(note(WENT, all, a.cmid, what.files.length ? what : null));
+      }
       if (now) takeAssignment(now);
       // Nobody knows how it ended: it is asked again until Moodle answers.
       if (sent) mark(a.cmid, now ? null : { ...sent, at: Date.now() });
@@ -155,7 +220,7 @@ export function useHandIn(pulse: Pulse, onEnd: (a: Assignment, end: End) => void
       told.current(now ?? a, end);
       if (now && !DEMO) sync();
     },
-    [dismiss, mark, settle, takeAssignment, refreshAssignment, sync],
+    [dismiss, inLine, update, mark, settle, takeAssignment, refreshAssignment, sync],
   );
   const stop = useCallback(() => {
     stopped.current = true;
@@ -194,11 +259,13 @@ export function useHandIn(pulse: Pulse, onEnd: (a: Assignment, end: End) => void
   /** Everything about handing in that this device keeps. */
   const forget = useCallback(() => {
     disk.removeItem(KEY);
+    disk.removeItem(WENT);
+    setWent({});
     setDoubts([]);
     setEnds({});
     return outbox.clear().then(list, list);
   }, [list]);
 
-  return useMemo(() => ({ waiting, adding, job, ends, doubts, choose, drop, send, stop, dismiss, open, forget }), [waiting, adding, job, ends, doubts, choose, drop, send, stop, dismiss, open, forget]);
+  return useMemo(() => ({ waiting, adding, job, ends, doubts, went, choose, take, follow, drop, send, stop, dismiss, open, forget }), [waiting, adding, job, ends, doubts, went, choose, take, follow, drop, send, stop, dismiss, open, forget]);
 }
 export type HandIns = ReturnType<typeof useHandIn>;

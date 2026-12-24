@@ -25,8 +25,9 @@ export interface MemoryDisk extends FolderDisk {
   state: { terms: Map<string, Term>; converter: string | null };
   /** What the instructions of one say. */
   read(term: string, cmid: number): string;
-  /** The student saves something in a folder. */
+  /** The student saves something in a folder, or takes it out. */
   put(term: string, cmid: number, work: Work): void;
+  take(term: string, cmid: number, path: string): void;
 }
 
 export interface MemoryOptions {
@@ -64,6 +65,8 @@ export function memoryDisk({ before = () => {}, converter = "26.8", pick = (term
     if (!found?.here) throw new Error("Esa carpeta ya no está donde estaba.");
     return found;
   };
+  /** Their own first, and the newest. */
+  const inOrder = (all: Work[]) => [...all].sort((a, b) => Number(b.path.startsWith("My Work/")) - Number(a.path.startsWith("My Work/")) || b.at - a.at || a.path.localeCompare(b.path));
   const file = (folder: Folder, url: string, step: FolderFile["step"]) => folder.files.find((f) => f.url === url && f.step === step);
 
   return {
@@ -150,11 +153,12 @@ export function memoryDisk({ before = () => {}, converter = "26.8", pick = (term
       }
       return copy(f);
     },
-    folder: async (term, cmid) => copy({ ...(at(term).folders.get(cmid) ?? { cmid, course: 0, path: "", here: false, choices: [], text: null, files: [] }), work: works.get(`${term} ${cmid}`) ?? [] }),
+    folder: async (term, cmid) => copy({ ...(at(term).folders.get(cmid) ?? { cmid, course: 0, path: "", here: false, choices: [], text: null, files: [] }), work: inOrder(works.get(`${term} ${cmid}`) ?? []) }),
     show: async (term, cmid, path) => show(path === "INSTRUCTIONS.md" ? (texts.get(`${term} ${cmid}`) ?? null) : null),
     stop: () => {},
     read: (term, cmid) => texts.get(`${term} ${cmid}`) ?? "",
-    put: (term, cmid, work) => void works.set(`${term} ${cmid}`, [work, ...(works.get(`${term} ${cmid}`) ?? []).filter((w) => w.path !== work.path)]),
+    take: (term, cmid, path) => void works.set(`${term} ${cmid}`, (works.get(`${term} ${cmid}`) ?? []).filter((w) => w.path !== path)),
+    put: (term, cmid, work) => void works.set(`${term} ${cmid}`, [...(works.get(`${term} ${cmid}`) ?? []).filter((w) => w.path !== work.path), work]),
   };
 }
 

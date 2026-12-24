@@ -5,11 +5,12 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { ArrowUpRight, PenLine, Pencil, PlugZap, Plus, RefreshCw, SlidersHorizontal, Users } from "lucide-react";
 import { neededText } from "@/components/app/parts";
-import { changeText } from "@/components/app/words";
+import { changeText, listed } from "@/components/app/words";
 import { useApp, type CourseWork } from "@/components/app/state";
 import { useUi } from "@/components/app/ui-state";
 import { FolderBox, useLocal, useWork } from "@/components/folders/FolderBox";
 import { Button, cx, Dot, IconButton, LinkButton, Pill, Sheet } from "@/components/ui";
+import { against, nameOf } from "@/lib/folders/offer.ts";
 import { grade, points } from "@/lib/grades/describe.ts";
 import { AssignmentGoneError, assignmentState, deadlines, handedLate, isDone, takesChanges, type Assignment, type AssignmentState } from "@/lib/moodle/assignments.ts";
 import { rulesText } from "@/lib/moodle/rules.ts";
@@ -70,7 +71,8 @@ function Panel({ assignment: a }: { assignment: Assignment }) {
   const w = workFor(a);
   const state = assignmentState(a, now, w.state === "graded");
   const close = () => view(null);
-  const hand = useHanding(a, state);
+  const work = useWork(a.cmid);
+  const hand = useHanding(a, state, work);
   // What the student did goes first when there is something. The order stays while it is open.
   const [ownFirst] = useState(isDone(state) || state === "draft" || state === "reopened" || hand.add.length > 0 || hand.running != null || hand.end != null);
   const own = useRef<HTMLElement>(null);
@@ -82,7 +84,6 @@ function Panel({ assignment: a }: { assignment: Assignment }) {
   }, [moves]);
   const still = !isDone(state) && state !== "closed" && !w.over;
   const local = useLocal(a);
-  const work = useWork(a.cmid);
   const changed = pulse.data.changes.find((c) => c.cmid === a.cmid && (c.kind === "asked_changed" || c.kind === "files_changed") && now - c.at < 14 * 86_400_000);
   const asks = (
     <Section title={t("Instrucciones", "Instructions")} aside={changed && <span title={changeText(changed, t, lang).detail ?? undefined}>{t("Cambiaron", "Changed")} {relativeDay(changed.at, lang, now)}</span>}>
@@ -90,7 +91,7 @@ function Panel({ assignment: a }: { assignment: Assignment }) {
       <FileList files={a.files} aside={local} className="mt-4" />
     </Section>
   );
-  const folder = <FolderBox assignment={a} still={still} work={work} />;
+  const folder = <FolderBox assignment={a} still={still} work={hand.can && (hand.editing || hand.running) ? null : work} />;
   const mine = <Mine ref={own} assignment={a} state={state} hand={hand} course={w.course?.name ?? null} />;
   const main = <MainButton assignment={a} state={state} hand={hand} />;
   const here = hand.can && (hand.editing || state === "draft");
@@ -114,7 +115,7 @@ function Panel({ assignment: a }: { assignment: Assignment }) {
         {hand.can && <Picker assignment={a} hand={hand} />}
       </Sheet>
       {/* Beside it and not inside: leaving one dialog would also leave the one around it. */}
-      {hand.reviewing && <Review assignment={a} state={state} hand={hand} />}
+      {hand.reviewing && <Review assignment={a} state={state} hand={hand} course={w.course?.name ?? null} />}
     </>
   );
 }
@@ -166,9 +167,8 @@ const Fact = ({ name, children }: { name: string; children: ReactNode }) => <div
 /** What was handed in, or what Moodle would accept. */
 function Mine({ assignment: a, state, hand, course, ref }: { assignment: Assignment; state: AssignmentState; hand: Handing; course: string | null; ref: Ref<HTMLElement> }) {
   const { t, lang } = useT();
-  const { now } = useApp();
+  const { now, view, handin } = useApp();
   const { setPanel } = useUi();
-  const { view } = useApp();
   const { busy, trouble, refresh } = useFresh(a);
   const s = a.submission;
   const { closesAt } = deadlines(a);
@@ -185,6 +185,8 @@ function Mine({ assignment: a, state, hand, course, ref }: { assignment: Assignm
   };
   const line = says[state] ?? (when ? `${t("Entregada", "Handed in")}: ${when}.` : s?.status === "submitted" ? t("Está entregada.", "It is handed in.") : t("Tiene nota, pero en Moodle no entregaste nada.", "It has a grade, but you handed nothing in on Moodle."));
   const connect = () => (view(null), setPanel("sync"));
+  // Nobody hands in again what they don't remember changing.
+  const later = hand.can && !hand.editing && !hand.running ? (hand.work ?? []).filter((f) => against(f, a, handin.went[a.cmid]) === "later").map((f) => nameOf(f.path)) : [];
   const rules = hand.editing || (!isDone(state) && state !== "closed" && state !== "paper") ? rulesText(a.rules, t, hand.why) : [];
   return (
     <Section ref={ref} title={t("Tu entrega", "Your submission")}>
@@ -193,6 +195,7 @@ function Mine({ assignment: a, state, hand, course, ref }: { assignment: Assignm
       <Ending assignment={a} hand={hand} course={course} onConnect={connect} />
       {hand.running ? <Travelling hand={hand} /> : hand.editing ? <Preparing assignment={a} hand={hand} /> : s && <FileList files={s.files} className="mt-3" />}
       {!hand.can && hand.add.length > 0 && <Orphans assignment={a} hand={hand} />}
+      {later.length > 0 && <p className="mt-3 text-sm text-peach-ink">{t(`Cambiaste ${listed(later.slice(0, 3), lang)} después de subirlo a Moodle.`, `You changed ${listed(later.slice(0, 3), lang)} after it went up to Moodle.`)}</p>}
       {hand.can && !hand.running && !hand.first && (hand.editing
         ? <Button size="sm" kind="ghost" className="mt-2" onClick={hand.cancel}>{t("Dejarla como está", "Leave it as it is")}</Button>
         : <Button size="sm" kind="outline" icon={PenLine} className="mt-3" onClick={hand.begin}>{state === "draft" ? t("Cambiar archivos", "Change files") : t("Cambiar entrega", "Change it")}</Button>)}

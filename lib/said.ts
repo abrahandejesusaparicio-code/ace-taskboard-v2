@@ -47,6 +47,7 @@ const ENGLISH: [string, string][] = [
   // handing in
   ["No se pudo guardar el archivo en este dispositivo ({}).", "The file couldn't be saved on this device ({})."],
   ["Ese archivo ya no está en este dispositivo.", "That file isn't on this device any more."],
+  ["Ese archivo se está guardando todavía. Espera un momento.", "That file is still being saved. Wait a moment."],
   ["Se detuvo la subida.", "The upload was stopped."],
   ["No se pudo leer el archivo ({}).", "The file couldn't be read ({})."],
   ["El archivo no llegó completo a Moodle.", "The file didn't reach Moodle whole."],

@@ -210,6 +210,12 @@ fn write_all(to: &Path, private: bool, head: &[u8], rest: &mut impl Read) -> std
     file.sync_all()
 }
 
+/// A copy that only this person can read, whole on the disk.
+#[cfg(desktop)]
+pub fn copy(from: &mut fs::File, to: &Path) -> std::io::Result<()> {
+    write_all(to, true, &[], from)
+}
+
 /// Moodle says no with a short JSON, and a login page is not the file either.
 fn refusal(status: u16, head: &[u8], to: &Path) -> Option<String> {
     let text = String::from_utf8_lossy(head);

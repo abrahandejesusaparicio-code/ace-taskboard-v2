@@ -8,6 +8,7 @@ import { useApp } from "@/components/app/state";
 import { FileRow, ROWS, type Aside } from "@/components/assignment/Files";
 import { troubleText } from "@/components/assignment/words";
 import { Button, cx } from "@/components/ui";
+import { against, nameOf, type Against } from "@/lib/folders/offer.ts";
 import { isWanted } from "@/lib/folders/plan.ts";
 import type { Folder, FolderFile, Work } from "@/lib/folders/types.ts";
 import type { Assignment } from "@/lib/moodle/assignments.ts";
@@ -16,22 +17,23 @@ import { useT } from "@/lib/prefs";
 import { ago } from "@/lib/when.ts";
 import { fileTrouble, stepText, useShow } from "./words";
 
-/** The student's files, looked at while they are on screen. */
-export function useWork(cmid: number): Work[] {
+/** The student's files, looked at while they are on screen. null while it isn't known what there is. */
+export function useWork(cmid: number): Work[] | null {
   const { folders } = useApp();
   const { read, of } = folders;
-  const here = !!of(cmid)?.here;
-  const [work, setWork] = useState<Work[]>([]);
+  const here = !!folders.look?.ready && !!of(cmid)?.here;
+  const [work, setWork] = useState<Work[] | null>(null);
   const said = useRef("");
   useEffect(() => {
-    if (!here) return setWork([]);
+    if (!here) return setWork(null);
     let on = true;
     const look = () =>
       document.visibilityState === "visible" &&
       void read(cmid).then(
         (f) => {
-          const text = JSON.stringify(f.work ?? []);
-          if (on && text !== said.current) setWork(((said.current = text), f.work ?? []));
+          const now = f.here ? (f.work ?? []) : null;
+          const text = JSON.stringify(now);
+          if (on && text !== said.current) setWork(((said.current = text), now));
         },
         () => {},
       );
@@ -48,20 +50,26 @@ export function useWork(cmid: number): Work[] {
   return work;
 }
 
-export const nameOf = (path: string) => path.slice(path.lastIndexOf("/") + 1);
 /** Where it is, when it isn't in "My Work". */
 const roomOf = (path: string) => {
   const room = path.slice(0, Math.max(0, path.lastIndexOf("/")));
   return room === "My Work" ? null : room.replace(/^My Work\//, "") || null;
 };
 
-export function WorkRow({ cmid, file: f, trouble, children }: { cmid: number; file: Work; trouble?: string | null; children?: ReactNode }) {
+const AGAINST: Record<Against, [string, string]> = {
+  same: ["ya está en Moodle", "already on Moodle"],
+  later: ["cambió después de subirlo a Moodle", "changed after it went up to Moodle"],
+  other: ["distinto del que está en Moodle", "not the same as the one on Moodle"],
+};
+
+export function WorkRow({ assignment: a, file: f, note, children }: { assignment: Assignment; file: Work; note?: string; children?: ReactNode }) {
   const { t, lang } = useT();
-  const { now } = useApp();
+  const { now, handin } = useApp();
   const show = useShow();
   const name = nameOf(f.path);
-  const about = [extension(name).toUpperCase(), sizeText(f.bytes), ago(f.at, lang, Math.max(now, f.at)), f.edited ? t("lo cambiaste tú", "changed by you") : roomOf(f.path) && t(`en ${roomOf(f.path)}`, `in ${roomOf(f.path)}`)].filter(Boolean).join(", ");
-  return <FileRow name={name} about={about} trouble={trouble} onOpen={() => show(cmid, f.path)}>{children}</FileRow>;
+  const how = against(f, a, handin.went[a.cmid]);
+  const about = [extension(name).toUpperCase(), sizeText(f.bytes), ago(f.at, lang, Math.max(now, f.at)), f.edited ? t("lo cambiaste tú", "changed by you") : roomOf(f.path) && t(`en ${roomOf(f.path)}`, `in ${roomOf(f.path)}`), how && t(...AGAINST[how]), note].filter(Boolean).join(", ");
+  return <FileRow name={name} about={about} onOpen={() => show(a.cmid, f.path)}>{children}</FileRow>;
 }
 
 /** What a teacher's file has in the folder: opening it opens that copy. */
@@ -85,7 +93,7 @@ export function useLocal(a: Assignment): (f: RemoteFile) => Aside {
 const BOX = "rounded-[18px] border border-line p-4";
 
 /** `work`: the student's files, when they aren't already offered to hand in. */
-export function FolderBox({ assignment: a, still, work }: { assignment: Assignment; still: boolean; work: Work[] }) {
+export function FolderBox({ assignment: a, still, work }: { assignment: Assignment; still: boolean; work: Work[] | null }) {
   const { t } = useT();
   const { folders, current, now } = useApp();
   const show = useShow();
@@ -157,10 +165,10 @@ export function FolderBox({ assignment: a, still, work }: { assignment: Assignme
         <Button size="sm" kind="outline" icon={FolderOpen} onClick={() => show(a.cmid)}>{t("Abrir carpeta", "Open the folder")}</Button>
       </div>
       <Trouble folder={folder} wrong={wrong} asking={asking} onAgain={() => make({ again: true })} />
-      {work.length > 0 && (
+      {!!work?.length && (
         <div className="border-t border-line p-2">
           <p className="px-2 pb-1 pt-1.5 text-[13px] font-semibold text-muted">{t("Tu trabajo", "Your work")}</p>
-          <ul>{work.slice(0, 6).map((f) => <WorkRow key={f.path} cmid={a.cmid} file={f} />)}</ul>
+          <ul>{work.slice(0, 6).map((f) => <WorkRow key={f.path} assignment={a} file={f} />)}</ul>
           {work.length > 6 && <p className="px-2 pb-1.5 text-[13px] text-muted">{t(`y ${work.length - 6} más en la carpeta`, `and ${work.length - 6} more in the folder`)}</p>}
         </div>
       )}

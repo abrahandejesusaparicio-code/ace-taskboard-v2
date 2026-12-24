@@ -94,6 +94,14 @@ async fn outbox_add(app: tauri::AppHandle, piece: handin::Piece) -> Result<Optio
   blocking(move || handin::add(&root, &piece)).await
 }
 
+/// Puts there one of the files in the assignment's folder, as it is now.
+#[cfg(desktop)]
+#[tauri::command]
+async fn outbox_take(app: tauri::AppHandle, term: String, cmid: u64, path: String, name: String) -> Result<handin::Waiting, String> {
+  let (root, place) = (outbox(&app)?, place(&app)?);
+  blocking(move || handin::take(&root, cmid, &name, &path, &folders::locate(&place, &term, Some(cmid), Some(&path))?)).await
+}
+
 #[tauri::command]
 async fn outbox_remove(app: tauri::AppHandle, cmid: u64, name: String) -> Result<(), String> {
   let root = outbox(&app)?;
@@ -331,7 +339,7 @@ pub fn run() {
     .plugin(tauri_plugin_dialog::init())
     .plugin(tauri_plugin_fs::init())
     .plugin(tauri_plugin_opener::Builder::new().open_js_links_on_click(false).build())
-    .invoke_handler(tauri::generate_handler![moodle_connected, moodle_login, moodle_logout, moodle_rest, moodle_survey, moodle_submit, moodle_upload, moodle_upload_stop, outbox_list, outbox_add, outbox_remove, outbox_clear, outbox_open, moodle_open, moodle_save, moodle_picture, moodle_forget_files, backend_post, save_file, open_link, look, notice, #[cfg(desktop)] folders, #[cfg(desktop)] folders_pick, #[cfg(desktop)] folders_show, #[cfg(desktop)] folders_stop])
+    .invoke_handler(tauri::generate_handler![moodle_connected, moodle_login, moodle_logout, moodle_rest, moodle_survey, moodle_submit, moodle_upload, moodle_upload_stop, outbox_list, outbox_add, outbox_remove, outbox_clear, outbox_open, #[cfg(desktop)] outbox_take, moodle_open, moodle_save, moodle_picture, moodle_forget_files, backend_post, save_file, open_link, look, notice, #[cfg(desktop)] folders, #[cfg(desktop)] folders_pick, #[cfg(desktop)] folders_show, #[cfg(desktop)] folders_stop])
     .setup(|app| {
       if cfg!(debug_assertions) {
         app.handle().plugin(

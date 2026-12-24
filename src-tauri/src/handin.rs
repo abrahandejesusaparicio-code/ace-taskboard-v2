@@ -23,6 +23,22 @@ pub struct Waiting {
     name: String,
     bytes: u64,
     at: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    from: Option<Origin>,
+}
+
+/// The file of the assignment's folder that one of these is a copy of, as it was then. It is
+/// written down next to the copy, so that both go away together.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct Origin {
+    /// Inside that folder.
+    path: String,
+    bytes: u64,
+    at: u64,
+}
+
+fn origin_of(file: &Path) -> PathBuf {
+    file.with_file_name(format!(".{}.from", file.file_name().unwrap_or_default().to_string_lossy()))
 }
 
 /// The name a file will have in Moodle, which drops these characters. lib/moodle/files.ts does the same.
@@ -34,10 +50,16 @@ fn place(root: &Path, cmid: u64) -> PathBuf {
     root.join(cmid.to_string())
 }
 
-fn waiting(path: &Path) -> Option<Waiting> {
+/// How big it is and when it changed.
+fn seen(path: &Path) -> Option<(u64, u64)> {
     let about = fs::metadata(path).ok().filter(|m| m.is_file())?;
-    let at = about.modified().ok()?.duration_since(UNIX_EPOCH).ok()?.as_millis() as u64;
-    Some(Waiting { name: path.file_name()?.to_str()?.into(), bytes: about.len(), at })
+    Some((about.len(), about.modified().ok()?.duration_since(UNIX_EPOCH).ok()?.as_millis() as u64))
+}
+
+fn waiting(path: &Path) -> Option<Waiting> {
+    let (bytes, at) = seen(path)?;
+    let from = fs::read(origin_of(path)).ok().and_then(|b| serde_json::from_slice(&b).ok());
+    Some(Waiting { name: path.file_name()?.to_str()?.into(), bytes, at, from })
 }
 
 /// Everything that waits, by assignment and in the order it was added.
@@ -97,6 +119,7 @@ pub fn add(root: &Path, p: &Piece) -> Result<Option<Waiting>, String> {
             file.sync_all()?;
             // Looking at it can't change what is going to be sent.
             read_only(&part)?;
+            let _ = fs::remove_file(origin_of(&dir.join(&name)));
             fs::rename(&part, dir.join(&name))?;
         }
         Ok(())
@@ -108,6 +131,54 @@ pub fn add(root: &Path, p: &Piece) -> Result<Option<Waiting>, String> {
     Ok(if p.last { waiting(&dir.join(&name)) } else { None })
 }
 
+/// A program that saves takes a moment, and half a file is not the student's work.
+#[cfg(desktop)]
+const SETTLED: Duration = Duration::from_millis(1200);
+#[cfg(desktop)]
+const SAVING: &str = "Ese archivo se está guardando todavía. Espera un momento.";
+
+/// A copy of a file of the assignment's folder, as it is now. `path` is what that folder calls it.
+#[cfg(desktop)]
+pub fn take(root: &Path, cmid: u64, name: &str, path: &str, file: &Path) -> Result<Waiting, String> {
+    const GONE: &str = "Ese archivo ya no está en la carpeta.";
+    let (dir, name) = (place(root, cmid), moodle_name(name));
+    private_folder(&dir)?;
+    let patience = Instant::now() + SETTLED * 4;
+    let still = |at: u64| UNIX_EPOCH.checked_add(Duration::from_millis(at)).and_then(|at| at.elapsed().ok()).is_none_or(|age| age >= SETTLED);
+    let part = dir.join(files::part_name());
+    let done = loop {
+        let was = seen(file).ok_or(GONE)?;
+        if !still(was.1) && Instant::now() < patience {
+            std::thread::sleep(Duration::from_millis(150));
+            continue;
+        }
+        let mut from = File::open(file).map_err(|e| format!("No se pudo leer el archivo ({e})."))?;
+        if let Err(e) = files::copy(&mut from, &part) {
+            break Err(files::trouble(e));
+        }
+        if seen(file) == Some(was) && seen(&part).is_some_and(|(bytes, _)| bytes == was.0) {
+            break Ok(Origin { path: path.into(), bytes: was.0, at: was.1 });
+        }
+        let _ = fs::remove_file(&part);
+        if Instant::now() >= patience {
+            break Err(SAVING.into());
+        }
+    };
+    let to = dir.join(&name);
+    let put = done.and_then(|origin| {
+        read_only(&part).map_err(files::trouble)?;
+        let _ = fs::remove_file(origin_of(&to));
+        fs::rename(&part, &to).map_err(files::trouble)?;
+        // Without it, it is a copy like any other: it only stops following the original.
+        let _ = fs::write(origin_of(&to), serde_json::to_vec(&origin).unwrap_or_default());
+        waiting(&to).ok_or_else(|| GONE.into())
+    });
+    if put.is_err() {
+        let _ = fs::remove_file(&part);
+    }
+    put
+}
+
 /// The path of a file that waits. The name can only be a name.
 pub fn find(root: &Path, cmid: u64, name: &str) -> Result<PathBuf, String> {
     let path = place(root, cmid).join(moodle_name(name));
@@ -115,7 +186,9 @@ pub fn find(root: &Path, cmid: u64, name: &str) -> Result<PathBuf, String> {
 }
 
 pub fn remove(root: &Path, cmid: u64, name: &str) -> Result<(), String> {
-    match fs::remove_file(place(root, cmid).join(moodle_name(name))) {
+    let path = place(root, cmid).join(moodle_name(name));
+    let _ = fs::remove_file(origin_of(&path));
+    match fs::remove_file(path) {
         Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string()),
         _ => Ok(()),
     }
@@ -303,6 +376,59 @@ mod tests {
         assert!(add(&dir.0, &piece(7, "Taller.pdf", 0, b"corregido", true)).is_ok());
         assert_eq!(fs::read(&path).unwrap(), b"corregido");
         assert_eq!(fs::read_dir(dir.0.join("7")).unwrap().count(), 1);
+    }
+
+    #[cfg(desktop)]
+    #[test]
+    fn one_of_the_folder_is_copied_as_it_is_now() {
+        let dir = Folder::new("take");
+        let (root, work) = (dir.0.join("outbox"), dir.0.join("My Work"));
+        fs::create_dir_all(&work).unwrap();
+        let mine = work.join("Taller: 1.pdf");
+        let ago = |seconds: u64| SystemTime::now() - Duration::from_secs(seconds);
+        let save = |bytes: &[u8], at: SystemTime| {
+            fs::write(&mine, bytes).unwrap();
+            File::options().write(true).open(&mine).unwrap().set_modified(at).unwrap();
+        };
+        let path = "My Work/Taller: 1.pdf";
+        let copy = || take(&root, 7, "Taller: 1.pdf", path, &mine);
+        save(b"uno", ago(60));
+        let first = copy().unwrap();
+        assert_eq!((first.name.as_str(), first.bytes), ("Taller 1.pdf", 3), "named as Moodle will name it");
+        assert_eq!(first.from, Some(Origin { path: path.into(), bytes: 3, at: seen(&mine).unwrap().1 }));
+        assert_eq!(list(&root, SystemTime::now()), [(7, vec![first])], "it is remembered, and what is hidden isn't a file to hand in");
+        let there = find(&root, 7, "Taller 1.pdf").unwrap();
+        #[cfg(unix)]
+        assert_eq!(std::os::unix::fs::PermissionsExt::mode(&fs::metadata(&there).unwrap().permissions()) & 0o777, 0o400);
+
+        // The student goes on working: the copy changes only when it is asked for.
+        save(b"corregido", ago(30));
+        assert_eq!(fs::read(&there).unwrap(), b"uno");
+        assert_eq!(copy().unwrap().from.unwrap().bytes, 9);
+        assert_eq!(fs::read(&there).unwrap(), b"corregido");
+
+        // Just saved: it waits until nobody writes to it.
+        save(b"a med", SystemTime::now());
+        let writer = std::thread::spawn({
+            let mine = mine.clone();
+            move || {
+                std::thread::sleep(Duration::from_millis(500));
+                fs::write(mine, b"a medias ya no").unwrap();
+            }
+        });
+        copy().unwrap();
+        writer.join().unwrap();
+        assert_eq!(fs::read(&there).unwrap(), b"a medias ya no");
+
+        // One chosen in the system's window, with the same name, is no longer a copy of that one.
+        add(&root, &piece(7, "Taller 1.pdf", 0, b"otro", true)).unwrap();
+        assert_eq!(waiting(&there).unwrap().from, None);
+        copy().unwrap();
+        fs::remove_file(&mine).unwrap();
+        assert_eq!(copy().unwrap_err(), "Ese archivo ya no está en la carpeta.");
+        assert_eq!(fs::read(&there).unwrap(), b"a medias ya no", "what was copied stays");
+        remove(&root, 7, "Taller 1.pdf").unwrap();
+        assert_eq!(fs::read_dir(root.join("7")).unwrap().count(), 0, "nothing is left behind");
     }
 
     #[test]

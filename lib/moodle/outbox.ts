@@ -4,6 +4,7 @@
 // a private folder of the device, so closing it doesn't lose them (src-tauri/src/handin.rs).
 // In development and with the sample data they only live in this page.
 
+import type { Work } from "../folders/types.ts";
 import { invoke, IS_ANDROID_APP, IS_APP } from "../native";
 import { DEMO } from "../pulse/demoFlag.ts";
 import type { RemoteFile } from "./files.ts";
@@ -16,6 +17,8 @@ interface Outbox {
   list(): Promise<Waiting>;
   /** Copies a file here. One with the same name is replaced. */
   add(cmid: number, file: File, name: string, told: (part: number) => void): Promise<LocalFile>;
+  /** Copies one of the assignment's folder, as it is now. It remembers which one it was. */
+  take(term: string, cmid: number, file: Work, name: string): Promise<LocalFile>;
   remove(cmid: number, name: string): Promise<void>;
   /** One assignment's, or all of them. */
   clear(cmid?: number): Promise<void>;
@@ -54,6 +57,7 @@ const device: Outbox = {
       if (last) return done!;
     }
   },
+  take: (term, cmid, { path }, name) => invoke<LocalFile>("outbox_take", { term, cmid, path, name }).catch(fail),
   remove: (cmid, name) => invoke<void>("outbox_remove", { cmid, name }).catch(fail),
   clear: (cmid) => invoke<void>("outbox_clear", { cmid: cmid ?? null }).catch(fail),
   async open(cmid, name) {
@@ -72,29 +76,34 @@ const device: Outbox = {
 
 // ───────────────────────────────────────────────────────────── in this page
 
-const kept = new Map<number, Map<string, File>>();
-const about = (name: string, f: File): LocalFile => ({ name, bytes: f.size, at: f.lastModified });
+const kept = new Map<number, Map<string, { file: File; from?: LocalFile["from"] }>>();
+const about = (name: string, { file, from }: { file: File; from?: LocalFile["from"] }): LocalFile => ({ name, bytes: file.size, at: file.lastModified, ...(from && { from }) });
+const put = (cmid: number, name: string, file: File, from?: LocalFile["from"]) => {
+  const files = kept.get(cmid) ?? new Map();
+  kept.set(cmid, files.set(name, { file, from }));
+  return about(name, { file, from });
+};
 let sending: XMLHttpRequest | null = null;
 
 const page: Outbox = {
   list: async () => Object.fromEntries([...kept].map(([cmid, files]) => [cmid, [...files].map(([name, f]) => about(name, f))])),
   async add(cmid, file, name, told) {
-    const files = kept.get(cmid) ?? new Map<string, File>();
-    kept.set(cmid, files.set(name, file));
     told(1);
-    return about(name, file);
+    return put(cmid, name, file);
   },
+  // The folders of this page have no bytes: it is a file of that size.
+  take: async (_term, cmid, { path, bytes, at }, name) => put(cmid, name, new File([new Uint8Array(bytes)], name, { lastModified: at }), { path, bytes, at }),
   remove: async (cmid, name) => void kept.get(cmid)?.delete(name),
   clear: async (cmid) => void (cmid == null ? kept.clear() : kept.delete(cmid)),
   async open(cmid, name) {
-    const file = kept.get(cmid)?.get(name);
+    const file = kept.get(cmid)?.get(name)?.file;
     if (!file) return;
     const url = URL.createObjectURL(file);
     Object.assign(document.createElement("a"), { href: url, target: "_blank", rel: "noopener" }).click();
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
   },
   upload: (cmid) => async (f: RemoteFile | LocalFile, area, told) => {
-    const body = "url" in f ? await (await fetch(`/api/moodle/file?${new URLSearchParams({ url: f.url, name: f.name })}`)).blob() : kept.get(cmid)?.get(f.name);
+    const body = "url" in f ? await (await fetch(`/api/moodle/file?${new URLSearchParams({ url: f.url, name: f.name })}`)).blob() : kept.get(cmid)?.get(f.name)?.file;
     if (!body) throw new Error("Ese archivo ya no está en este dispositivo.");
     return new Promise((done, no) => {
       // Not fetch: only this one says how much has gone up.

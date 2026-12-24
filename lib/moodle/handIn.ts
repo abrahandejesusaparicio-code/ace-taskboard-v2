@@ -5,16 +5,25 @@
 // what was just uploaded. So the files that stay go up again too, and nothing is saved when
 // what is in Moodle isn't what the student was looking at.
 
-import { AssignmentGoneError, readAssignment, takesChanges, toSubmission, type Assignment, type Submission } from "./assignments.ts";
+import { AssignmentGoneError, readAssignment, takesChanges, toSubmission, type Assignment, type Rules, type Submission } from "./assignments.ts";
 import { accepts, moodleName, type RemoteFile } from "./files.ts";
 import { isAuthError, isRefusal } from "./run.ts";
 import type { Caller } from "../sorter/moodleSource.ts";
+
+/** A file of the assignment's folder, as it was when it was copied to be handed in. */
+export interface Origin {
+  path: string;
+  bytes: number;
+  at: number;
+}
 
 /** A file chosen on this device that Moodle doesn't have yet. */
 export interface LocalFile {
   name: string;
   bytes: number;
   at: number;
+  /** When it is a copy of one in the folder. */
+  from?: Origin;
 }
 
 export interface Plan {
@@ -54,6 +63,13 @@ export function elsewhere(a: Pick<Assignment, "online" | "rules">): Elsewhere | 
   if (r.team) return "team";
   if (r.minutes) return "timed";
   return r.files ? null : "other";
+}
+
+/** Why a file can't be handed in here, as far as it can be known before Moodle sees it. */
+export function unfit(r: Pick<Rules, "files">, f: { name: string; bytes: number }): { kind: "blank" | "big" | "type"; name: string } | null {
+  const { bytes, types } = r.files!;
+  const kind = !f.bytes ? "blank" : bytes != null && f.bytes > bytes ? "big" : accepts(types, f.name) === false ? "type" : null;
+  return kind && { kind, name: f.name };
 }
 
 export type Problem =

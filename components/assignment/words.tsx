@@ -9,7 +9,7 @@ import type { Lang } from "@/lib/grades/describe.ts";
 import type { Assignment, AssignmentState, Rules } from "@/lib/moodle/assignments.ts";
 import { deadlines } from "@/lib/moodle/assignments.ts";
 import { sizeText } from "@/lib/moodle/files.ts";
-import { HandInError, type Elsewhere, type Problem } from "@/lib/moodle/handIn.ts";
+import { HandInError, type Elsewhere, type Problem, type unfit } from "@/lib/moodle/handIn.ts";
 import { NoAppError } from "@/lib/moodle/openFile.ts";
 import { kinds, type T } from "@/lib/moodle/rules.ts";
 import { isAuthError } from "@/lib/moodle/run.ts";
@@ -72,6 +72,16 @@ export function problemText(p: Problem, r: Rules, t: T): string {
   }
 }
 
+/** The same about one file, next to its name. */
+export function unfitText(p: NonNullable<ReturnType<typeof unfit>>, r: Rules, t: T): string {
+  const { bytes, types } = r.files!;
+  switch (p.kind) {
+    case "big": return t(`pasa de ${sizeText(bytes ?? 0)}`, `over ${sizeText(bytes ?? 0)}`);
+    case "type": return t(`aquí se piden ${kinds(types, t)}`, `this one takes ${kinds(types, t)}`);
+    case "blank": return t("está vacío", "it is empty");
+  }
+}
+
 /** Why it isn't handed in, and what became of the files. */
 export function endText(e: Error, r: Rules, t: T): string {
   if (!(e instanceof HandInError)) return troubleText(e, t);
@@ -81,7 +91,7 @@ export function endText(e: Error, r: Rules, t: T): string {
     case "problems": return `${t("No se envió nada.", "Nothing was sent.")} ${e.problems.map((p) => problemText(p, r, t)).join(" ")}`;
     case "stopped": return t("La detuviste a tiempo: en Moodle no cambió nada.", "You stopped it in time: nothing changed on Moodle.");
     case "upload": {
-      const why = e.said && !/No se pudo conectar/.test(e.said) ? e.said : t("Se cortó la conexión.", "The connection was cut.");
+      const why = e.said && !/No se pudo conectar/.test(e.said) ? t(e.said, inEnglish(e.said)) : t("Se cortó la conexión.", "The connection was cut.");
       return `${why} ${t("No se entregó nada y tus archivos siguen aquí.", "Nothing was handed in, and your files are still here.")}`;
     }
     case "refused": return `${t("Moodle no la aceptó, y no cambió nada.", "Moodle didn't take it, and nothing changed.")}${said}`;

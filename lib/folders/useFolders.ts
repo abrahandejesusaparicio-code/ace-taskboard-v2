@@ -20,6 +20,8 @@ export interface TermJob extends Job {
 export interface Folders {
   /** This device keeps folders. */
   on: boolean;
+  /** The term they are for, as the disk calls it. */
+  term: string;
   /** null until the disk answers. */
   look: Look | null;
   options: Options;
@@ -196,7 +198,7 @@ export function useFolders({ ready, term, jobs, lang }: { ready: boolean; term: 
   const byId = useMemo(() => new Map(look?.folders.map((f) => [f.cmid, f])), [look]);
   const of = useCallback((cmid: number) => byId.get(cmid) ?? null, [byId]);
   const options = useMemo(() => ({ ...DEFAULTS, ...look?.options }), [look]);
-  return { on: HAS_FOLDERS, look, options, jobs, step, error, wrong, choosing: choosing?.look ?? null, accept, review, of, ...actions };
+  return { on: HAS_FOLDERS, term: key, look, options, jobs, step, error, wrong, choosing: choosing?.look ?? null, accept, review, of, ...actions };
 }
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);

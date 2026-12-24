@@ -3,25 +3,32 @@
 // Handing in from the panel: choosing the files, looking at what will change, sending it and
 // what Moodle said. Nothing is sent without the button of the review.
 
-import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { CircleCheck, CircleHelp, Copy, FileUp, Paperclip, PenLine, RotateCcw, Send, Trash2, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { CircleCheck, CircleHelp, Copy, FileUp, Paperclip, PenLine, Plus, RotateCcw, Send, Trash2, X } from "lucide-react";
 import { useApp } from "@/components/app/state";
+import { WorkRow } from "@/components/folders/FolderBox";
 import { Button, cx, IconButton, Sheet } from "@/components/ui";
 import { useToast } from "@/components/ui/toast";
+import { offers } from "@/lib/folders/offer.ts";
+import type { Work } from "@/lib/folders/types.ts";
+import type { Lang } from "@/lib/grades/describe.ts";
 import { deadlines, takesChanges, type Assignment, type AssignmentState } from "@/lib/moodle/assignments.ts";
 import { accepts, extension, pickable, sizeText, type RemoteFile } from "@/lib/moodle/files.ts";
 import { elsewhere, HandInError, place, problems, staying, type LocalFile, type Plan, type Problem, type Step } from "@/lib/moodle/handIn.ts";
+import type { T } from "@/lib/moodle/rules.ts";
 import { useT } from "@/lib/prefs";
 import type { Job } from "@/lib/pulse/useHandIn";
-import { dueText } from "@/lib/when.ts";
+import { ago, dueText } from "@/lib/when.ts";
 import { FileList, FileRow, ROWS } from "./Files";
 import { Html } from "./Html";
-import { endText, problemText, troubleText } from "./words";
+import { endText, problemText, troubleText, unfitText } from "./words";
 
-/** What the student is preparing for one assignment. */
-export function useHanding(a: Assignment, state: AssignmentState) {
-  const { now, handin } = useApp();
-  const { waiting, adding, job, ends, choose, drop, send, dismiss } = handin;
+/** What the student is preparing for one assignment. `work`: their files in its folder. */
+export function useHanding(a: Assignment, state: AssignmentState, work: Work[] | null) {
+  const { now, handin, folders } = useApp();
+  const { waiting, adding, job, ends, choose, take, follow, drop, send, dismiss } = handin;
+  const { term, read } = folders;
+  const folder = useMemo(() => (folders.on ? { term, work: () => read(a.cmid).then((f) => (f.here ? f.work : null)) } : undefined), [folders.on, term, read, a.cmid]);
   const [asked, setAsked] = useState(false);
   const [out, setOut] = useState<ReadonlySet<string>>(new Set());
   /** Files that weren't taken, and why. */
@@ -44,9 +51,14 @@ export function useHanding(a: Assignment, state: AssignmentState) {
   const version = `${a.submission?.changedAt ?? 0} ${had.length}`;
   useEffect(() => (setOut(new Set()), setAsked(false)), [version]);
 
+  // If it can't be copied now, that is said before sending.
+  const chosen = add.some((f) => f.from);
+  useEffect(() => void (work && chosen && follow(a.cmid, term, work).catch(() => {})), [work, chosen, follow, a.cmid, term]);
+
   const pick = useCallback(async (files: File[]) => files.length && setLeft(await choose(a, files)), [choose, a]);
   return {
-    why, can, first, editing, keep, add, copying, had, wrong, left, running, input, pick, reviewing, setReviewing,
+    why, can, first, editing, keep, add, copying, had, wrong, left, running, input, pick, reviewing, setReviewing, work,
+    take: async (f: Work) => setLeft(await take(a, term, f)),
     end: ends[a.cmid] ?? null,
     /** Another one is going up. */
     taken: job != null && !running,
@@ -55,7 +67,7 @@ export function useHanding(a: Assignment, state: AssignmentState) {
     remove: (name: string) => (setLeft([]), void drop(a.cmid, name)),
     toggle: (f: RemoteFile) => (dismiss(a.cmid), setOut((was) => (was.has(place(f)) ? new Set([...was].filter((x) => x !== place(f))) : new Set([...was, place(f)])))),
     out,
-    send: (plan: Pick<Plan, "send" | "accepted">) => (setReviewing(false), setLeft([]), void send(a, { keep, add, ...plan })),
+    send: (plan: Pick<Plan, "send" | "accepted">) => (setReviewing(false), setLeft([]), void send(a, { keep, add, ...plan }, folder)),
   };
 }
 export type Handing = ReturnType<typeof useHanding>;
@@ -91,19 +103,21 @@ export function Preparing({ assignment: a, hand: h }: { assignment: Assignment; 
 
   const replaced = t("Se cambia por el archivo nuevo", "The new file takes its place");
   const some = h.had.length + h.add.length + h.copying.length > 0;
-  const many = h.wrong.find((p) => p.kind === "many" || p.kind === "same");
+  // The rest is kept out when it is chosen, but a file of the folder can change afterwards.
+  const wrong = h.wrong.filter((p) => ["many", "same", "big", "type", "blank"].includes(p.kind));
   const choose = () => h.input.current?.click();
   const zone = cx("mt-3 rounded-[18px] border-2 border-dashed transition-colors", over ? "border-ink bg-sunken" : "border-line");
-  const trouble = (h.left.length > 0 || many) && (
+  const trouble = (h.left.length > 0 || wrong.length > 0) && (
     <ul role="alert" className="mt-2 space-y-1 rounded-ctl bg-terracotta px-3.5 py-2.5 text-[13px] leading-snug text-terracotta-ink">
       {h.left.map((p, i) => <li key={i}>{p instanceof Error ? troubleText(p, t) : problemText(p, a.rules, t)}</li>)}
-      {many && <li>{problemText(many, a.rules, t)}</li>}
+      {wrong.map((p, i) => <li key={`w${i}`}>{problemText(p, a.rules, t)}</li>)}
     </ul>
   );
   // On a phone nothing is dragged, and the button to choose is right below.
   if (!some) {
     return (
       <>
+        <FromFolder assignment={a} hand={h} />
         <button type="button" onClick={choose} className={cx(zone, "flex w-full flex-col items-center gap-2.5 px-5 py-6 text-center hover:border-muted/60 max-sm:hidden")}>
           <span className="grid h-11 w-11 place-items-center rounded-2xl bg-sunken text-soft"><FileUp className="h-[22px] w-[22px]" strokeWidth={1.8} /></span>
           <span className="text-sm text-soft">{over ? (max === 1 ? t("Suéltalo aquí", "Drop it here") : t("Suéltalos aquí", "Drop them here")) : max === 1 ? t("Arrastra tu archivo a esta ventana", "Drag your file into this window") : t("Arrastra tus archivos a esta ventana", "Drag your files into this window")}</span>
@@ -113,32 +127,63 @@ export function Preparing({ assignment: a, hand: h }: { assignment: Assignment; 
     );
   }
   return (
-    <div className={cx(zone, "p-2")}>
-      <FileList
-        files={h.had}
-        className="mb-2 bg-surface"
-        aside={(f) => {
-          const taken = h.out.has(place(f));
-          const gone = !h.keep.includes(f);
-          return {
-            gone,
-            note: taken ? t("Se quita de Moodle", "Comes off Moodle") : gone ? replaced : t("Ya está en Moodle", "Already on Moodle"),
-            action: taken ? <Button size="sm" kind="ghost" icon={RotateCcw} onClick={() => h.toggle(f)}>{t("Dejar", "Keep")}</Button> : gone ? null : <IconButton icon={Trash2} label={t(`Quitar ${f.name}`, `Remove ${f.name}`)} onClick={() => h.toggle(f)} />,
-          };
-        }}
-      />
-      {(h.add.length > 0 || h.copying.length > 0) && (
-        <ul className={cx(ROWS, "mb-2 bg-surface")}>
-          {h.add.filter((f) => !h.copying.some((c) => c.name === f.name)).map((f) => <New key={f.name} file={f} types={types} onOpen={() => handin.open(a.cmid, f)} onRemove={() => h.remove(f.name)} />)}
-          {h.copying.map((f) => <FileRow key={f.name} name={f.name} busy about={`${t("Copiando", "Copying")}… ${Math.round(f.part * 100)} %`} />)}
-        </ul>
-      )}
-      <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 px-3 py-2 text-center">
-        <Button size="sm" kind="outline" icon={Paperclip} onClick={choose}>{max === 1 ? t("Cambiar el archivo", "Change the file") : t("Agregar otro", "Add another")}</Button>
-        <span className="text-[13px] text-muted max-sm:hidden">{over ? t("Suéltalo aquí", "Drop it here") : t("o arrástralo a esta ventana", "or drag it into this window")}</span>
+    <>
+      <div className={cx(zone, "p-2")}>
+        <FileList
+          files={h.had}
+          className="mb-2 bg-surface"
+          aside={(f) => {
+            const taken = h.out.has(place(f));
+            const gone = !h.keep.includes(f);
+            return {
+              gone,
+              note: taken ? t("Se quita de Moodle", "Comes off Moodle") : gone ? replaced : t("Ya está en Moodle", "Already on Moodle"),
+              action: taken ? <Button size="sm" kind="ghost" icon={RotateCcw} onClick={() => h.toggle(f)}>{t("Dejar", "Keep")}</Button> : gone ? null : <IconButton icon={Trash2} label={t(`Quitar ${f.name}`, `Remove ${f.name}`)} onClick={() => h.toggle(f)} />,
+            };
+          }}
+        />
+        {(h.add.length > 0 || h.copying.length > 0) && (
+          <ul className={cx(ROWS, "mb-2 bg-surface")}>
+            {h.add.filter((f) => !h.copying.some((c) => c.name === f.name)).map((f) => <New key={f.name} file={f} types={types} work={h.work} onOpen={() => handin.open(a.cmid, f)} onRemove={() => h.remove(f.name)} />)}
+            {h.copying.map((f) => <FileRow key={f.name} name={f.name} busy about={`${t("Copiando", "Copying")}…${f.part ? ` ${Math.round(f.part * 100)} %` : ""}`} />)}
+          </ul>
+        )}
+        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 px-3 py-2 text-center">
+          <Button size="sm" kind="outline" icon={Paperclip} onClick={choose}>{max === 1 ? t("Cambiar el archivo", "Change the file") : t("Agregar otro", "Add another")}</Button>
+          <span className="text-[13px] text-muted max-sm:hidden">{over ? t("Suéltalo aquí", "Drop it here") : t("o arrástralo a esta ventana", "or drag it into this window")}</span>
+        </div>
+        {trouble}
       </div>
-      {trouble}
-    </div>
+      <FromFolder assignment={a} hand={h} />
+    </>
+  );
+}
+
+/** The student's own files, ready to be chosen. None is until they say so. */
+function FromFolder({ assignment: a, hand: h }: { assignment: Assignment; hand: Handing }) {
+  const { t } = useT();
+  const { handin } = useApp();
+  const [all, setAll] = useState(false);
+  const list = offers(a, h.work ?? [], h.add, handin.went[a.cmid]);
+  if (!list.length) return null;
+  const FEW = 5;
+  const full = a.rules.files!.max === 1 && h.had.length + h.add.length > 0;
+  return (
+    <section className="mt-3">
+      <h4 className="mb-1.5 px-1 text-[13px] font-semibold text-muted">{t("En tu carpeta", "In your folder")}</h4>
+      <ul className={ROWS}>
+        {(all ? list : list.slice(0, FEW)).map(({ file, against, no }) => (
+          <WorkRow key={file.path} assignment={a} file={file} note={no ? unfitText(no, a.rules, t) : undefined}>
+            {!no && against !== "same" && (
+              <Button size="sm" kind="outline" icon={full || against ? undefined : Plus} disabled={h.copying.length > 0} onClick={() => void h.take(file)} aria-label={t(`Elegir ${file.path}`, `Choose ${file.path}`)}>
+                {full || against ? t("Usar este", "Use this one") : t("Agregar", "Add")}
+              </Button>
+            )}
+          </WorkRow>
+        ))}
+      </ul>
+      {list.length > FEW && <Button size="sm" kind="ghost" className="mt-1.5" onClick={() => setAll(!all)}>{all ? t("Ver menos", "Show fewer") : t(`Ver los ${list.length}`, `Show all ${list.length}`)}</Button>}
+    </section>
   );
 }
 
@@ -149,14 +194,16 @@ export function Travelling({ hand: h }: { hand: Handing }) {
   return <ul className={cx(ROWS, "mt-3")}>{files.map((f) => <FileRow key={f.name} name={f.name} about={[extension(f.name).toUpperCase(), f.bytes != null && sizeText(f.bytes), "url" in f && t("se queda", "stays")].filter(Boolean).join(", ")} />)}</ul>;
 }
 
-function New({ file: f, types, onOpen, onRemove }: { file: LocalFile; types: string[]; onOpen: () => Promise<void>; onRemove?: () => void }) {
-  const { t } = useT();
+function New({ file: f, types, work, onOpen, onRemove }: { file: LocalFile; types: string[]; work: Work[] | null; onOpen: () => Promise<void>; onRemove?: () => void }) {
+  const { t, lang } = useT();
+  const { now } = useApp();
   const [trouble, setTrouble] = useState<string | null>(null);
   const doubt = accepts(types, f.name) === null;
+  const gone = f.from && work && !work.some((w) => w.path === f.from!.path);
   return (
     <FileRow
       name={f.name}
-      about={[extension(f.name).toUpperCase(), sizeText(f.bytes), t("sin enviar", "not sent"), doubt && t("Moodle dirá si acepta este tipo", "Moodle will say if it takes this kind")].filter(Boolean).join(", ")}
+      about={[extension(f.name).toUpperCase(), sizeText(f.bytes), t("sin enviar", "not sent"), savedText(f, t, lang, now), gone && t("ya no está en tu carpeta, va esta copia", "not in your folder any more, this copy goes"), doubt && t("Moodle dirá si acepta este tipo", "Moodle will say if it takes this kind")].filter(Boolean).join(", ")}
       trouble={trouble}
       onOpen={() => void onOpen().then(() => setTrouble(null), (e) => setTrouble(troubleText(e as Error, t)))}
     >
@@ -164,6 +211,9 @@ function New({ file: f, types, onOpen, onRemove }: { file: LocalFile; types: str
     </FileRow>
   );
 }
+
+/** When the student saved it, for the ones that come from their folder. */
+const savedText = (f: LocalFile, t: T, lang: Lang, now: number) => f.from && `${t("guardado", "saved")} ${ago(f.from.at, lang, Math.max(now, f.from.at))}`;
 
 /** The system's file picker, opened from the zone or from the button below. */
 export function Picker({ assignment: a, hand: h }: { assignment: Assignment; hand: Handing }) {
@@ -179,14 +229,14 @@ export function Orphans({ assignment: a, hand: h }: { assignment: Assignment; ha
   return (
     <div className="mt-3">
       <p className="mb-2 text-[13px] text-muted">{t("Estos archivos quedaron en este dispositivo sin enviarse:", "These files stayed on this device and were never sent:")}</p>
-      <ul className={ROWS}>{h.add.map((f) => <New key={f.name} file={f} types={[]} onOpen={() => handin.open(a.cmid, f)} onRemove={() => h.remove(f.name)} />)}</ul>
+      <ul className={ROWS}>{h.add.map((f) => <New key={f.name} file={f} types={[]} work={h.work} onOpen={() => handin.open(a.cmid, f)} onRemove={() => h.remove(f.name)} />)}</ul>
     </div>
   );
 }
 
 // ───────────────────────────────────────────────────────────── the last look
 
-export function Review({ assignment: a, state, hand: h }: { assignment: Assignment; state: AssignmentState; hand: Handing }) {
+export function Review({ assignment: a, state, hand: h, course }: { assignment: Assignment; state: AssignmentState; hand: Handing; course: string | null }) {
   const { t, lang } = useT();
   const { now } = useApp();
   const [accepted, setAccepted] = useState(false);
@@ -206,7 +256,7 @@ export function Review({ assignment: a, state, hand: h }: { assignment: Assignme
       center
       onClose={() => h.setReviewing(false)}
       title={again ? t("¿Cambiar lo que entregaste?", "Change what you handed in?") : t("¿Entregar esto?", "Hand this in?")}
-      subtitle={a.title}
+      subtitle={[a.title, course].filter(Boolean).join(", ")}
       footer={
         <>
           {/* On a phone the three don't fit, and the cross does the same. */}
@@ -230,16 +280,18 @@ export function Review({ assignment: a, state, hand: h }: { assignment: Assignme
   );
 }
 
-function Group({ title, files, gone }: { title: string; files: { name: string; bytes: number | null; folder?: string }[]; gone?: boolean }) {
+function Group({ title, files, gone }: { title: string; files: (RemoteFile | LocalFile)[]; gone?: boolean }) {
+  const { t, lang } = useT();
+  const { now } = useApp();
   if (!files.length) return null;
   return (
     <section className="mb-4 last-of-type:mb-0">
       <h3 className={cx("text-[13px] font-semibold", gone ? "text-terracotta-ink" : "text-muted")}>{title}</h3>
       <ul className="mt-1 space-y-1">
         {files.map((f) => (
-          <li key={`${f.folder ?? ""}${f.name}`} className="flex items-baseline gap-3 text-sm">
+          <li key={`${"folder" in f ? f.folder : ""}${f.name}`} className="flex items-baseline gap-3 text-sm">
             <span className={cx("min-w-0 flex-1 font-semibold [overflow-wrap:anywhere]", gone && "font-medium line-through")}>{f.name}</span>
-            {f.bytes != null && <span className="shrink-0 text-[13px] text-muted">{sizeText(f.bytes)}</span>}
+            <span className="shrink-0 text-right text-[13px] text-muted">{[f.bytes != null && sizeText(f.bytes), !("url" in f) && savedText(f, t, lang, now)].filter(Boolean).join(", ")}</span>
           </li>
         ))}
       </ul>
