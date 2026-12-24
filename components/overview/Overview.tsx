@@ -195,11 +195,11 @@ function Attention() {
   const { t, lang } = usePrefs();
   const { pulse, current, work, now } = useApp();
   const { setPanel } = useUi();
-  const { sync } = pulse.data;
 
   const pick = (): { tone: Tone; icon: LucideIcon; text: string; detail?: string; action: string; href?: string; run?: () => void } | null => {
-    if (sync.grades.auth || (pulse.connected === false && MOODLE_ACCESS !== "none")) {
-      return { tone: "terracotta", icon: PlugZap, text: t("Moodle pide iniciar sesión otra vez.", "Moodle wants you to sign in again."), detail: t("Lo que ves es de la última lectura.", "What you see is from the last read."), action: t("Reconectar", "Reconnect"), run: () => setPanel("sync") };
+    if (pulse.session === "expired" || pulse.session === "off") {
+      const ended = pulse.session === "expired";
+      return { tone: ended ? "terracotta" : "blue", icon: PlugZap, text: ended ? t("Moodle pide iniciar sesión otra vez.", "Moodle wants you to sign in again.") : t("Este dispositivo está desconectado de Moodle.", "This device is disconnected from Moodle."), detail: t("Lo que ves es de la última lectura.", "What you see is from the last read."), action: t("Reconectar", "Reconnect"), run: () => setPanel("sync") };
     }
     const running = current.filter((c) => c.running).sort(byUrgency);
     const critical = running.find((c) => c.a.status === "critical");

@@ -5,6 +5,7 @@ import { timeline } from "../grades/history.ts";
 import { resolveCourse } from "../grades/resolve.ts";
 import { externalId } from "../sorter/moodle.ts";
 import { demoData, demoTables } from "./demo.ts";
+import { sessionOf } from "./session.ts";
 import { emptyData, loadData, makeBackup, mergeBackup, saveData, type KeyValue } from "./storage.ts";
 
 const NOW = Date.parse("2026-11-01T12:00:00-05:00");
@@ -144,4 +145,17 @@ describe("backups", () => {
     const { extras } = mergeBackup(emptyData(), JSON.stringify({ app: "ace-taskboard", version: 1, data: {}, extras: { "ace-theme": "light", "some-other-site": "x" } }));
     assert.deepEqual(Object.keys(extras), ["ace-theme"]);
   });
+});
+
+test("never signed in, signed out and expired are three different things", () => {
+  const grades = (at: number | null, auth = false) => ({ at, auth });
+  assert.equal(sessionOf({ access: "app", connected: false, grades: grades(null) }), "never");
+  assert.equal(sessionOf({ access: "app", connected: false, grades: grades(5) }), "off");
+  assert.equal(sessionOf({ access: "app", connected: false, grades: grades(5, true) }), "expired");
+  // The token is still in its file, but Moodle no longer takes it.
+  assert.equal(sessionOf({ access: "app", connected: true, grades: grades(5, true) }), "expired");
+  assert.equal(sessionOf({ access: "app", connected: true, grades: grades(null) }), "on");
+  assert.equal(sessionOf({ access: "app", connected: null, grades: grades(null) }), "checking");
+  assert.equal(sessionOf({ access: "none", connected: false, grades: grades(null) }), "none");
+  assert.equal(sessionOf({ access: "demo", connected: true, grades: grades(null) }), "on");
 });

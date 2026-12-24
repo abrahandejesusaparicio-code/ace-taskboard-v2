@@ -33,8 +33,8 @@ export function useSyncLabel(): { text: string; tone: Tone; icon: Icon; busy: bo
   if (pulse.syncing || board.busy) return { text: pulse.progress ? t(`Leyendo ${pulse.progress.done} de ${pulse.progress.total}`, `Reading ${pulse.progress.done} of ${pulse.progress.total}`) : t("Actualizando", "Updating"), tone: "neutral", icon: RefreshCw, busy: true };
   if (DEMO) return { text: t("Datos de ejemplo", "Sample data"), tone: "lavender", icon: FlaskConical, busy: false };
   if (offline) return { text: t("Sin conexión", "Offline"), tone: "peach", icon: CloudOff, busy: false };
-  if (grades.auth || (pulse.connected === false && at > 0 && MOODLE_ACCESS !== "none")) return { text: t("Reconectar Moodle", "Reconnect Moodle"), tone: "terracotta", icon: PlugZap, busy: false };
-  if (pulse.connected === false && MOODLE_ACCESS !== "none") return { text: t("Conectar Moodle", "Connect Moodle"), tone: "blue", icon: PlugZap, busy: false };
+  if (pulse.session === "expired" || pulse.session === "off") return { text: t("Reconectar Moodle", "Reconnect Moodle"), tone: pulse.session === "expired" ? "terracotta" : "blue", icon: PlugZap, busy: false };
+  if (pulse.session === "never") return { text: t("Conectar Moodle", "Connect Moodle"), tone: "blue", icon: PlugZap, busy: false };
   if (!at) return tasks.state === "error" ? { text: t("No se pudo sincronizar", "Couldn't sync"), tone: "peach", icon: CircleAlert, busy: false } : { text: t("Sincronizar", "Sync"), tone: "blue", icon: RefreshCw, busy: false };
   if (grades.state === "error" || tasks.state === "error") return { text: t(`Sin actualizar desde ${ago(at, lang, now)}`, `Last updated ${ago(at, lang, now)}`), tone: "peach", icon: CircleAlert, busy: false };
   return { text: ago(at, lang, now), tone: now - at > DAY ? "peach" : "neutral", icon: grades.state === "partial" ? CircleAlert : CheckCircle2, busy: false };
@@ -101,13 +101,13 @@ export function SyncStatus() {
   const { pulse, board } = useApp();
   const { sync } = pulse.data;
   const tasks = useTasksStatus();
-  const off = pulse.connected === false && !DEMO && MOODLE_ACCESS !== "none";
+  const off = pulse.session === "never" || pulse.session === "off";
   return (
     <>
       {!pulse.saved && <p className="mb-4 rounded-ctl bg-terracotta px-4 py-3 text-[13px] text-terracotta-ink">{t("Este dispositivo no dejó guardar. Lo que cambies se pierde al cerrar.", "This device refused to save. Changes are lost when you close.")}</p>}
       {WEBSITE && <p className="mb-2 rounded-ctl bg-blue px-4 py-3 text-[13px] text-blue-ink">{t("En la página web solo está el tablero. Tus notas son privadas y solo se leen desde la app.", "The website only has the board. Your grades are private and only the app reads them.")}</p>}
       {board.problem && <p role="alert" className="mb-2 rounded-ctl bg-peach px-4 py-3 text-[13px] text-peach-ink">{board.problem === "off" ? t("Esta página no tiene acceso a Moodle. La app y el organizador de tu PC actualizan el tablero solos.", "This page has no access to Moodle. The app and the organizer on your computer update the board on their own.") : `${t("No se pudo actualizar", "Couldn't update")}: ${board.problem}`}</p>}
-      {(off || (sync.grades.auth && !DEMO && MOODLE_ACCESS !== "none")) && <Connect />}
+      {(off || pulse.session === "expired") && <Connect />}
       <ul className="divide-y divide-line">
         <PartRow icon={KanbanSquare} name={t("Tareas del tablero", "Board tasks")} status={tasks} partialText="" paused={off && tasks === sync.tasks} />
         {!WEBSITE && (

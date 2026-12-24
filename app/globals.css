@@ -85,6 +85,8 @@
     background-image: radial-gradient(60rem 32rem at 88% -8rem, rgb(var(--glow) / 0.55), transparent 70%);
     background-repeat: no-repeat;
   }
+  /* No line with a single word left over. */
+  p { text-wrap: pretty; }
   h1, h2, h3 { @apply font-semibold; letter-spacing: -0.018em; word-spacing: 0.08em; text-wrap: balance; }
   button, input, select, textarea { font: inherit; color: inherit; word-spacing: inherit; text-rendering: inherit; }
   button { cursor: pointer; }

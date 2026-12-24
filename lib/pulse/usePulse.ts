@@ -14,6 +14,7 @@ import { supabase } from "../supabaseClient";
 import { submitSurvey, type Survey } from "../surveys/feedback.ts";
 import { demoData, demoRun } from "./demo.ts";
 import { DEMO } from "./demoFlag.ts";
+import { sessionOf } from "./session.ts";
 import { asideKeys, emptyData, loadData, makeBackup, mergeBackup, saveData, type PulseData } from "./storage.ts";
 import { applySync, autoSyncDue, runSync } from "./sync.ts";
 
@@ -154,6 +155,8 @@ export function usePulse({ onNews }: { onNews: (news: Change[], data: PulseData)
           throw new Error(String(e));
         });
         failures.current = 0;
+        // Moodle just said yes: nothing is expired any more, even before the read ends.
+        update((d) => ({ ...d, sync: { ...d.sync, grades: { ...d.sync.grades, auth: false }, tasks: { ...d.sync.tasks, auth: false }, surveys: { ...d.sync.surveys, auth: false } } }));
         setConnected(true);
         sync();
       },
@@ -165,7 +168,8 @@ export function usePulse({ onNews }: { onNews: (news: Change[], data: PulseData)
     [update, sync],
   );
 
-  return { data, ready, saved, syncing, progress, connected, access: DEMO ? ("demo" as const) : MOODLE_ACCESS, sync, ...actions };
+  const access = DEMO ? ("demo" as const) : MOODLE_ACCESS;
+  return { data, ready, saved, syncing, progress, connected, access, session: sessionOf({ access, connected, grades: data.sync.grades }), sync, ...actions };
 }
 
 export type Pulse = ReturnType<typeof usePulse>;
