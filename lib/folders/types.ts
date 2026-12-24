@@ -103,6 +103,8 @@ export interface FolderJob {
   repeated: boolean;
   choice?: string;
   again?: boolean;
+  /** When Moodle was asked. A folder that knows something later stays as it is. */
+  read: number;
 }
 
 export interface NewText {
@@ -111,6 +113,7 @@ export interface NewText {
   asked: string;
   day: string;
   facts: Facts;
+  read: number;
 }
 
 /** What it takes to prepare folders: the app's own commands, or the same program asked by the organizer. */

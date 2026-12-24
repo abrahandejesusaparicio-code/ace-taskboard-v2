@@ -77,7 +77,7 @@ async function folders(ask: Caller, source: MoodleSource) {
   const { prepareFolders } = await import("../lib/folders/organizer.ts");
   try {
     for (const { term, folders, files, trouble } of (await prepareFolders(ask, source)) ?? []) {
-      console.log(`\nCarpetas ${term}: ${folders} revisadas, ${files} archivos nuevos`);
+      console.log(`\nCarpetas ${term}: ${folders} revisadas, archivos nuevos: ${files}`);
       for (const line of trouble) console.log(`${ICON.aviso} ${line}`);
     }
   } catch (e) {

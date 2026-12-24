@@ -3,7 +3,7 @@
 import { ArrowUpRight, Plus, RotateCcw, SlidersHorizontal, Zap } from "lucide-react";
 import { neededText, reason } from "@/components/app/parts";
 import { useApp, type Course } from "@/components/app/state";
-import { countKind, KIND } from "@/components/app/words";
+import { countKind, KIND, listed } from "@/components/app/words";
 import { Card, LinkButton, NumberField, Pill } from "@/components/ui";
 import { grade, needed, points } from "@/lib/grades/describe.ts";
 import { recovery, type Step } from "@/lib/grades/recovery.ts";
@@ -21,8 +21,7 @@ export default function RecoveryPlan({ course: c }: { course: Course }) {
   const plan = recovery(a, pulse.data.effort, now);
   if (!plan.steps.length && !a.retakes.length) return null;
   const most = Math.max(1, ...plan.steps.map((s) => s.points ?? 0));
-  const list = plan.kinds.map((k) => countKind(k.kind, k.count, t));
-  const spoken = list.length > 1 ? `${list.slice(0, -1).join(", ")} ${t("y", "and")} ${list[list.length - 1]}` : list[0];
+  const spoken = listed(plan.kinds.map((k) => countKind(k.kind, k.count, t)), lang);
   const need = a.aim.required;
   const goal = a.aim.target === a.target ? grade(a.target) : t(`la reválida (${grade(a.aim.target)})`, `the reválida (${grade(a.aim.target)})`);
   const onBoard = new Map(tasks.tasks.flatMap((x) => { const l = link(x); return l?.courseId === c.id ? [[l.itemId, x] as const] : []; }));

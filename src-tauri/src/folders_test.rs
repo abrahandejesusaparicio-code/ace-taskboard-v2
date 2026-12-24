@@ -35,7 +35,10 @@ impl Computer {
         make_pdf(&self.1, "27-01", cmid, &format!("{DOOR}{url}"), "26.8", |_, part| fresh(part, bytes).map_err(trouble)).unwrap()
     }
     fn text(&self, cmid: u64, text: &str, asked: &str, day: &str) -> Folder {
-        write(&self.1, "27-01", cmid, &NewText { text: text.into(), key: text.into(), asked: asked.into(), day: day.into(), facts: Value::Null }).unwrap()
+        self.text_read(cmid, text, asked, day, 0)
+    }
+    fn text_read(&self, cmid: u64, text: &str, asked: &str, day: &str, read: u64) -> Folder {
+        write(&self.1, "27-01", cmid, &NewText { text: text.into(), key: text.into(), asked: asked.into(), day: day.into(), facts: Value::Null, read }).unwrap()
     }
     /// Everything there is in the term's folder, without the hidden ones.
     fn tree(&self) -> Vec<String> {
@@ -150,6 +153,40 @@ fn a_file_arrives_once_for_each_version() {
     assert_eq!((c.read("Física I/A/Resources/Guía.pdf"), c.read("Física I/A/Resources/Guía (2027-01-12).pdf")), ("dos con mis notas".into(), "tres".into()));
     assert_eq!(c.work(1), [("Resources/Guía.pdf".to_string(), false)]);
     assert_eq!(fs::read_dir(c.uni("Física I/A/Resources")).unwrap().count(), 2, "nothing half-done is left");
+}
+
+#[test]
+fn an_older_reading_never_undoes_a_newer_one() {
+    let c = Computer::new("late");
+    let start = now();
+    let at = |read, version| Job { read, ..job(1, "A", vec![wanted("g", "Guía.pdf", version)]) };
+    let says = |read, text: &str| {
+        c.text_read(1, text, text, "2027-01-10", read);
+        c.read("Física I/A/INSTRUCTIONS.md")
+    };
+    c.open(&at(start - 100, 3));
+    c.get(1, "g", b"tres");
+    assert_eq!(says(start - 100, "tres"), "tres");
+    // The organizer asked Moodle later, with the app closed.
+    c.open(&at(start - 10, 5));
+    c.get(1, "g", b"cinco");
+    assert_eq!(says(start - 10, "cinco"), "cinco");
+    // The app opens with what it knew.
+    let f = c.open(&at(start - 50, 3));
+    assert_eq!((f.files[0].step, f.files[0].at), ("ready", Some(5)));
+    assert_eq!(says(start - 50, "tres"), "cinco");
+    assert_eq!(c.open(&Job { again: true, ..at(start - 50, 3) }).files[0].at, Some(5), "asking for another try doesn't bring the old list back");
+    assert_eq!(c.tree(), ["Física I/A/INSTRUCTIONS.md", "Física I/A/My Work", "Física I/A/Originals/Guía (2027-01-03).pdf", "Física I/A/Originals/INSTRUCTIONS (2027-01-10).md", "Física I/A/Resources/Guía.pdf"]);
+    // Reading the same again isn't worth a new date in the folder.
+    let kept = || fs::read(c.uni("Física I/A").join(MEMORY)).unwrap();
+    let before = kept();
+    c.open(&at(start, 5));
+    assert!(kept() == before);
+    // The next time it asks, it goes on.
+    assert_eq!(says(start, "seis"), "seis");
+    // A clock that was a day ahead and was put right.
+    c.open(&at(start + 24 * 60 * 60 * 1000, 7));
+    assert_eq!(c.open(&at(start + 1, 8)).files[0].at, Some(8));
 }
 
 #[test]

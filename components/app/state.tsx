@@ -34,7 +34,7 @@ import { useSubjects } from "@/lib/useSubjects";
 import { useTasks, type NewTaskOptions } from "@/lib/useTasks";
 import { draftFor } from "@/components/tasks/draft";
 import type { Halfway } from "./parts";
-import { describeStatus } from "./words";
+import { describeStatus, listed } from "./words";
 
 export interface Course {
   id: number;
@@ -149,10 +149,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const graded = news.filter((n) => n.kind === "graded" || n.kind === "regraded");
       // The text and the files of one assignment usually change together.
       const asked = [...new Map(news.filter((n) => n.kind === "asked_changed" || n.kind === "files_changed").map((n) => [n.cmid, n])).values()];
+      const names = asked.flatMap((n) => n.itemName ?? []);
+      const which = listed(names.length > 3 ? [...names.slice(0, 2), t(`${names.length - 2} más`, `${names.length - 2} more`)] : names, lang);
       const lines = [
         ...moved.map((n) => `${n.courseName}: ${describeStatus(n.to as never, t).toLowerCase()}`),
         ...graded.filter((g) => !moved.some((m) => m.courseId === g.courseId)).map((n) => `${n.itemName}: ${grade(Number(n.to))}`),
-        ...asked.map((n) => t(`El profesor cambió ${n.itemName}`, `The teacher changed ${n.itemName}`)),
+        ...(asked.length ? [`${t(asked.length > 1 ? "Cambiaron en Moodle" : "Cambió en Moodle", "Changed on Moodle")}: ${which}`] : []),
       ];
       if (!lines.length) return;
       const title = moved.length ? t("Cambió el estado de una materia", "A course changed status") : graded.length === 1 ? t("Nota nueva", "New grade") : graded.length ? t(`${graded.length} notas nuevas`, `${graded.length} new grades`) : asked.length === 1 ? t("Cambió una tarea", "An assignment changed") : t(`Cambiaron ${asked.length} tareas`, `${asked.length} assignments changed`);
@@ -161,7 +163,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       notify(title, lines.slice(0, 4).join("\n"), "pulse-news");
       void data;
     },
-    [toast, t],
+    [toast, t, lang],
   );
   const pulse = usePulse({ onNews });
 

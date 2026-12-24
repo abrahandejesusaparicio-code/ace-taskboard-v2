@@ -67,10 +67,20 @@ struct Memory {
     course: u64,
     cmid: u64,
     title: String,
+    /// When Moodle was asked about what is here. What was read before that changes nothing.
+    read: u64,
     text: Option<Text>,
     files: Vec<Kept>,
     /// Earlier versions, set aside.
     old: Vec<String>,
+}
+
+impl Memory {
+    /// The app opens with what it knew, and the organizer may have asked later.
+    fn knows_more(&self, read: u64) -> bool {
+        // One from the future is a clock that was put right.
+        self.read > read && self.read <= now() + 10 * 60 * 1000
+    }
 }
 
 #[derive(Serialize, Deserialize, Default, Clone, PartialEq, Debug)]
@@ -279,6 +289,9 @@ pub struct Job {
     /// Put back what the student took away, and try again what failed.
     #[serde(default)]
     again: bool,
+    /// When Moodle was asked.
+    #[serde(default)]
+    read: u64,
 }
 
 #[derive(Deserialize, Clone, Default)]
@@ -301,6 +314,8 @@ pub struct NewText {
     day: String,
     #[serde(default)]
     facts: Value,
+    #[serde(default)]
+    read: u64,
 }
 
 pub fn answer(place: &Place, ask: Ask) -> Result<Value, String> {
@@ -686,9 +701,16 @@ fn open(place: &Place, name: &str, job: &Job) -> Result<Folder, String> {
             }
         };
         let before = memory.clone();
-        (memory.course, memory.cmid, memory.title) = (job.course, job.cmid, job.title.clone());
-        note(&dir, &mut memory, job);
+        let late = memory.knows_more(job.read);
+        if !late {
+            (memory.course, memory.cmid, memory.title) = (job.course, job.cmid, job.title.clone());
+            note(&mut memory, job);
+        }
+        if job.again {
+            retry(&dir, &mut memory);
+        }
         if memory != before {
+            memory.read = if late { memory.read } else { job.read };
             save(&dir.join(MEMORY), &memory)?;
         }
         for sub in [RESOURCES, ORIGINALS, WORK] {
@@ -750,7 +772,7 @@ fn sweep(dir: &Path) {
 }
 
 /// Moodle's list, next to what is already here.
-fn note(dir: &Path, m: &mut Memory, job: &Job) {
+fn note(m: &mut Memory, job: &Job) {
     for k in &mut m.files {
         k.gone = !job.files.iter().any(|w| w.url == k.url);
     }
@@ -783,18 +805,20 @@ fn note(dir: &Path, m: &mut Memory, job: &Job) {
             k.went_well();
         }
     }
-    if job.again {
-        if m.text.as_ref().is_some_and(|t| !inside(dir, &t.path).is_ok_and(|p| p.is_file())) {
-            m.text = None;
-        }
-        for k in &mut m.files {
-            k.went_well();
-            if k.step(dir) == "removed" && !k.gone {
-                if !inside(dir, &k.path).is_ok_and(|p| p.is_file()) {
-                    k.stamp = None;
-                } else if let Some(p) = &mut k.pdf {
-                    p.stamp = None;
-                }
+}
+
+/// The student asked for what isn't here, or for another try.
+fn retry(dir: &Path, m: &mut Memory) {
+    if m.text.as_ref().is_some_and(|t| !inside(dir, &t.path).is_ok_and(|p| p.is_file())) {
+        m.text = None;
+    }
+    for k in &mut m.files {
+        k.went_well();
+        if k.step(dir) == "removed" && !k.gone {
+            if !inside(dir, &k.path).is_ok_and(|p| p.is_file()) {
+                k.stamp = None;
+            } else if let Some(p) = &mut k.pdf {
+                p.stamp = None;
             }
         }
     }
@@ -973,11 +997,10 @@ fn decode(base64: &str, part: &Path) -> Result<(), String> {
 fn write(place: &Place, name: &str, cmid: u64, new: &NewText) -> Result<Folder, String> {
     alone(place, || {
         let (root, dir, mut memory) = ready(place, name, cmid)?;
-        let was = memory.text.take();
-        if was.as_ref().is_some_and(|t| t.key == new.key) {
-            memory.text = was;
+        if memory.knows_more(new.read) || memory.text.as_ref().is_some_and(|t| t.key == new.key) {
             return Ok(view(&root, &dir, &memory));
         }
+        let was = memory.text.take();
         let part = dir.join(files::part_name());
         fresh(&part, new.text.as_bytes()).map_err(trouble)?;
         let before = was.as_ref().map(|t| Was {
@@ -990,6 +1013,7 @@ fn write(place: &Place, name: &str, cmid: u64, new: &NewText) -> Result<Folder, 
         let (path, _) = settle(&dir, &part, TEXT, &new.day, before, &mut memory.old)?;
         let t = new.clone();
         memory.text = Some(Text { path, hash: hash(t.text.as_bytes()), key: t.key, asked: t.asked, day: t.day, facts: t.facts });
+        memory.read = t.read;
         save(&dir.join(MEMORY), &memory)?;
         Ok(view(&root, &dir, &memory))
     })

@@ -216,6 +216,17 @@ describe("preparing a folder", () => {
     assert.deepEqual(done, [], "the second time there is nothing to do");
   });
 
+  test("an older reading never undoes a newer one", async () => {
+    const { disk, done, run } = await setUp();
+    await prepare(run, job(make({ instructions: "<p>ocho</p>", readAt: NOW })));
+    done.length = 0;
+    await prepare(run, job(make({ instructions: "<p>cinco</p>", files: [], readAt: NOW - 60_000 })));
+    assert.deepEqual(done, []);
+    assert.match(disk.read(TERM, 501), /ocho/);
+    await prepare(run, job(make({ instructions: "<p>nueve</p>", readAt: NOW + 60_000 })));
+    assert.match(disk.read(TERM, 501), /nueve/);
+  });
+
   test("one file that fails doesn't stop the rest, and isn't tried again right away", async () => {
     const { disk, done, run } = await setUp({ before: (what, name) => { if (what === "fetch" && name === "Datos.csv") throw new OneFileError("Moodle respondió 404", Date.now() + 1e6); } });
     const folder = await prepare(run, job());

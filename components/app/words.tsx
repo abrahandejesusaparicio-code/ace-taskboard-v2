@@ -58,6 +58,9 @@ export const KIND: Record<Kind, { icon: Icon; one: [string, string]; many: [stri
 };
 export const countKind = (kind: Kind, n: number, t: T) => `${n} ${n === 1 ? t(...KIND[kind].one).toLowerCase() : t(...KIND[kind].many)}`;
 
+/** "a, b y c", and "a e Informe 2" when Spanish needs it. */
+export const listed = (names: string[], lang: Lang) => new Intl.ListFormat(lang === "es" ? "es" : "en-GB").format(names);
+
 export const STATE_LOOK: Record<ItemState, { tone: Tone; icon: Icon }> = {
   graded: { tone: "sage", icon: CircleCheck },
   submitted: { tone: "blue", icon: Hourglass },

@@ -97,7 +97,7 @@ function Folders() {
             {look.ready ? <Button kind="outline" icon={FolderOpen} onClick={() => show(null)}>{t("Abrir", "Open")}</Button> : <Button kind="outline" onClick={() => folders.choose()}>{t("Elegir otra", "Choose another")}</Button>}
           </Row>
           {waiting.length > 0 && (
-            <ul className="mb-1 space-y-1 rounded-ctl bg-peach px-3.5 py-2.5 text-[13px] leading-snug text-peach-ink">
+            <ul className="mb-3.5 space-y-1 rounded-ctl bg-peach px-3.5 py-2.5 text-[13px] leading-snug text-peach-ink">
               {waiting.slice(0, 5).map(({ cmid, why }) => <li key={cmid}><button type="button" onClick={() => view(cmid)} className="text-left underline-offset-4 hover:underline"><b className="font-semibold">{title(cmid)}.</b> {why}</button></li>)}
               {waiting.length > 5 && <li>{t(`y ${waiting.length - 5} más`, `and ${waiting.length - 5} more`)}</li>}
             </ul>

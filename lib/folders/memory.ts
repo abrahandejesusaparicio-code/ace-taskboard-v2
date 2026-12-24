@@ -44,6 +44,8 @@ export function memoryDisk({ before = () => {}, converter = "26.8", pick = (term
   const picked = new Map<string, Term>();
   const texts = new Map<string, string>();
   const works = new Map<string, Work[]>();
+  /** When Moodle was asked about what each one has. */
+  const reads = new Map<string, number>();
   // What is answered is a copy, as it is when it comes from the disk.
   const copy = <T>(x: T): T => structuredClone(x);
 
@@ -97,6 +99,9 @@ export function memoryDisk({ before = () => {}, converter = "26.8", pick = (term
         t.folders.set(job.cmid, f);
         t.dirs.add(folderName(job.into));
       }
+      const key = `${term} ${job.cmid}`;
+      if ((reads.get(key) ?? 0) > job.read) return copy(f);
+      reads.set(key, job.read);
       const was = f.files;
       const kept = was.filter((x) => x.path && !job.files.some((w) => w.url === x.url)).map((x) => ({ ...x, gone: true }));
       f.files = [
@@ -138,7 +143,7 @@ export function memoryDisk({ before = () => {}, converter = "26.8", pick = (term
     },
     async write(term, cmid, text) {
       const f = one(term, cmid);
-      if (f.text?.key !== text.key) {
+      if (f.text?.key !== text.key && (reads.get(`${term} ${cmid}`) ?? 0) <= text.read) {
         await before("write", text.text);
         f.text = { path: "INSTRUCTIONS.md", key: text.key, asked: text.asked, facts: text.facts, here: true };
         texts.set(`${term} ${cmid}`, text.text);

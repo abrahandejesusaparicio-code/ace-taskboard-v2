@@ -118,7 +118,7 @@ export function repeatedTitles(all: Assignment[]): Set<number> {
 }
 
 export function askFor({ a, course, repeated }: Job, options: Options, extra: { choice?: string; again?: boolean } = {}): FolderJob {
-  return { cmid: a.cmid, course: a.courseId, title: a.title, into: options.into[a.courseId] ?? course, files: filesOf(a), repeated, ...extra };
+  return { cmid: a.cmid, course: a.courseId, title: a.title, into: options.into[a.courseId] ?? course, files: filesOf(a), repeated, read: a.readAt, ...extra };
 }
 
 export function estimate(jobs: Job[]): { files: number; bytes: number } {
@@ -197,5 +197,6 @@ export function instructions({ a, course, worth: said }: Job, folder: Folder, la
     asked: mark(JSON.stringify([a.title, dueAt, closesAt, a.instructions.replace(/\s+/g, " ")])),
     day: dayOf(a.readAt),
     facts: { worth, extendedTo },
+    read: a.readAt,
   };
 }

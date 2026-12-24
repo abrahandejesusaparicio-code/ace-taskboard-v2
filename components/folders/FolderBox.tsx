@@ -60,7 +60,7 @@ export function WorkRow({ cmid, file: f, trouble, children }: { cmid: number; fi
   const { now } = useApp();
   const show = useShow();
   const name = nameOf(f.path);
-  const about = [extension(name).toUpperCase(), sizeText(f.bytes), ago(f.at, lang, Math.max(now, f.at)), f.edited ? t("la cambiaste tú", "changed by you") : roomOf(f.path) && t(`en ${roomOf(f.path)}`, `in ${roomOf(f.path)}`)].filter(Boolean).join(", ");
+  const about = [extension(name).toUpperCase(), sizeText(f.bytes), ago(f.at, lang, Math.max(now, f.at)), f.edited ? t("lo cambiaste tú", "changed by you") : roomOf(f.path) && t(`en ${roomOf(f.path)}`, `in ${roomOf(f.path)}`)].filter(Boolean).join(", ");
   return <FileRow name={name} about={about} trouble={trouble} onOpen={() => show(cmid, f.path)}>{children}</FileRow>;
 }
 
@@ -69,7 +69,7 @@ export function useLocal(a: Assignment): (f: RemoteFile) => Aside {
   const { t } = useT();
   const { folders } = useApp();
   const show = useShow();
-  const folder = folders.of(a.cmid);
+  const folder = folders.look?.ready ? folders.of(a.cmid) : null;
   return (f) => {
     const mine = folder?.here ? folder.files.find((x) => x.url === f.url && x.path && x.step !== "removed") : null;
     if (!mine) return {};
@@ -131,10 +131,10 @@ export function FolderBox({ assignment: a, still, work }: { assignment: Assignme
   if (folder.choices.length) {
     return wrap(
       <div className={BOX}>
-        <p className="text-sm leading-snug">{t("Ya tienes una carpeta que podría ser de esta tarea. ¿Cuál es?", "You already have a folder that could be this assignment's. Which one is it?")}</p>
+        <p className="text-sm leading-snug">{folder.choices.length === 1 ? t("Ya tienes una carpeta que podría ser de esta tarea. ¿Es esta?", "You already have a folder that could be this assignment's. Is it this one?") : t("Ya tienes carpetas que podrían ser de esta tarea. ¿Cuál es?", "You already have folders that could be this assignment's. Which one is it?")}</p>
         <div className="mt-3 flex flex-wrap gap-2">
           {folder.choices.map((name) => <Button key={name} size="sm" kind="outline" icon={FolderOpen} disabled={asking} onClick={() => make({ choice: name })}>{name}</Button>)}
-          <Button size="sm" kind="ghost" icon={FolderPlus} disabled={asking} onClick={() => make({ choice: "" })}>{t("Ninguna, crea una nueva", "None, make a new one")}</Button>
+          <Button size="sm" kind="ghost" icon={FolderPlus} disabled={asking} onClick={() => make({ choice: "" })}>{t("No, crea una nueva", "No, make a new one")}</Button>
         </div>
       </div>,
     );
