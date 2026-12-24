@@ -22,6 +22,7 @@
     "@dnd-kit/utilities": "^3.2.2",
     "@supabase/supabase-js": "^2.58.0",
     "@tauri-apps/api": "^2.13.0",
+    "htmlparser2": "^12.0.0",
     "lucide-react": "^0.469.0",
     "next": "^15.5.4",
     "react": "^19.0.0",

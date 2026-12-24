@@ -17,6 +17,20 @@ What comes after the revamp, in order. Written on December 24, 2026, from the th
 
 The times are estimates and include the checks. The polish each document leaves for last (Submissions 4, Portal 5) is part of the stage it belongs to.
 
+## Where it stands
+
+**Stage 1 is started, and nothing of it shows in the app yet.** Written and saved on December 24:
+
+- `lib/html.ts` turns a teacher's instructions into safe text. It has tests.
+- `lib/moodle/assignments.ts` and `lib/moodle/files.ts` hold the record of one assignment: rules, dates, files, submission and state. They have no tests yet.
+
+**Left for stage 1, in order:**
+
+1. Fill that record from the sync (`lib/moodle/readGrades.ts`), save it on the device, and refresh one assignment when it is opened.
+2. Give each activity its own task when a course repeats a title. Today both share one key (`externalId`), so by the code the board keeps a single task for the two. One real course has this case.
+3. Fetch and open Moodle's files: `src-tauri/src/files.rs`, a `Files.kt` for Android and a development route. The comments in `lib/moodle/files.ts` already name them.
+4. The panel itself, opened from the board, the subject and the recovery plan, plus made-up assignments for the sample term.
+
 ## Why this order
 
 - **Submissions go first** because nothing blocks them: GFROG Scan already does the whole cycle with this same Moodle, and its steps can be reused.
