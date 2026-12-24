@@ -89,6 +89,8 @@
   p { text-wrap: pretty; }
   h1, h2, h3 { @apply font-semibold; letter-spacing: -0.018em; word-spacing: 0.08em; text-wrap: balance; }
   button, input, select, textarea { font: inherit; color: inherit; word-spacing: inherit; text-rendering: inherit; }
+  /* Dragging over the page picks up its text, not the words on the buttons. */
+  button, summary, nav a { -webkit-user-select: none; user-select: none; }
   button { cursor: pointer; }
   button:disabled { cursor: not-allowed; }
   :focus-visible { outline: 2px solid rgb(var(--ink) / 0.75); outline-offset: 2px; }

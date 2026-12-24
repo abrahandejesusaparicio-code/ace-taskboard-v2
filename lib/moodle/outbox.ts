@@ -4,6 +4,7 @@
 // a private folder of the device, so closing it doesn't lose them (src-tauri/src/handin.rs).
 // In development and with the sample data they only live in this page.
 
+import { whole, type AnyFile } from "../dropped";
 import type { Work } from "../folders/types.ts";
 import { invoke, IS_ANDROID_APP, IS_APP } from "../native";
 import { DEMO } from "../pulse/demoFlag.ts";
@@ -15,8 +16,8 @@ export type Waiting = Record<number, LocalFile[]>;
 
 interface Outbox {
   list(): Promise<Waiting>;
-  /** Copies a file here. One with the same name is replaced. */
-  add(cmid: number, file: File, name: string, told: (part: number) => void): Promise<LocalFile>;
+  /** Copies a file here. One with the same name is replaced. `term`: where to look, in case it was dragged from the assignment's folder. */
+  add(cmid: number, file: AnyFile, name: string, told: (part: number) => void, term?: string): Promise<LocalFile>;
   /** Copies one of the assignment's folder, as it is now. It remembers which one it was. */
   take(term: string, cmid: number, file: Work, name: string): Promise<LocalFile>;
   remove(cmid: number, name: string): Promise<void>;
@@ -46,7 +47,8 @@ const base64 = (part: Blob) =>
 
 const device: Outbox = {
   list: async () => Object.fromEntries(await invoke<[number, LocalFile[]][]>("outbox_list").catch(fail)),
-  async add(cmid, file, name, told) {
+  async add(cmid, file, name, told, term) {
+    if (!(file instanceof File)) return invoke<LocalFile>("outbox_dropped", { term: term ?? null, cmid, which: file.dropped, name }).catch(fail);
     let from = 0;
     for (;;) {
       const part = file.slice(from, from + PIECE);
@@ -89,7 +91,7 @@ const page: Outbox = {
   list: async () => Object.fromEntries([...kept].map(([cmid, files]) => [cmid, [...files].map(([name, f]) => about(name, f))])),
   async add(cmid, file, name, told) {
     told(1);
-    return put(cmid, name, file);
+    return put(cmid, name, await whole(file));
   },
   // The folders of this page have no bytes: it is a file of that size.
   take: async (_term, cmid, { path, bytes, at }, name) => put(cmid, name, new File([new Uint8Array(bytes)], name, { lastModified: at }), { path, bytes, at }),

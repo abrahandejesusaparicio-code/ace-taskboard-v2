@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { Bell, BookOpen, CalendarDays, Clapperboard, Home, KanbanSquare, Menu, Search, Settings, SlidersHorizontal, X } from "lucide-react";
 import { cx, IconButton, Sheet, TONE, type Icon } from "@/components/ui";
+import { catchFiles } from "@/lib/dropped";
 import { LOGO, LOGO_GREEN } from "@/lib/logo";
 import { followSystemBars, openLinksOutside } from "@/lib/native";
 import { useT } from "@/lib/prefs";
@@ -55,18 +56,6 @@ function Mark() {
       </svg>
     </a>
   );
-}
-
-/** A file dropped outside its box would replace the app with the file. */
-function refuseStrayFiles() {
-  const refuse = (e: DragEvent) => {
-    if (e.defaultPrevented || !e.dataTransfer?.types.includes("Files")) return;
-    e.preventDefault();
-    e.dataTransfer.dropEffect = "none";
-  };
-  window.addEventListener("dragover", refuse);
-  window.addEventListener("drop", refuse);
-  return () => (window.removeEventListener("dragover", refuse), window.removeEventListener("drop", refuse));
 }
 
 function SearchBox() {
@@ -134,7 +123,7 @@ export function TopBar({ title, sub, back }: { title: ReactNode; sub?: ReactNode
 export function Shell({ children }: { children: ReactNode }) {
   useLayoutEffect(followSystemBars, []);
   useEffect(openLinksOutside, []);
-  useEffect(refuseStrayFiles, []);
+  useEffect(catchFiles, []);
   const { t } = useT();
   const { view, id } = useRoute();
   const { main, more } = useNav();

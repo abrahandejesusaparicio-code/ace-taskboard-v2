@@ -5,6 +5,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { disk } from "../disk.ts";
+import type { AnyFile } from "../dropped";
 import { behind, nameFor, wentWith, type Went } from "../folders/offer.ts";
 import type { Work } from "../folders/types.ts";
 import type { Assignment } from "../moodle/assignments.ts";
@@ -127,16 +128,16 @@ export function useHandIn(pulse: Pulse, onEnd: (a: Assignment, end: End) => void
       setAdding((l) => l.filter((x) => x.cmid !== a.cmid || x.name !== name));
     }
   }, []);
-  /** Files from the system's window, or dropped on this one. */
+  /** Files from the system's window, or dropped on this one. Those can also come from the assignment's folder. */
   const choose = useCallback(
-    (a: Assignment, files: File[]) => {
+    (a: Assignment, files: AnyFile[], term?: string) => {
       dismiss(a.cmid);
       return inLine(async () => {
         const names = namesFor(files);
         const all = files.map((file, i) => ({ file, name: names[i], no: unfit(a.rules, { name: file.name, bytes: file.size }) }));
         const out: (Problem | Error)[] = all.flatMap((f) => f.no ?? []);
         const good = all.filter((f) => !f.no);
-        for (const { file, name } of a.rules.files!.max === 1 ? good.slice(-1) : good) out.push(...(await bring(a, name, (told) => outbox.add(a.cmid, file, name, told))));
+        for (const { file, name } of a.rules.files!.max === 1 ? good.slice(-1) : good) out.push(...(await bring(a, name, (told) => outbox.add(a.cmid, file, name, told, term))));
         await list();
         return out;
       });

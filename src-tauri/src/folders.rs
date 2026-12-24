@@ -598,6 +598,13 @@ pub fn locate(place: &Place, name: &str, cmid: Option<u64>, path: Option<&str>) 
     inside(&dir, path).and_then(|at| if at.exists() { Ok(at) } else { Err("Ese archivo ya no está en la carpeta.".into()) })
 }
 
+/// What the assignment's folder calls a file, when it is one of the student's there.
+pub fn called(place: &Place, name: &str, cmid: u64, file: &Path) -> Option<String> {
+    let (dir, m) = find(&term(place, name).ok()?, cmid)?;
+    let path = relative(&dir.canonicalize().ok()?, &file.canonicalize().ok()?);
+    work(&dir, &m).into_iter().map(|w| w.path).find(|p| *p == path)
+}
+
 /// Everything in the folder that the app didn't put there, and what the student changed of what it did.
 fn work(dir: &Path, m: &Memory) -> Vec<Work> {
     const MOST: usize = 300;

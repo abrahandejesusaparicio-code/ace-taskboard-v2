@@ -137,9 +137,9 @@ const SETTLED: Duration = Duration::from_millis(1200);
 #[cfg(desktop)]
 const SAVING: &str = "Ese archivo se está guardando todavía. Espera un momento.";
 
-/// A copy of a file of the assignment's folder, as it is now. `path` is what that folder calls it.
+/// A copy of a file of this computer, as it is now. `path` is what the assignment's folder calls it, when it is there.
 #[cfg(desktop)]
-pub fn take(root: &Path, cmid: u64, name: &str, path: &str, file: &Path) -> Result<Waiting, String> {
+pub fn take(root: &Path, cmid: u64, name: &str, path: Option<&str>, file: &Path) -> Result<Waiting, String> {
     const GONE: &str = "Ese archivo ya no está en la carpeta.";
     let (dir, name) = (place(root, cmid), moodle_name(name));
     private_folder(&dir)?;
@@ -157,7 +157,7 @@ pub fn take(root: &Path, cmid: u64, name: &str, path: &str, file: &Path) -> Resu
             break Err(files::trouble(e));
         }
         if seen(file) == Some(was) && seen(&part).is_some_and(|(bytes, _)| bytes == was.0) {
-            break Ok(Origin { path: path.into(), bytes: was.0, at: was.1 });
+            break Ok(path.map(|path| Origin { path: path.into(), bytes: was.0, at: was.1 }));
         }
         let _ = fs::remove_file(&part);
         if Instant::now() >= patience {
@@ -169,8 +169,10 @@ pub fn take(root: &Path, cmid: u64, name: &str, path: &str, file: &Path) -> Resu
         read_only(&part).map_err(files::trouble)?;
         let _ = fs::remove_file(origin_of(&to));
         fs::rename(&part, &to).map_err(files::trouble)?;
-        // Without it, it is a copy like any other: it only stops following the original.
-        let _ = fs::write(origin_of(&to), serde_json::to_vec(&origin).unwrap_or_default());
+        if let Some(origin) = origin {
+            // Without it, it is a copy like any other: it only stops following the original.
+            let _ = fs::write(origin_of(&to), serde_json::to_vec(&origin).unwrap_or_default());
+        }
         waiting(&to).ok_or_else(|| GONE.into())
     });
     if put.is_err() {
@@ -391,7 +393,7 @@ mod tests {
             File::options().write(true).open(&mine).unwrap().set_modified(at).unwrap();
         };
         let path = "My Work/Taller: 1.pdf";
-        let copy = || take(&root, 7, "Taller: 1.pdf", path, &mine);
+        let copy = || take(&root, 7, "Taller: 1.pdf", Some(path), &mine);
         save(b"uno", ago(60));
         let first = copy().unwrap();
         assert_eq!((first.name.as_str(), first.bytes), ("Taller 1.pdf", 3), "named as Moodle will name it");
@@ -406,6 +408,10 @@ mod tests {
         assert_eq!(fs::read(&there).unwrap(), b"uno");
         assert_eq!(copy().unwrap().from.unwrap().bytes, 9);
         assert_eq!(fs::read(&there).unwrap(), b"corregido");
+
+        // From somewhere else in the computer, it follows nothing, even with the name of one that did.
+        assert_eq!(take(&root, 7, "Taller: 1.pdf", None, &mine).unwrap().from, None);
+        assert!(!origin_of(&there).exists());
 
         // Just saved: it waits until nobody writes to it.
         save(b"a med", SystemTime::now());

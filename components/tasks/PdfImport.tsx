@@ -7,6 +7,7 @@ import { useApp } from "@/components/app/state";
 import { Button, Dot, Sheet } from "@/components/ui";
 import { useToast } from "@/components/ui/toast";
 import { apiPost } from "@/lib/native";
+import { pdfError } from "@/lib/pdfError.ts";
 import { usePrefs } from "@/lib/prefs";
 import { fold } from "@/lib/pulse/link.ts";
 import type { ExtractedTask } from "@/lib/types";
@@ -33,10 +34,10 @@ export default function PdfImport({ open, onClose }: { open: boolean; onClose: (
       body.append("subjects", JSON.stringify(subjects.subjects.map(({ id, name }) => ({ id, name }))));
       const res = await apiPost("/api/extract", body);
       const json = (await res.json()) as { tasks?: ExtractedTask[]; error?: string };
-      if (!res.ok) throw new Error(json.error ?? t("No se pudo leer el PDF.", "The PDF couldn't be read."));
+      if (!res.ok) throw new Error(json.error ?? "");
       setFound(json.tasks ?? []);
     } catch (e) {
-      setError((e as Error).message);
+      setError(pdfError((e as Error).message, t));
     } finally {
       setBusy(false);
     }

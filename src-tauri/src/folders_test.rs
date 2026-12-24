@@ -373,6 +373,19 @@ fn the_students_files_are_told_apart() {
     assert!(all[..2].iter().all(|p| p.starts_with("My Work/")), "{all:?}");
     all.sort();
     assert_eq!(all, ["Borrador.docx", "My Work/Resolución.pdf", "My Work/código/a.py", "Resources/apunte.txt"]);
+
+    // One of them dragged from the file manager is recognised, also through a link to the folder.
+    let called = |file: PathBuf| called(&c.1, "27-01", 1, &file);
+    assert_eq!(called(c.uni("Física I/A/My Work/código/a.py")).as_deref(), Some("My Work/código/a.py"));
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(c.uni("Física I"), c.0.join("atajo")).unwrap();
+        assert_eq!(called(c.0.join("atajo/A/Borrador.docx")).as_deref(), Some("Borrador.docx"));
+    }
+    c.write("Física I/otro.pdf", "z");
+    for no in ["Física I/A/Resources/Guía.pdf", "Física I/A/INSTRUCTIONS.md", "Física I/otro.pdf", "Física I/A/My Work", "no hay.pdf"] {
+        assert_eq!(called(c.uni(no)), None, "{no}");
+    }
 }
 
 #[test]

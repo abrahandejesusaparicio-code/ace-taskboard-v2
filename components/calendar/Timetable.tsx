@@ -8,6 +8,7 @@ import { Button, Card, ConfirmButton, cx, Dot, Empty, Field, SavedInput, Sheet }
 import { useToast } from "@/components/ui/toast";
 import { addDays, mondayOf, today } from "@/lib/dateRange";
 import { apiPost } from "@/lib/native";
+import { pdfError } from "@/lib/pdfError.ts";
 import { usePrefs } from "@/lib/prefs";
 import { DAYS, type DayOfWeek, type ParsedSchedule, type ScheduleEntry } from "@/lib/scheduleTypes";
 import { formatDuration, formatTime, timeToMinutes } from "@/lib/scheduleTime";
@@ -225,10 +226,10 @@ function ImportSheet({ open, onClose }: { open: boolean; onClose: () => void }) 
       body.append("file", file);
       const res = await apiPost("/api/schedule/extract", body);
       const json = (await res.json()) as { schedule?: ParsedSchedule; error?: string };
-      if (!res.ok || !json.schedule) throw new Error(json.error ?? t("No se pudo leer el PDF.", "The PDF couldn't be read."));
+      if (!res.ok || !json.schedule) throw new Error(json.error ?? "");
       setFound(json.schedule);
     } catch (e) {
-      setError((e as Error).message);
+      setError(pdfError((e as Error).message, t));
     } finally {
       setBusy(false);
     }

@@ -1,5 +1,7 @@
 #[cfg(desktop)]
 mod convert;
+#[cfg(desktop)]
+mod dropped;
 mod files;
 #[cfg(desktop)]
 mod folders;
@@ -99,7 +101,27 @@ async fn outbox_add(app: tauri::AppHandle, piece: handin::Piece) -> Result<Optio
 #[tauri::command]
 async fn outbox_take(app: tauri::AppHandle, term: String, cmid: u64, path: String, name: String) -> Result<handin::Waiting, String> {
   let (root, place) = (outbox(&app)?, place(&app)?);
-  blocking(move || handin::take(&root, cmid, &name, &path, &folders::locate(&place, &term, Some(cmid), Some(&path))?)).await
+  blocking(move || handin::take(&root, cmid, &name, Some(&path), &folders::locate(&place, &term, Some(cmid), Some(&path))?)).await
+}
+
+/// Puts there one that was dragged onto the window. If it comes from the assignment's folder, it stays tied to it.
+#[cfg(desktop)]
+#[tauri::command]
+async fn outbox_dropped(app: tauri::AppHandle, term: Option<String>, cmid: u64, which: usize, name: String) -> Result<handin::Waiting, String> {
+  let (root, place, file) = (outbox(&app)?, place(&app)?, app.state::<dropped::Dropped>().get(which)?);
+  blocking(move || {
+    let path = term.and_then(|term| folders::called(&place, &term, cmid, &file));
+    handin::take(&root, cmid, &name, path.as_deref(), &file)
+  })
+  .await
+}
+
+/// What one of those has inside, when it is the page that reads it.
+#[cfg(desktop)]
+#[tauri::command]
+async fn dropped_read(app: tauri::AppHandle, which: usize) -> Result<tauri::ipc::Response, String> {
+  let file = app.state::<dropped::Dropped>().get(which)?;
+  blocking(move || std::fs::read(file).map(tauri::ipc::Response::new).map_err(|e| format!("No se pudo leer el archivo ({e})."))).await
 }
 
 #[tauri::command]
@@ -214,6 +236,12 @@ async fn open_link(app: tauri::AppHandle, url: String) -> Result<(), String> {
 
 fn is_web(url: &str) -> bool {
   tauri::Url::parse(url).is_ok_and(|u| matches!(u.scheme(), "https" | "http") && u.has_host())
+}
+
+/// The window only shows the app. Anything else that opened there would take its place, with no way back.
+fn is_ours(url: &tauri::Url) -> bool {
+  let dev = cfg!(debug_assertions) && url.host_str() == Some("localhost");
+  dev || url.scheme() == "tauri" || url.host_str() == Some("tauri.localhost")
 }
 
 #[cfg(desktop)]
@@ -335,11 +363,15 @@ async fn notice(title: String, body: String) -> Result<(), String> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
   // The page can't use these plugins itself (capabilities/default.json), only the commands above.
-  tauri::Builder::default()
+  let app = tauri::Builder::default();
+  #[cfg(desktop)]
+  let app = app.manage(dropped::Dropped::default()).on_window_event(dropped::watch);
+  app
+    .plugin(tauri::plugin::Builder::<tauri::Wry>::new("stay").on_navigation(|_, url| is_ours(url)).build())
     .plugin(tauri_plugin_dialog::init())
     .plugin(tauri_plugin_fs::init())
     .plugin(tauri_plugin_opener::Builder::new().open_js_links_on_click(false).build())
-    .invoke_handler(tauri::generate_handler![moodle_connected, moodle_login, moodle_logout, moodle_rest, moodle_survey, moodle_submit, moodle_upload, moodle_upload_stop, outbox_list, outbox_add, outbox_remove, outbox_clear, outbox_open, #[cfg(desktop)] outbox_take, moodle_open, moodle_save, moodle_picture, moodle_forget_files, backend_post, save_file, open_link, look, notice, #[cfg(desktop)] folders, #[cfg(desktop)] folders_pick, #[cfg(desktop)] folders_show, #[cfg(desktop)] folders_stop])
+    .invoke_handler(tauri::generate_handler![moodle_connected, moodle_login, moodle_logout, moodle_rest, moodle_survey, moodle_submit, moodle_upload, moodle_upload_stop, outbox_list, outbox_add, outbox_remove, outbox_clear, outbox_open, #[cfg(desktop)] outbox_take, #[cfg(desktop)] outbox_dropped, #[cfg(desktop)] dropped_read, moodle_open, moodle_save, moodle_picture, moodle_forget_files, backend_post, save_file, open_link, look, notice, #[cfg(desktop)] folders, #[cfg(desktop)] folders_pick, #[cfg(desktop)] folders_show, #[cfg(desktop)] folders_stop])
     .setup(|app| {
       if cfg!(debug_assertions) {
         app.handle().plugin(
@@ -370,6 +402,17 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
+  #[test]
+  fn the_window_only_shows_the_app() {
+    let ours = |url: &str| super::is_ours(&tauri::Url::parse(url).unwrap());
+    for ok in ["tauri://localhost/#/tasks", "http://tauri.localhost/", "https://tauri.localhost/index.html"] {
+      assert!(ours(ok), "{ok}");
+    }
+    for no in ["file:///home/yo/Taller%201.pdf", "https://moodle.ulatina.edu.pa/", "https://tauri.localhost.example.com/", "http://127.0.0.1/", "data:text/html,hola"] {
+      assert!(!ours(no), "{no}");
+    }
+  }
+
   #[test]
   fn only_web_links_open() {
     for ok in ["https://moodle.ulatina.edu.pa/mod/assign/view.php?id=1", "http://example.com"] {

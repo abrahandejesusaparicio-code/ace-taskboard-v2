@@ -9,6 +9,7 @@ import { useApp } from "@/components/app/state";
 import { WorkRow } from "@/components/folders/FolderBox";
 import { Button, cx, IconButton, Sheet } from "@/components/ui";
 import { useToast } from "@/components/ui/toast";
+import { useDrop, type AnyFile } from "@/lib/dropped";
 import { offers } from "@/lib/folders/offer.ts";
 import type { Work } from "@/lib/folders/types.ts";
 import type { Lang } from "@/lib/grades/describe.ts";
@@ -55,7 +56,7 @@ export function useHanding(a: Assignment, state: AssignmentState, work: Work[] |
   const chosen = add.some((f) => f.from);
   useEffect(() => void (work && chosen && follow(a.cmid, term, work).catch(() => {})), [work, chosen, follow, a.cmid, term]);
 
-  const pick = useCallback(async (files: File[]) => files.length && setLeft(await choose(a, files)), [choose, a]);
+  const pick = useCallback(async (files: AnyFile[]) => void (files.length && setLeft(await choose(a, files, folder?.term))), [choose, a, folder]);
   return {
     why, can, first, editing, keep, add, copying, had, wrong, left, running, input, pick, reviewing, setReviewing, work,
     take: async (f: Work) => setLeft(await take(a, term, f)),
@@ -77,29 +78,8 @@ export function Preparing({ assignment: a, hand: h }: { assignment: Assignment; 
   const { t } = useT();
   const { handin } = useApp();
   const { max, types } = a.rules.files!;
-  const [over, setOver] = useState(false);
-  const { pick } = h;
-  useEffect(() => {
-    let leaving: ReturnType<typeof setTimeout>;
-    const drag = (e: DragEvent) => {
-      if (!e.dataTransfer?.types.includes("Files")) return;
-      e.preventDefault();
-      e.dataTransfer.dropEffect = "copy";
-      setOver(true);
-      // Leaving is told for every element on the way, so it is over when nothing moves any more.
-      clearTimeout(leaving);
-      leaving = setTimeout(() => setOver(false), 180);
-    };
-    const drop = (e: DragEvent) => {
-      if (!e.dataTransfer?.files.length) return;
-      e.preventDefault();
-      setOver(false);
-      pick([...e.dataTransfer.files]);
-    };
-    document.addEventListener("dragover", drag);
-    document.addEventListener("drop", drop);
-    return () => (clearTimeout(leaving), document.removeEventListener("dragover", drag), document.removeEventListener("drop", drop));
-  }, [pick]);
+  // What is being reviewed doesn't change under the student's hand.
+  const over = useDrop(h.pick, !h.reviewing);
 
   const replaced = t("Se cambia por el archivo nuevo", "The new file takes its place");
   const some = h.had.length + h.add.length + h.copying.length > 0;
