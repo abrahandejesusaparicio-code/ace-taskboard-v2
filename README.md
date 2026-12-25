@@ -77,7 +77,7 @@ necesita. Y cuando terminas una tarea, la entregas desde la misma app.
 ## 📥 Instalación
 
 > [!TIP]
-> Las descargas están en **[Releases](https://github.com/abrahandejesusaparicio-code/ace-taskboard-v2/releases/latest)**. El repositorio es privado, así que primero entra a GitHub con tu cuenta.
+> Las descargas están en **[Releases](https://github.com/abrahandejesusaparicio-code/ace-taskboard-v2/releases/latest)**. El repositorio es privado: si un enlace muestra **404**, ese navegador todavía no ha entrado a tu cuenta. Toca **Sign in** una vez y los enlaces funcionarán. En la app de GitHub también puedes tocar **Releases** en la página del repositorio.
 
 ### 🤖 Android
 
