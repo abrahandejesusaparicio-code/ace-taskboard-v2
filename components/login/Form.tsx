@@ -1,12 +1,14 @@
 "use client";
 
-// Every way of getting to a session with an email and a password: signing in, making the account,
+// Every way of getting to a session: Google, or an email and a password, which means signing in, making the account,
 // confirming the email and choosing a new password.
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { HardDrive, MailCheck, Sparkles } from "lucide-react";
+import { ExternalLink, HardDrive, MailCheck, Sparkles } from "lucide-react";
 import { Button, cx } from "@/components/ui";
 import { askToSignIn, choose, forgot, join, recover, sendAgain, signIn, useAccount } from "@/lib/account/account";
+import { CAN_GOOGLE, resumeGoogle, stopGoogle, withGoogle } from "@/lib/account/google";
+import { GAVE_UP } from "@/lib/account/trip.ts";
 import { authText, looksLikeEmail, readCode, type AuthTrouble } from "@/lib/account/words.ts";
 import { usePrefs } from "@/lib/prefs";
 import { Secret } from "./Secret";
@@ -18,7 +20,7 @@ export type Step = "in" | "new" | "confirm" | "forgot" | "code" | "choose";
 /** Longer than what the server asks for: with the password, the board opens from anywhere. */
 const LEAST = 8;
 
-export default function Form({ step, onStep, takes, onAlone, onExample }: { step: Step; onStep: (s: Step) => void; takes: boolean; onAlone: () => void; onExample: () => void }) {
+export default function Form({ step, onStep, takes, google, onAlone, onExample }: { step: Step; onStep: (s: Step) => void; takes: boolean; google: boolean; onAlone: () => void; onExample: () => void }) {
   const { t, name } = usePrefs();
   const account = useAccount();
   const [email, setEmail] = useState(account.email ?? "");
@@ -27,6 +29,26 @@ export default function Form({ step, onStep, takes, onAlone, onExample }: { step
   const [busy, setBusy] = useState(false);
   const [wrong, setWrong] = useState<string | null>(account.trouble && authText(account.trouble, t));
   const [sent, setSent] = useState(false);
+
+  /** They are in the browser, on Google's page. */
+  const [away, setAway] = useState(false);
+  const googles = google && CAN_GOOGLE;
+  const viaGoogle = async (go: () => Promise<unknown> = withGoogle) => {
+    setAway(true);
+    setWrong(null);
+    try {
+      await go();
+    } catch (e) {
+      setAway(false);
+      if ((e as AuthTrouble).code !== GAVE_UP) setWrong(typeof e === "string" ? e : authText(e as AuthTrouble, t));
+    }
+  };
+  const resumed = useRef(false);
+  useEffect(() => {
+    if (resumed.current) return;
+    resumed.current = true;
+    resumeGoogle().catch((e: AuthTrouble) => e.code !== GAVE_UP && setWrong(authText(e, t)));
+  }, [t]);
 
   const to = (next: Step) => (onStep(next), setWrong(null), setSent(false));
   // Coming from outside, with another button.
@@ -142,10 +164,19 @@ export default function Form({ step, onStep, takes, onAlone, onExample }: { step
     : [
       again ? t("Entra otra vez", "Sign in again") : name ? t(`Hola otra vez, ${name}`, `Hello again, ${name}`) : t("Entra a tu tablero", "Sign in to your board"),
       again ? t("La sesión terminó. Tu tablero sigue en este equipo.", "The session ended. Your board is still on this device.") : t("Es la cuenta de Ace Taskboard, no la de Moodle.", "It's your Ace Taskboard account, not the Moodle one."),
-      <>
+      away ? <>
+        <div className={s.letter}><ExternalLink className="h-7 w-7" strokeWidth={1.6} /></div>
+        <p className={s.foot}>{t("Termina en el navegador y vuelve aquí.", "Finish in the browser and come back here.")}</p>
+        <p className={s.foot}>{link(t("Cancelar", "Cancel"), () => (stopGoogle(), setAway(false)))}</p>
+      </> : <>
+        {googles && <>
+          <button type="button" onClick={() => void viaGoogle()} className={cx("tap", s.google)}><GoogleMark />{t("Continuar con Google", "Continue with Google")}</button>
+          <p className={cx(s.foot, "!text-[12.5px]")}>{t("Google solo comparte tu nombre, tu correo y tu foto.", "Google only shares your name, your email and your picture.")}</p>
+          <p className={s.or}><span>{t("o con tu contraseña", "or with your password")}</span></p>
+        </>}
         {mail}
         {pass(false, link(t("La olvidé", "I forgot it"), () => to("forgot")))}
-        {go(t("Entrar", "Sign in"))}
+        <Button kind={googles ? "outline" : "primary"} type="submit" busy={busy} className={s.go}>{t("Entrar", "Sign in")}</Button>
         {again ? <p className={s.foot}>{link(t("Ahora no", "Not now"), () => askToSignIn(false))}</p> : takes && <p className={s.foot}>{t("¿Primera vez?", "First time?")} {link(t("Crear cuenta", "Create an account"), () => to("new"))}</p>}
       </>,
     ];
@@ -167,3 +198,13 @@ export default function Form({ step, onStep, takes, onAlone, onExample }: { step
     </form>
   );
 }
+
+/** Google's own mark, as its rules ask for. */
+const GoogleMark = () => (
+  <svg viewBox="0 0 48 48" className="h-5 w-5" aria-hidden>
+    <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+    <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+    <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+    <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+  </svg>
+);

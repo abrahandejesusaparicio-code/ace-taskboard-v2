@@ -9,6 +9,7 @@ What comes after the revamp, in order. Written on December 24, 2026, from three 
 | **0. V2 in daily use** | Revamp | Waiting for you | Install it and use it. Then point the organizer's timer here ([how](guide.md#retiring-the-first-version)) |
 | **0b. Account, updates and a public repository** | You asked for them | Done on December 25. The sign-in is on, checked from outside, and the old website is paused | Nothing |
 | **0c. A livelier app** | You asked for it | Built: everything answers to a touch, Settings in plain words, the nickname asked on the way in, light and dark one touch away | Nothing |
+| **0d. Boards for friends** | You asked for it | Built: Google, approval by the owner, deleting an account. Tried with made-up people | Turn it on in Supabase and Google ([how](guide.md#letting-other-people-in)) |
 | **1. The assignment, complete** | Submissions 1, Workspaces 2 | Built | Nothing |
 | **2. Submit from the app** | Submissions 2 and 3 | Built, never used with the real Moodle | The first real submission, done together |
 | **3. Folders that prepare themselves** | Workspaces 1, 2 and 3 | Built | LibreOffice installed, and the term's folder chosen in Settings |

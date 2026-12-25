@@ -62,7 +62,9 @@ export function useTasks(onFail: (message: string) => void) {
     setLoading(false);
   }, [withKey]);
 
-  useEffect(() => follow("tasks-realtime", ["tasks"], fetchAll, suppressUntil), [fetchAll]);
+  const here = useRef(tasks);
+  here.current = tasks;
+  useEffect(() => follow("tasks-realtime", ["tasks"], fetchAll, suppressUntil, (id) => here.current.some((t) => t.id === id)), [fetchAll]);
 
   /** Shows the change at once, saves it, and takes it back if it could not be saved. */
   const write = useCallback(

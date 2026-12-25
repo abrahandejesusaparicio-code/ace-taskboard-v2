@@ -37,7 +37,9 @@ export function useSubjects(onFail: (message: string) => void) {
     setLoading(false);
   }, []);
 
-  useEffect(() => follow("subjects-realtime", ["subjects"], fetchAll, suppressUntil), [fetchAll]);
+  const here = useRef(subjects);
+  here.current = subjects;
+  useEffect(() => follow("subjects-realtime", ["subjects"], fetchAll, suppressUntil, (id) => here.current.some((s) => s.id === id)), [fetchAll]);
 
   /** A change that could not be saved: say so and go back to what is stored. */
   const failed = useCallback(

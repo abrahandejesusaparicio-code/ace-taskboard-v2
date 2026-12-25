@@ -27,7 +27,7 @@ export function useBoardSync() {
     if (row) setLast({ at: Date.parse(row.last_run_at), ok: row.ok, summary: row.summary });
   }, []);
 
-  useEffect(() => follow("sync-status-realtime", ["sync_status"], load), [load]);
+  useEffect(() => follow("sync-status-realtime", ["sync_status"], load, undefined, () => false), [load]);
 
   const request = useCallback(async () => {
     setBusy(true);

@@ -14,6 +14,11 @@ export interface AuthTrouble {
 const SAID: Record<string, [string, string]> = {
   invalid_credentials: ["El correo o la contraseña no coinciden.", "That email and password don't match."],
   email_not_confirmed: ["Falta confirmar tu correo.", "Your email isn't confirmed yet."],
+  provider_disabled: ["Entrar con Google no está activado en este tablero.", "This board doesn't have signing in with Google turned on."],
+  bad_oauth_state: ["Google tardó demasiado en responder. Prueba otra vez.", "Google took too long to answer. Try again."],
+  bad_oauth_callback: ["Google no terminó de responder. Prueba otra vez.", "Google didn't finish answering. Try again."],
+  flow_state_expired: ["Pasó demasiado tiempo. Prueba otra vez.", "It took too long. Try again."],
+  flow_state_not_found: ["Pasó demasiado tiempo. Prueba otra vez.", "It took too long. Try again."],
   signup_disabled: ["Este tablero no acepta cuentas nuevas.", "This board doesn't take new accounts."],
   email_provider_disabled: ["Este tablero no acepta cuentas con correo.", "This board doesn't take accounts with an email."],
   user_already_exists: ["Ya hay una cuenta con ese correo.", "There is already an account with that email."],

@@ -100,7 +100,9 @@ export function useSchedule(onFail: (message: string) => void) {
     [fetchAll],
   );
 
-  useEffect(() => follow("schedule-realtime", ["schedule_profile", "courses", "schedule_entries"], fetchAll, suppressUntil), [fetchAll]);
+  const here = useRef<{ id: string }[]>([]);
+  here.current = [...courses, ...entries, ...(profile ? [profile] : [])];
+  useEffect(() => follow("schedule-realtime", ["schedule_profile", "courses", "schedule_entries"], fetchAll, suppressUntil, (id) => here.current.some((x) => x.id === id)), [fetchAll]);
 
   // ── Color resolution ──────────────────────────────────────────────
   // Course code → palette index, by imported order, so colors are stable.

@@ -8,7 +8,8 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { ThemeButton } from "@/components/app/ThemeButton";
 import { cx, useBackCloses } from "@/components/ui";
 import { setAlone } from "@/lib/account/alone.ts";
-import { askToSignIn, takesAccounts, useAccount } from "@/lib/account/account";
+import { askToSignIn, offers, useAccount, type Offers } from "@/lib/account/account";
+import { CAN_GOOGLE } from "@/lib/account/google";
 import { LOGO } from "@/lib/logo";
 import { barsOverGreen } from "@/lib/native";
 import { usePrefs } from "@/lib/prefs";
@@ -19,6 +20,7 @@ import Connect, { type Which } from "./Connect";
 import Form, { type Step } from "./Form";
 import Intro from "./Intro";
 import Name from "./Name";
+import Waiting from "./Waiting";
 import s from "./Login.module.css";
 
 const WIDE = "(min-width: 860px) and (min-height: 480px)";
@@ -52,8 +54,8 @@ function useLanded() {
   return landed;
 }
 
-/** After the account, `asks`: what to call them. Then what is `missing` to fill the board, and `onConnected` ends it. */
-export default function Login({ leaving, missing, asks, onConnected, onGone }: { leaving: boolean; missing: Which[]; asks: boolean; onConnected: () => void; onGone: () => void }) {
+/** `outside`: they have an account and weren't let in. After the account, `asks`: what to call them. Then what is `missing` to fill the board, and `onConnected` ends it. */
+export default function Login({ leaving, outside, missing, asks, onConnected, onGone }: { leaving: boolean; outside: "in" | "waiting" | "blocked" | null; missing: Which[]; asks: boolean; onConnected: () => void; onGone: () => void }) {
   const { t, lang, set } = usePrefs();
   const connects = missing.length > 0;
   const account = useAccount();
@@ -62,7 +64,10 @@ export default function Login({ leaving, missing, asks, onConnected, onGone }: {
   const landed = useLanded();
   /** Without an account there is nothing to come in to: the page closes and the app loads again. */
   const [then, setThen] = useState<(() => void) | null>(null);
-  const [takes, setTakes] = useState<boolean | null>(null);
+  const [offered, setOffered] = useState<Offers | null>(null);
+  /** With Google, a first time is only signing in: there is no account to make apart. */
+  const google = offered?.google === true && CAN_GOOGLE;
+  const takes = !offered || (offered.accounts && !google);
   const [step, setStep] = useState<Step>(account.state === "choose" ? "choose" : "in");
   /** The steps after the account: for whoever has just signed in, or for whoever goes on without an account. */
   const [connecting, setConnecting] = useState<"signed" | "alone" | null>(null);
@@ -88,16 +93,17 @@ export default function Login({ leaving, missing, asks, onConnected, onGone }: {
     if (!connects) connected();
   };
   const down = () => {
+    if (outside) return; // there is nothing behind to go back to
     if (asked) askToSignIn(false);
     else if (connecting === "signed") (asks && set({ name: "" }), connected());
     else (setRaised(false), setConnecting(null));
   };
   useBackCloses(over && moment === "open", useId(), down);
-  useEffect(() => void takesAccounts().then(setTakes), []);
+  useEffect(() => void offers().then(setOffered), []);
   useEffect(() => {
     if (account.state === "choose") (setStep("choose"), setRaised(true));
-    if (account.state === "in" && (connects || asks)) (setConnecting("signed"), setRaised(true));
-  }, [account.state, connects, asks]);
+    if (account.state === "in" && (connects || asks || outside)) (setConnecting("signed"), setRaised(true));
+  }, [account.state, connects, asks, outside]);
 
   // Where the logo is while the page is shut: in the middle, the size it rolled in at. Over the app, it
   // comes from its place in the menu and goes back to it, or to the middle if there is no menu.
@@ -159,7 +165,7 @@ export default function Login({ leaving, missing, asks, onConnected, onGone }: {
           <Intro open={open} hold={typing || over} connecting={connecting != null} />
           <div className={cx(s.ways, s.rise)}>
             <button type="button" className={s.main} onClick={() => start("in")}>{t("Entrar", "Sign in")}</button>
-            {takes !== false && <button type="button" className={s.other} onClick={() => start("new")}>{t("Crear cuenta", "Create an account")}</button>}
+            {takes && <button type="button" className={s.other} onClick={() => start("new")}>{t("Crear cuenta", "Create an account")}</button>}
             <div className={s.without}>
               <button type="button" className={s.quiet} onClick={without}>{t("Usar sin cuenta", "Use without an account")}</button>
               <button type="button" className={s.quiet} onClick={example}>{t("Ver un ejemplo", "See an example")}</button>
@@ -168,7 +174,7 @@ export default function Login({ leaving, missing, asks, onConnected, onGone }: {
         </div>
         <button type="button" tabIndex={-1} aria-label={t("Volver", "Back")} className={cx("plain", s.veil)} onClick={down} />
         <section ref={sheet} aria-label={t("Tu cuenta", "Your account")} inert={moment !== "open" || (!wide && !raised)} onInput={() => setTyping(true)} onBlur={() => setTyping(false)} className={s.card}>
-          {connecting && asks ? <Name onDone={named} /> : connecting && connects ? <Connect missing={missing} onDone={connected} /> : <Form step={step} onStep={setStep} takes={takes !== false} onAlone={without} onExample={example} />}
+          {outside ? <Waiting blocked={outside === "blocked"} onAlone={alone} /> : connecting && asks ? <Name onDone={named} /> : connecting && connects ? <Connect missing={missing} onDone={connected} /> : <Form step={step} onStep={setStep} takes={takes} google={google} onAlone={without} onExample={example} />}
         </section>
       </div>
     </div>

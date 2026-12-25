@@ -1,6 +1,7 @@
 package com.ace.taskboard
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
@@ -24,7 +25,17 @@ class MainActivity : TauriActivity() {
   private val dark get() = look.getBoolean("dark", false)
   private val canvas get() = getColor(if (dark) R.color.canvas_dark else R.color.canvas)
 
+  private val back by lazy { Back(applicationContext) }
+  private var page: WebView? = null
+
+  /** The browser, coming back while the app was still there. */
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    if (back.hear(intent)) page?.evaluateJavascript("dispatchEvent(new Event('ace-back'))", null)
+  }
+
   override fun onCreate(savedInstanceState: Bundle?) {
+    back.hear(intent) // Android may have closed the app in the meantime
     val bar = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark }
     enableEdgeToEdge(bar, bar)
     window.setBackgroundDrawable(ColorDrawable(canvas))
@@ -46,7 +57,9 @@ class MainActivity : TauriActivity() {
 
   override fun onWebViewCreate(webView: WebView) {
     webView.setBackgroundColor(canvas)
+    page = webView
     webView.addJavascriptInterface(Bars(), "AceBars")
+    webView.addJavascriptInterface(back, "AceBack")
     webView.addJavascriptInterface(Disk(this), "AceDisk")
     webView.addJavascriptInterface(Files(this), "AceFiles")
     webView.addJavascriptInterface(Notices.Page(applicationContext, ::askToNotify), "AceNotices")

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { AlertTriangle, ArrowRight, BookOpen, CalendarDays, ChevronRight, CircleHelp, Clock, FileClock, FlaskConical, FolderPlus, Leaf, LogIn, MessageSquareHeart, PlugZap, RefreshCw, RotateCcw, X, type LucideIcon } from "lucide-react";
+import { AlertTriangle, ArrowRight, BookOpen, CalendarDays, ChevronRight, CircleHelp, Clock, DoorOpen, FileClock, FlaskConical, FolderPlus, Leaf, LogIn, MessageSquareHeart, PlugZap, RefreshCw, RotateCcw, X, type LucideIcon } from "lucide-react";
 import { ClassRow, CourseTile, outcomeLabel, WorkCard } from "@/components/app/parts";
 import { TopBar } from "@/components/app/Shell";
 import { useApp, type Course } from "@/components/app/state";
@@ -12,6 +12,7 @@ import { StatusPill } from "@/components/app/words";
 import { Count, PointsMeter, Ring, ScaleBar } from "@/components/charts";
 import { Button, Card, cx, Empty, IconButton, LinkButton, Stat, TONE, type Tone } from "@/components/ui";
 import { askToSignIn, useAccount } from "@/lib/account/account";
+import { usePlace } from "@/lib/account/place";
 import { outcomeOf, termAverage } from "@/lib/grades/average.ts";
 import { grade, headline, STATUS, termLabel } from "@/lib/grades/describe.ts";
 import { termWeek } from "@/lib/grades/term.ts";
@@ -42,6 +43,7 @@ export default function Overview() {
         <TopBar title={<Hello text={title} />} sub={longDate(now, lang)} />
         <AskName />
       <InviteTimetable />
+        <Knocks />
         <UpdateNotice />
         {(some || state === "ended") && <Attention />}
         {some ? (
@@ -60,6 +62,7 @@ export default function Overview() {
       <TopBar title={<Hello text={title} />} sub={`${longDate(now, lang)}${week ? t(`, semana\u00a0${week.week}\u00a0de\u00a0${week.of}`, `, week\u00a0${week.week}\u00a0of\u00a0${week.of}`) : ""}`} />
       <AskName />
       <InviteTimetable />
+      <Knocks />
       <UpdateNotice />
       <Attention />
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px] xl:items-start">
@@ -252,6 +255,23 @@ function TodayClasses() {
     <Card>
       <div className="mb-2 flex items-baseline justify-between"><h2 className="text-base">{t("Clases de hoy", "Today's classes")}</h2><a href={href("calendar")} className="text-[13px] font-semibold text-soft underline-offset-4 hover:underline">{t("Calendario", "Calendar")}</a></div>
       <ul className="-mx-2.5 space-y-1">{classes.map((e) => <ClassRow key={e.id} entry={e} day={day} />)}</ul>
+    </Card>
+  );
+}
+
+/** For the board's owner, while someone waits at the door. */
+function Knocks() {
+  const { t } = usePrefs();
+  const place = usePlace();
+  if (useAccount().state !== "in" || !place?.owner || !place.waiting) return null;
+  return (
+    <Card className="mb-5 flex animate-rise flex-wrap items-center gap-x-4 gap-y-3">
+      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-peach text-peach-ink"><DoorOpen className="h-5 w-5" strokeWidth={1.8} /></span>
+      <div className="min-w-0 flex-1 basis-48">
+        <h2 className="text-base leading-snug">{place.waiting === 1 ? t("Alguien quiere entrar", "Someone wants to come in") : t(`${place.waiting} personas quieren entrar`, `${place.waiting} people want to come in`)}</h2>
+        <p className="text-[13px] leading-snug text-muted">{t("Esperan a que apruebes su cuenta.", "They're waiting for you to approve their account.")}</p>
+      </div>
+      <LinkButton size="sm" kind="primary" href={href("settings", "people")}>{t("Ver quién es", "See who it is")}</LinkButton>
     </Card>
   );
 }

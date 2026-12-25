@@ -42,9 +42,12 @@ While both versions are on the phone, both announce the same deadlines. Uninstal
 
 ### The account
 
-The first time, the app introduces itself and asks for an account: an email and a password. Right after that it offers to connect Moodle.
+The first time, the app introduces itself and asks for an account: Google, or an email and a password. Right after that it offers to connect Moodle.
 
 - Each account sees only its own board, the same one on the phone and the computer.
+- Google only allows signing in in a real browser, so the app opens it there and comes back by itself.
+- Someone new waits until the owner approves them, in **Settings → People**. The owner can also block someone, and delete a blocked account.
+- **Settings → Your account** says who sees what, and lets anyone except the owner delete their account and their board.
 - **Usar sin cuenta** skips it, and then the whole board stays on that device.
 - Moodle's password is a different one. It goes straight to Moodle and isn't kept, and neither is the account's.
 - The emails to confirm the account or to change the password carry a link. Opening it is enough to confirm. To change the password, copy the link without opening it and paste it in the app.
@@ -168,6 +171,25 @@ Once, for the board that already exists. Until then, anyone with the app's publi
 From that moment the first version stops showing the board. [login-undo.sql](../supabase/pending/login-undo.sql) opens it again. Neither script deletes a row.
 
 Supabase's own emails go only to the members of your project's team, about two an hour. They are enough for you. For other people it needs an email service of your own (**Authentication → Emails → SMTP Settings**).
+
+## Letting other people in
+
+Once, after [turning the sign-in on](#turning-the-sign-in-on). Keep new accounts turned off until step 5: before step 1 nothing holds the door.
+
+1. In Supabase, open **SQL Editor**, paste [supabase/pending/people.sql](../supabase/pending/people.sql) and run it. No row of the table that appears may say `REVISAR`. From then on, whoever has an account and wasn't approved can't read or save anything, even with another app.
+2. In [Google Cloud](https://console.cloud.google.com/auth/clients), make a project, fill in its consent screen for **External** users and publish it. Then create an OAuth client of the type **Web application**. Its **Authorized redirect URI** is the **Callback URL** that Supabase shows under **Authentication → Sign In / Providers → Google**.
+3. On that same page of Supabase, paste the client's ID and secret, and turn Google on.
+4. In **Authentication → URL Configuration → Redirect URLs**, add the ways back to the app:
+
+   ```text
+   http://127.0.0.1:47213/entrar/*
+   http://127.0.0.1:47214/entrar/*
+   com.ace.taskboard.v2://entrar/*
+   ```
+
+5. Turn on **Allow new users to sign up**.
+
+Everyone shares the project's free limits. The first one to run out would be the 5 GB of data sent each month, and it's shared by every project of the same organization: look at **Usage** now and then.
 
 ## Publishing a version
 

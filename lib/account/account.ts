@@ -194,11 +194,19 @@ export async function signOutOthers() {
 /** The sign-in page, over a board whose session ended. */
 export const askToSignIn = (on = true) => set({ asking: on });
 
-/** Whether the board takes new accounts. null: it couldn't be asked. */
-export async function takesAccounts(): Promise<boolean | null> {
+export interface Offers {
+  /** It takes new accounts. */
+  accounts: boolean;
+  google: boolean;
+}
+
+/** The ways in the board has. null: it couldn't be asked. */
+export async function offers(): Promise<Offers | null> {
   try {
     const answer = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/auth/v1/settings`, { headers: { apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY! } });
-    return answer.ok ? !((await answer.json()) as { disable_signup: boolean }).disable_signup : null;
+    if (!answer.ok) return null;
+    const said = (await answer.json()) as { disable_signup: boolean; external?: { google?: boolean } };
+    return { accounts: !said.disable_signup, google: said.external?.google === true };
   } catch {
     return null;
   }

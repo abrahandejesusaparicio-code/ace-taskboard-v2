@@ -1,4 +1,6 @@
 #[cfg(desktop)]
+mod back;
+#[cfg(desktop)]
 mod convert;
 #[cfg(desktop)]
 mod dropped;
@@ -46,6 +48,29 @@ async fn session_read(app: tauri::AppHandle) -> Result<Option<String>, String> {
 async fn session_write(app: tauri::AppHandle, text: Option<String>) -> Result<(), String> {
   let file = session_file(&app)?;
   blocking(move || session::write(&file, text.as_deref())).await
+}
+
+/// Signing in with Google happens in the browser, and this computer waits for it to come back.
+#[cfg(desktop)]
+#[tauri::command]
+async fn back_open() -> Result<u16, String> {
+  blocking(back::open).await
+}
+
+#[cfg(desktop)]
+#[tauri::command]
+async fn back_wait(app: tauri::AppHandle, trip: String) -> Result<Option<String>, String> {
+  let found = blocking(move || back::wait(&trip, std::time::Duration::from_secs(600))).await?;
+  if let Some(window) = app.get_webview_window("main").filter(|_| found.is_some()) {
+    let _ = window.set_focus();
+  }
+  Ok(found)
+}
+
+#[cfg(desktop)]
+#[tauri::command]
+fn back_stop() {
+  back::stop();
 }
 
 #[tauri::command]
@@ -457,7 +482,7 @@ pub fn run() {
     .plugin(tauri_plugin_dialog::init())
     .plugin(tauri_plugin_fs::init())
     .plugin(tauri_plugin_opener::Builder::new().open_js_links_on_click(false).build())
-    .invoke_handler(tauri::generate_handler![session_read, session_write, moodle_connected, moodle_login, moodle_logout, moodle_rest, moodle_survey, moodle_submit, moodle_upload, moodle_upload_stop, outbox_list, outbox_add, outbox_remove, outbox_clear, outbox_open, #[cfg(desktop)] outbox_take, #[cfg(desktop)] outbox_dropped, #[cfg(desktop)] dropped_read, moodle_open, moodle_save, moodle_picture, moodle_forget_files, save_file, open_link, look, notice, #[cfg(any(target_os = "linux", target_os = "android"))] update_look, #[cfg(any(target_os = "linux", target_os = "android"))] update_get, #[cfg(any(target_os = "linux", target_os = "android"))] update_stop, #[cfg(target_os = "linux")] update_restart, #[cfg(desktop)] folders, #[cfg(desktop)] folders_pick, #[cfg(desktop)] folders_show, #[cfg(desktop)] folders_stop, #[cfg(all(portal, target_os = "linux"))] portal::portal_state, #[cfg(all(portal, target_os = "linux"))] portal::portal_campuses, #[cfg(all(portal, target_os = "linux"))] portal::portal_enter, #[cfg(all(portal, target_os = "linux"))] portal::portal_read, #[cfg(all(portal, target_os = "linux"))] portal::portal_leave])
+    .invoke_handler(tauri::generate_handler![session_read, session_write, #[cfg(desktop)] back_open, #[cfg(desktop)] back_wait, #[cfg(desktop)] back_stop, moodle_connected, moodle_login, moodle_logout, moodle_rest, moodle_survey, moodle_submit, moodle_upload, moodle_upload_stop, outbox_list, outbox_add, outbox_remove, outbox_clear, outbox_open, #[cfg(desktop)] outbox_take, #[cfg(desktop)] outbox_dropped, #[cfg(desktop)] dropped_read, moodle_open, moodle_save, moodle_picture, moodle_forget_files, save_file, open_link, look, notice, #[cfg(any(target_os = "linux", target_os = "android"))] update_look, #[cfg(any(target_os = "linux", target_os = "android"))] update_get, #[cfg(any(target_os = "linux", target_os = "android"))] update_stop, #[cfg(target_os = "linux")] update_restart, #[cfg(desktop)] folders, #[cfg(desktop)] folders_pick, #[cfg(desktop)] folders_show, #[cfg(desktop)] folders_stop, #[cfg(all(portal, target_os = "linux"))] portal::portal_state, #[cfg(all(portal, target_os = "linux"))] portal::portal_campuses, #[cfg(all(portal, target_os = "linux"))] portal::portal_enter, #[cfg(all(portal, target_os = "linux"))] portal::portal_read, #[cfg(all(portal, target_os = "linux"))] portal::portal_leave])
     .setup(|app| {
       if cfg!(debug_assertions) {
         app.handle().plugin(

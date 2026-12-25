@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, BellRing, CalendarDays, ChevronRight, CircleAlert, CircleFadingArrowUp, CircleUser, Database, Download, FlaskConical, FolderOpen, FolderTree, GraduationCap, Languages, Link2, ListOrdered, ListX, LogOut, Palette, Ruler, ShieldCheck, Smile, Trash2, Upload } from "lucide-react";
+import { ArrowLeft, BellRing, CalendarDays, ChevronRight, CircleAlert, CircleFadingArrowUp, CircleUser, Database, Download, Eye, FlaskConical, FolderOpen, FolderTree, GraduationCap, Languages, Link2, ListOrdered, ListX, LogOut, Palette, Ruler, ShieldCheck, Smile, Trash2, Upload, UsersRound } from "lucide-react";
 import { TopBar } from "@/components/app/Shell";
 import { SyncActions, SyncStatus, useSyncLabel } from "@/components/app/SyncPanel";
 import { useApp } from "@/components/app/state";
@@ -12,6 +12,7 @@ import { Button, Card, ConfirmButton, cx, Disclosure, Field, LinkButton, Mark, N
 import { useToast } from "@/components/ui/toast";
 import { ALONE, setAlone } from "@/lib/account/alone.ts";
 import { askToSignIn, signOut, signOutOthers, useAccount } from "@/lib/account/account";
+import { usePlace } from "@/lib/account/place";
 import { authText } from "@/lib/account/words.ts";
 import { toISODate } from "@/lib/dateRange";
 import { grade, projectionText } from "@/lib/grades/describe.ts";
@@ -26,16 +27,17 @@ import { BackupError } from "@/lib/pulse/storage.ts";
 import { EVERY } from "@/lib/official/often.ts";
 import { go, href, useRoute } from "@/lib/route";
 import { saveFile } from "@/lib/saveFile";
-import { CLOUD_MISSING, DATA_MODE } from "@/lib/supabaseClient";
+import { CLOUD_MISSING, DATA_MODE, supabase } from "@/lib/supabaseClient";
 import { inEnglish } from "@/lib/said.ts";
 import { ago } from "@/lib/when.ts";
 import { look, showUpdate, useUpdate, VERSION } from "@/lib/update";
 import Menu from "./Menu";
+import People from "./People";
 
 /** The board isn't shared with other devices. */
 const HERE = DATA_MODE === "device" || DATA_MODE === "demo" || CLOUD_MISSING;
 
-type Place = "you" | "connections" | "notices" | "folders" | "grades" | "account" | "data" | "app";
+type Place = "you" | "connections" | "notices" | "folders" | "grades" | "account" | "people" | "data" | "app";
 
 interface Entry {
   id: Place;
@@ -54,6 +56,7 @@ function useEntries(): Entry[] {
   const { t, lang, theme } = usePrefs();
   const { official, folders, reminders, pulse } = useApp();
   const account = useAccount();
+  const place = usePlace();
   const sync = useSyncLabel();
   const { newer } = useUpdate();
   const { permission } = reminders;
@@ -66,7 +69,8 @@ function useEntries(): Entry[] {
     { id: "notices", icon: BellRing, tone: "peach", name: t("Avisos", "Notifications"), now: IS_ANDROID_APP ? t("Este teléfono te avisa solo", "This phone tells you on its own") : permission === "granted" ? t("Activados", "On") : permission === "denied" ? t("Bloqueados", "Blocked") : permission === "unsupported" ? t("No disponibles aquí", "Not available here") : t("Desactivados", "Off"), show: <Notices /> },
     folders.on && !!folders.look && { id: "folders", icon: FolderTree, tone: "lavender", name: t("Carpetas de tareas", "Assignment folders"), now: !folders.look.root ? t("Sin elegir todavía", "Not chosen yet") : folders.options.paused ? t("En pausa", "Paused") : t("Se preparan solas", "They get ready on their own"), show: <Folders /> },
     { id: "grades", icon: Ruler, tone: "sage", name: t("Cómo se aprueba", "What it takes to pass"), now: t(`Pasas con ${grade(pulse.data.policy.passing)}`, `You pass with ${grade(pulse.data.policy.passing)}`), show: <Rules /> },
-    (signed || (ALONE && !DEMO)) && { id: "account", icon: CircleUser, tone: "blue", name: t("Tu cuenta", "Your account"), now: account.state === "ended" ? t("Hay que entrar otra vez", "You have to sign in again") : signed ? (account.email ?? t("Sesión abierta", "Signed in")) : t("Sin cuenta, solo en este equipo", "No account, only on this device"), calls: account.state === "ended", show: <><Account /><Profile /></> },
+    (signed || (ALONE && !DEMO)) && { id: "account", icon: CircleUser, tone: "blue", name: t("Tu cuenta", "Your account"), now: account.state === "ended" ? t("Hay que entrar otra vez", "You have to sign in again") : signed ? (account.email ?? t("Sesión abierta", "Signed in")) : t("Sin cuenta, solo en este equipo", "No account, only on this device"), calls: account.state === "ended", show: <><Account /><Profile /><WhoSees /></> },
+    signed && !!place?.owner && { id: "people", icon: UsersRound, tone: "peach", name: t("Personas", "People"), now: place.waiting ? (place.waiting === 1 ? t("Alguien espera tu aprobación", "Someone is waiting for you") : t(`${place.waiting} personas esperan tu aprobación`, `${place.waiting} people are waiting for you`)) : t("Quién puede entrar", "Who can come in"), calls: place.waiting > 0, show: <People /> },
     { id: "data", icon: ShieldCheck, tone: "lavender", name: t("Guardar y borrar", "Save and delete"), now: t("Tu respaldo y el tablero", "Your backup and the board"), show: <><Data /><Board /></> },
     { id: "app", icon: CircleFadingArrowUp, tone: "peach", name: t("Esta app", "This app"), now: newer ? t(`Ya salió la ${newer.version}`, `${newer.version} is out`) : t(`Versión ${VERSION}`, `Version ${VERSION}`), calls: !!newer, show: <><About /><Sample /></> },
   ];
@@ -147,6 +151,7 @@ function Account() {
   const [asking, setAsking] = useState(false);
   const [everything, setEverything] = useState(false);
   const [busy, setBusy] = useState(false);
+  const place = usePlace();
   if (ALONE && !DEMO) {
     return (
       <Section icon={CircleUser} title={t("Cuenta", "Account")}>
@@ -157,11 +162,17 @@ function Account() {
     );
   }
   if (state !== "in" && state !== "ended") return null;
-  const leave = async () => {
+  /** `all`: with the grades and the connections of this device. */
+  const leave = async (all: boolean) => {
     setBusy(true);
-    if (everything) (pulse.forget(), handin.forget(), set({ name: undefined }), await pulse.logout(), await official.leave());
+    if (all) (pulse.forget(), handin.forget(), set({ name: undefined }), await pulse.logout(), await official.leave());
     await signOut();
     go("home"); // where whoever comes in next will want to start
+  };
+  const erase = async () => {
+    const { error } = await supabase.rpc("erase_me");
+    if (error) return toast({ tone: "warn", text: `${t("No se pudo borrar", "It couldn't be deleted")}: ${error.message}` });
+    await leave(true);
   };
   const others = () => signOutOthers().then(
     () => toast(t("Listo. En menos de una hora los demás equipos pedirán la contraseña.", "Done. Within an hour the other devices will ask for the password.")),
@@ -180,12 +191,17 @@ function Account() {
           <ConfirmButton kind="outline" ask={t("¿Cerrar en los demás?", "Sign out the others?")} onConfirm={others}>{t("Cerrar en los demás", "Sign out the others")}</ConfirmButton>
         </Row>
       )}
+      {state === "in" && place?.door && !place.owner && (
+        <Row label={t("Borrar mi cuenta y mis datos", "Delete my account and my data")} hint={t("Se borra tu tablero en todos tus equipos, y aquí también tus notas. No se puede deshacer.", "Your board is deleted on all your devices, and your grades here too. It can't be undone.")}>
+          <ConfirmButton kind="outline" icon={Trash2} ask={t("¿Borrar todo para siempre?", "Delete everything for good?")} onConfirm={erase}>{t("Borrar mi cuenta", "Delete my account")}</ConfirmButton>
+        </Row>
+      )}
       <Sheet
         open={asking}
         onClose={() => setAsking(false)}
         center
         title={t("¿Cerrar sesión en este equipo?", "Sign out on this device?")}
-        footer={<><Button kind="ghost" onClick={() => setAsking(false)}>{t("Cancelar", "Cancel")}</Button><Button kind="primary" icon={LogOut} busy={busy} onClick={leave}>{t("Cerrar sesión", "Sign out")}</Button></>}
+        footer={<><Button kind="ghost" onClick={() => setAsking(false)}>{t("Cancelar", "Cancel")}</Button><Button kind="primary" icon={LogOut} busy={busy} onClick={() => leave(everything)}>{t("Cerrar sesión", "Sign out")}</Button></>}
       >
         <p>{t("El tablero deja de verse aquí y sigue en tu cuenta.", "The board is no longer shown here and stays in your account.")}</p>
         <div className="mt-4 flex items-center justify-between gap-6 rounded-ctl bg-sunken px-4 py-3">
@@ -193,6 +209,20 @@ function Account() {
           <Toggle on={everything} onChange={setEverything} label={t("Borrar también mis notas", "Delete my grades too")} />
         </div>
       </Sheet>
+    </Section>
+  );
+}
+
+/** Where each thing is and who could look at it. The README says it with every detail. */
+function WhoSees() {
+  const { t } = usePrefs();
+  const state = useAccount().state;
+  if (state !== "in" && state !== "ended") return null;
+  return (
+    <Section icon={Eye} title={t("Quién ve qué", "Who sees what")}>
+      <Row label={t("Tus notas y tus contraseñas", "Your grades and your passwords")} hint={t("Nadie más: no salen de este equipo. Las contraseñas van directo a Moodle y al portal.", "Nobody else: they don't leave this device. The passwords go straight to Moodle and the portal.")}>{null}</Row>
+      <Row label={t("Tu tablero y tu horario", "Your board and your timetable")} hint={t("Solo tú, donde entres con tu cuenta. Quien lleva Ace Taskboard administra la base de datos y podría verlos.", "Only you, wherever you sign in. Whoever runs Ace Taskboard manages the database and could see them.")}>{null}</Row>
+      <Row label={t("Tu nombre y tu correo", "Your name and your email")} hint={t("Quien lleva Ace Taskboard, para saber a quién deja entrar.", "Whoever runs Ace Taskboard, to know who they are letting in.")}>{null}</Row>
     </Section>
   );
 }
