@@ -45,6 +45,8 @@ They were tried against a simulated Moodle, in the browser, in the desktop app a
 | Can the app show an assignment's rubric or tags? | No. Moodle doesn't give them to a student through this connection. They are on its page |
 | What is the home server? | Intel i5-10210U, 8 GB of memory, no graphics card, Docker installed |
 
+**To fix in stage 5:** importing a schedule PDF works, but it deletes the old schedule before saving the new one, so a connection that drops halfway can leave none. It also removes the activities you added by hand, like work or the gym. The app warns about that, but it should keep them.
+
 **Not checked yet:** how the portal works, and which model the home server can run. With that hardware, a small text model is likely, slowly, and scanned pages may be too much for it.
 
 ## What holds in every stage
