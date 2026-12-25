@@ -6,6 +6,7 @@ import { ClassRow, CourseTile, outcomeLabel, WorkCard } from "@/components/app/p
 import { TopBar } from "@/components/app/Shell";
 import { useApp, type Course } from "@/components/app/state";
 import { useUi } from "@/components/app/ui-state";
+import { UpdateNotice } from "@/components/app/Update";
 import { StatusPill } from "@/components/app/words";
 import { Count, PointsMeter, Ring, ScaleBar } from "@/components/charts";
 import { Button, Card, cx, Empty, LinkButton, Stat, TONE, type Tone } from "@/components/ui";
@@ -39,6 +40,7 @@ export default function Overview() {
     return (
       <>
         <TopBar title={title} sub={longDate(now, lang)} />
+        <UpdateNotice />
         {(some || state === "ended") && <Attention />}
         {some ? (
           <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px] xl:items-start">
@@ -54,6 +56,7 @@ export default function Overview() {
   return (
     <>
       <TopBar title={title} sub={`${longDate(now, lang)}${week ? t(`, semana\u00a0${week.week}\u00a0de\u00a0${week.of}`, `, week\u00a0${week.week}\u00a0of\u00a0${week.of}`) : ""}`} />
+      <UpdateNotice />
       <Attention />
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px] xl:items-start">
         <Card className="min-w-0 !p-0">

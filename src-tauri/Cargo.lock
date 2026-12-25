@@ -4,10 +4,12 @@ version = 4
 
 [[package]]
 name = "ace-taskboard"
-version = "2.1.0"
+version = "2.2.0"
 dependencies = [
+ "aws-lc-rs",
  "base64 0.22.1",
  "log",
+ "miniz_oxide 0.9.1",
  "notify-rust",
  "serde",
  "serde_json",

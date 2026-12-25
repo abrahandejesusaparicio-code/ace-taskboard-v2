@@ -3,8 +3,11 @@
 
 fn main() {
   #[cfg(target_os = "linux")]
-  if std::env::args().nth(1).as_deref() == Some("--folders") {
-    return app_lib::serve_folders();
+  match std::env::args().nth(1).as_deref() {
+    Some("--folders") => return app_lib::serve_folders(),
+    // The version that is about to be replaced asks it, to know that this one opens (update.rs).
+    Some("--version") => return println!("{}", env!("CARGO_PKG_VERSION")),
+    _ => {}
   }
   app_lib::run();
 }

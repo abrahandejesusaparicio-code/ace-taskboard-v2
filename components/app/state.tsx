@@ -15,7 +15,7 @@ import type { Change } from "@/lib/grades/history.ts";
 import { resolveCourse } from "@/lib/grades/resolve.ts";
 import { compareTerms } from "@/lib/grades/term.ts";
 import type { Gradebook } from "@/lib/grades/types.ts";
-import { notify, notifyHandIn } from "@/lib/notify";
+import { askOnPhone, notify, notifyHandIn } from "@/lib/notify";
 import { usePrefs } from "@/lib/prefs";
 import type { Assignment } from "@/lib/moodle/assignments.ts";
 import { HandInError } from "@/lib/moodle/handIn.ts";
@@ -30,6 +30,7 @@ import { SUBJECT_SWATCHES, type Priority, type Subject, type Task } from "@/lib/
 import { useBoardSync } from "@/lib/useBoardSync";
 import { useClassReminders } from "@/lib/useClassReminders";
 import { useNewHomework } from "@/lib/useNewHomework";
+import { hold } from "@/lib/update";
 import { useReminders } from "@/lib/useReminders";
 import { useSchedule } from "@/lib/useSchedule";
 import { useSubjects } from "@/lib/useSubjects";
@@ -297,6 +298,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [workFor, setCompleted, toast, t],
   );
   const handin = useHandIn(pulse, onEnd);
+  const sending = handin.job != null || handin.adding.length > 0;
+  useEffect(() => hold(sending), [sending]);
+
+  // Android's question about notifications, with the entry animation over.
+  useEffect(() => {
+    if (!pulse.connected) return;
+    const timer = setTimeout(askOnPhone, 2500);
+    return () => clearTimeout(timer);
+  }, [pulse.connected]);
   const { waiting } = handin;
   const unfinished = useCallback(
     (w: CourseWork): Halfway | null => {

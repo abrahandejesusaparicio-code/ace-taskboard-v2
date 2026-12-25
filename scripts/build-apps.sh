@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds and installs the native apps, with the interface inside them (build-app-ui.mjs).
-# Tasks stay in Supabase, shared by phone and computer. Moodle is read on the device, and only
-# the PDF import calls the website.
+# Tasks stay in Supabase, shared by phone and computer. Moodle is read on the device, only the PDF
+# import calls the website, and new versions come from GitHub.
 #
 #   scripts/build-apps.sh [desktop|android]             next to the old app, with its own data
 #   scripts/build-apps.sh --replace [desktop|android]   takes the old app's place
@@ -10,6 +10,7 @@
 #
 # Public build values: ~/.config/ace-taskboard/app.env (Supabase URL + anon key).
 # Signing key: ~/.config/ace-taskboard/{release.jks,keystore.properties} (keep it: updates need the same key).
+# update-key.pem, in the same folder, signs the releases (scripts/release.mjs).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -23,7 +24,11 @@ for arg in "$@"; do
 done
 K="$HOME/.config/ace-taskboard"
 set -a; . "$K/app.env"; set +a
-unset ACE_MOODLE_SIM # the test Moodle of scripts/sim-moodle.ts never goes into an app that gets installed
+# What is only for testing never goes into an app that gets installed.
+unset ACE_MOODLE_SIM ACE_UPDATE_SIM ACE_UPDATE_KEY ACE_UPDATES
+# Only whoever publishes the releases makes apps that look for new versions. Any other one, with its
+# own board or taking the old app's place, would end up being the published one.
+if [ -z "${ACE_REPLACE:-}" ] && [ -f "$K/update-key.pem" ]; then export ACE_UPDATES=1; fi
 
 if [ "$WHAT" != android ]; then
   npx tauri build --no-bundle --config "$CONFIG"

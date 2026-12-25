@@ -7,6 +7,7 @@ What comes after the revamp, in order. Written on December 24, 2026, from the th
 | Stage | Comes from | State | Needs from you |
 | --- | --- | --- | --- |
 | **0. V2 in daily use** | Revamp | Waiting for you | Install it and use it. Then point the organizer's timer here ([how](guide.md#retiring-the-first-version)) |
+| **0b. Account, updates and a public repository** | You asked for them | The account and the updates are built | [Turn the sign-in on](guide.md#turning-the-sign-in-on), then say when the repository opens |
 | **1. The assignment, complete** | Submissions 1, Workspaces 2 | Built | Nothing |
 | **2. Submit from the app** | Submissions 2 and 3 | Built, never used with the real Moodle | The first real submission, done together |
 | **3. Folders that prepare themselves** | Workspaces 1, 2 and 3 | Built | LibreOffice installed, and the term's folder chosen in Settings |
@@ -47,7 +48,9 @@ They were tried against a simulated Moodle, in the browser, in the desktop app a
 
 **To fix in stage 5:** importing a schedule PDF works, but it deletes the old schedule before saving the new one, so a connection that drops halfway can leave none. It also removes the activities you added by hand, like work or the gym. The app warns about that, but it should keep them.
 
-**Open since the first version:** the board has no login. The app and the website reach the database with a public key, so anyone who finds that key can read and change the tasks, the schedule and the student profile, which has your name and ID number. Emptying those two in Settings isn't enough, because the saved copy of the imported PDF keeps them. Closing it means signing in once on each device, and the first version, which can't sign in, would stop working. So it comes after stage 0, and before the website or this repository is shared with anyone.
+**Open until the sign-in is on:** the app and the website reach the database with a public key, so anyone who finds that key can read and change the tasks, the schedule and the student profile, which has your name and ID number. Emptying those two in Settings isn't enough, because the saved copy of the imported PDF keeps them. The account is built, and it closes this as soon as [its script](guide.md#turning-the-sign-in-on) is run. The first version can't sign in and will stop working then.
+
+**Before the repository is public:** the sign-in on, and the old website replaced, because its PDF import spends your AI key without asking who is there. The files and every past commit were searched for keys, emails, names and ID numbers, and there are none. The one thing to leave out is `Md and mock desings/`, with screenshots of other people's designs.
 
 **Not checked yet:** how the portal works, and which model the home server can run. With that hardware, a small text model is likely, slowly, and scanned pages may be too much for it.
 

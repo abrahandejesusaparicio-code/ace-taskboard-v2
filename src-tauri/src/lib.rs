@@ -8,6 +8,8 @@ mod folders;
 mod handin;
 mod net;
 mod session;
+#[cfg(any(target_os = "linux", target_os = "android"))]
+mod update;
 
 use tauri::Manager;
 #[cfg(desktop)]
@@ -243,6 +245,72 @@ async fn moodle_forget_files(app: tauri::AppHandle) -> Result<(), String> {
   blocking(move || files::forget(&root)).await
 }
 
+/// The version that was offered, to install that one and no other.
+#[cfg(any(target_os = "linux", target_os = "android"))]
+#[derive(Default)]
+struct Offered(std::sync::Mutex<Option<update::Release>>);
+
+/// Where this app's new versions are, if it looks for them. A program still being worked on doesn't.
+#[cfg(any(target_os = "linux", target_os = "android"))]
+fn releases(app: &tauri::AppHandle) -> Result<&'static str, String> {
+  let at_work = cfg!(debug_assertions) || cfg!(desktop) && tauri::process::current_binary(&app.env()).map_or(true, |p| p.components().any(|c| c.as_os_str() == "target"));
+  update::RELEASES.filter(|_| !at_work).ok_or_else(|| "Esta copia de la app no se actualiza sola.".into())
+}
+
+#[cfg(any(target_os = "linux", target_os = "android"))]
+fn updates(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
+  Ok(app.path().app_cache_dir().map_err(|e| e.to_string())?.join("updates"))
+}
+
+#[cfg(any(target_os = "linux", target_os = "android"))]
+#[tauri::command]
+async fn update_look(app: tauri::AppHandle) -> Result<Option<update::Newer>, String> {
+  let from = releases(&app)?;
+  blocking(move || {
+    let found = update::look(from, update::KEY, env!("CARGO_PKG_VERSION"))?;
+    let about = found.as_ref().map(update::Release::about);
+    *app.state::<Offered>().0.lock().map_err(|e| e.to_string())? = found;
+    Ok(about)
+  })
+  .await
+}
+
+/// Downloads it. On the computer it also takes this program's place, and starting again is all that
+/// is left. On Android it answers what its file is called, and Files.kt has the phone install it.
+#[cfg(any(target_os = "linux", target_os = "android"))]
+#[tauri::command]
+async fn update_get(app: tauri::AppHandle, told: tauri::ipc::Channel<u64>) -> Result<Option<String>, String> {
+  let (from, dir) = (releases(&app)?, updates(&app)?);
+  blocking(move || {
+    let release = app.state::<Offered>().0.lock().map_err(|e| e.to_string())?.clone().ok_or("No se encontraron las versiones publicadas.")?;
+    let file = update::fetch(from, &release, &dir, update::going(), move |n| {
+      let _ = told.send(n);
+    })?;
+    #[cfg(target_os = "android")]
+    return Ok(file.file_name().map(|n| n.to_string_lossy().into_owned()));
+    #[cfg(target_os = "linux")]
+    {
+      let program = tauri::process::current_binary(&app.env()).map_err(|e| e.to_string())?;
+      let done = update::replace(&file, &program, &release.version);
+      update::clean(&dir);
+      done.map(|()| None)
+    }
+  })
+  .await
+}
+
+#[cfg(any(target_os = "linux", target_os = "android"))]
+#[tauri::command]
+fn update_stop() {
+  update::stop();
+}
+
+#[cfg(target_os = "linux")]
+#[tauri::command]
+fn update_restart(app: tauri::AppHandle) {
+  app.request_restart();
+}
+
 /// Moodle and the other sites open in the browser, never inside the app.
 #[tauri::command]
 async fn open_link(app: tauri::AppHandle, url: String) -> Result<(), String> {
@@ -384,12 +452,14 @@ pub fn run() {
   let app = tauri::Builder::default();
   #[cfg(desktop)]
   let app = app.manage(dropped::Dropped::default()).on_window_event(dropped::watch);
+  #[cfg(any(target_os = "linux", target_os = "android"))]
+  let app = app.manage(Offered::default());
   app
     .plugin(tauri::plugin::Builder::<tauri::Wry>::new("stay").on_navigation(|_, url| is_ours(url)).build())
     .plugin(tauri_plugin_dialog::init())
     .plugin(tauri_plugin_fs::init())
     .plugin(tauri_plugin_opener::Builder::new().open_js_links_on_click(false).build())
-    .invoke_handler(tauri::generate_handler![session_read, session_write, moodle_connected, moodle_login, moodle_logout, moodle_rest, moodle_survey, moodle_submit, moodle_upload, moodle_upload_stop, outbox_list, outbox_add, outbox_remove, outbox_clear, outbox_open, #[cfg(desktop)] outbox_take, #[cfg(desktop)] outbox_dropped, #[cfg(desktop)] dropped_read, moodle_open, moodle_save, moodle_picture, moodle_forget_files, backend_post, save_file, open_link, look, notice, #[cfg(desktop)] folders, #[cfg(desktop)] folders_pick, #[cfg(desktop)] folders_show, #[cfg(desktop)] folders_stop])
+    .invoke_handler(tauri::generate_handler![session_read, session_write, moodle_connected, moodle_login, moodle_logout, moodle_rest, moodle_survey, moodle_submit, moodle_upload, moodle_upload_stop, outbox_list, outbox_add, outbox_remove, outbox_clear, outbox_open, #[cfg(desktop)] outbox_take, #[cfg(desktop)] outbox_dropped, #[cfg(desktop)] dropped_read, moodle_open, moodle_save, moodle_picture, moodle_forget_files, backend_post, save_file, open_link, look, notice, #[cfg(any(target_os = "linux", target_os = "android"))] update_look, #[cfg(any(target_os = "linux", target_os = "android"))] update_get, #[cfg(any(target_os = "linux", target_os = "android"))] update_stop, #[cfg(target_os = "linux")] update_restart, #[cfg(desktop)] folders, #[cfg(desktop)] folders_pick, #[cfg(desktop)] folders_show, #[cfg(desktop)] folders_stop])
     .setup(|app| {
       if cfg!(debug_assertions) {
         app.handle().plugin(
@@ -403,6 +473,11 @@ pub fn run() {
         // The same as in app/globals.css.
         let canvas = if dark_mark(app.handle()).is_ok_and(|m| m.exists()) { Color(20, 25, 23, 255) } else { Color(247, 246, 242, 255) };
         window.set_background_color(Some(canvas))?;
+      }
+      // The one that was just installed left its download behind.
+      #[cfg(any(target_os = "linux", target_os = "android"))]
+      if let Ok(dir) = updates(app.handle()) {
+        std::thread::spawn(move || update::clean(&dir));
       }
       #[cfg(desktop)]
       if let Ok(place) = place(app.handle()) {

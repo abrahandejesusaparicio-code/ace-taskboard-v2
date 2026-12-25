@@ -11,7 +11,7 @@ import { DEMO } from "./pulse/demoFlag.ts";
 
 declare global {
   interface Window {
-    AceNotices?: { handin(tag: string, title: string, text: string): void };
+    AceNotices?: { ask?(): void; handin(tag: string, title: string, text: string): void };
   }
 }
 
@@ -39,6 +39,11 @@ export async function askPermission(sample: string): Promise<Permission> {
   }
   disk.setItem(KEY, "on");
   return "granted";
+}
+
+/** On Android the watcher needs permission too. It's asked once Moodle is connected, which is when there is something to tell. */
+export function askOnPhone() {
+  if (!DEMO) window.AceNotices?.ask?.();
 }
 
 export function turnOff(): Permission {

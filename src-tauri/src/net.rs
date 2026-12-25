@@ -22,7 +22,7 @@ pub const SERVER: &str = match SIM {
 };
 const _: () = assert!(SIM.is_none() || starts(SERVER, "http://127.0.0.1:"), "the test Moodle has to be on this computer");
 
-const fn starts(text: &str, with: &str) -> bool {
+pub const fn starts(text: &str, with: &str) -> bool {
     let (a, b) = (text.as_bytes(), with.as_bytes());
     let mut i = 0;
     while i < b.len() {

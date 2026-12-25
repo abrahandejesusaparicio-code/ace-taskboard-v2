@@ -1,6 +1,6 @@
 [package]
 name = "ace-taskboard"
-version = "2.1.0"
+version = "2.2.0"
 description = "Ace Taskboard desktop and Android app"
 authors = ["Ace"]
 license = ""
@@ -28,6 +28,10 @@ tauri-plugin-fs = "2"
 tauri-plugin-opener = "2"
 ureq = { version = "3", default-features = false, features = ["rustls"] }
 base64 = "0.22"
+# Checks who signed a new version. The secure connections already bring it.
+aws-lc-rs = { version = "1", default-features = false, features = ["aws-lc-sys"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 notify-rust = "4"
+# Opens the zip of a new version.
+miniz_oxide = "0.9"

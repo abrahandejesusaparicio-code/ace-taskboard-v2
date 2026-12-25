@@ -13,6 +13,7 @@ import { useRoute } from "@/lib/route";
 import { Boundary } from "./Boundary";
 import { bringScreens, later } from "./later";
 import { Shell } from "./Shell";
+import { JustUpdated, Updates } from "./Update";
 import { AppProvider } from "./state";
 import { UiProvider } from "./ui-state";
 
@@ -64,10 +65,12 @@ export default function App({ onReady }: { onReady: () => void }) {
               <AssignmentPanel />
               <TaskEditor />
               <FolderSetup />
+              <JustUpdated />
             </AppProvider>
           </ToastProvider>
         </UiProvider>
       </Gate>
+      <Updates />
     </PrefsProvider>
   );
 }

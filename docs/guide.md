@@ -9,7 +9,7 @@ How Ace Taskboard is used, built and kept running. The [README](../README.md) is
 | **Subjects** | Each course: weights, points earned, points left, what you need, the way back |
 | **Simulator** | "What if I get 80 on the final?" Nothing is ever sent to Moodle |
 | **Calendar** | Due dates and classes by week and month |
-| **Settings** | Moodle, grading rules, notifications, assignment folders, theme, language, backup |
+| **Settings** | Account, Moodle, grading rules, notifications, assignment folders, theme, language, backup, updates |
 | **An assignment** | Its instructions, attachments, rules and state in Moodle, and handing it in. Opens from any task or subject |
 
 The survey helper from Burden Over is here too: pending "Envíanos tu opinión" surveys are listed, and each one is answered only when you press a rating.
@@ -39,6 +39,24 @@ The first form installs "Ace Taskboard V2" with its own data, so both versions c
 It needs `~/.config/ace-taskboard/app.env` (Supabase address and public key) and, for Android, the signing key in the same folder.
 
 While both versions are on the phone, both announce the same deadlines. Uninstall the old one when you stop comparing.
+
+### The account
+
+The first time, the app introduces itself and asks for an account: an email and a password. Right after that it offers to connect Moodle.
+
+- Each account sees only its own board, the same one on the phone and the computer.
+- **Usar sin cuenta** skips it, and then the whole board stays on that device.
+- Moodle's password is a different one. It goes straight to Moodle and isn't kept, and neither is the account's.
+- The emails to confirm the account or to change the password carry a link. Opening it is enough to confirm. To change the password, copy the link without opening it and paste it in the app.
+- Without internet the app opens with what it had. The session only ends when you sign out, when you change the password, or when the server says so.
+
+The database has to be told once whose the board is: [turning the sign-in on](#turning-the-sign-in-on).
+
+### Updates
+
+The app looks for a new version when it opens and offers it on **Home**. One press downloads it, checks that it is the published one and installs it. On the phone, Android asks to confirm, and the first time also for permission to install apps from this one.
+
+It reads the releases on GitHub, so it works only while the repository is public. Only the published apps do this. One that you build yourself without the publishing key, or with `--replace`, stays as it is.
 
 ### Handing in
 
@@ -80,7 +98,7 @@ It is drawn once, in `lib/logo.ts`. After changing it, `npm run icons` redraws t
 | --- | --- |
 | Tasks, subjects, classes, and the student profile from the enrollment PDF | Supabase, shared by phone and computer |
 | Grades, plans, what-ifs, series | Only this device (`lib/disk.ts`). Move them with **Settings → Backup** |
-| Moodle session | A file only you can read, on this device. The password is never saved |
+| Sessions of the account and of Moodle | Files only you can read, on this device. The passwords are never saved |
 | Files waiting to be handed in | Only this device, until Moodle confirms them |
 | Assignment folders | The folder you chose on the computer |
 
@@ -104,12 +122,14 @@ The rules start at 71 to pass and reválida from 61, without rounding. Change th
 
 ```
 app/                 the page, styles and server routes (PDF import, local development)
-components/          one folder per screen, plus ui (buttons, sheets) and charts
+components/          one folder per screen, plus login (the introduction and the account), ui (buttons, sheets) and charts
 lib/grades/          the grade engine: read, resolve weights, analyze, recover, simulate, rank
 lib/moodle/          what may be asked to Moodle, reading an assignment and handing it in
 lib/folders/         what goes in each assignment's folder, for the app and the organizer
 lib/html.ts          a teacher's instructions as safe text
 lib/pulse/           sync, storage on the device, links between tasks and grades, sample data
+lib/account/         the account: session, using the app without one, what the server answers
+lib/update.ts        new versions of the app, with src-tauri/src/update.rs
 lib/surveys/         opinion surveys
 lib/sorter/          the organizer: Moodle and email into tasks
 lib/ace-ops/         the only way the organizer writes on the board
@@ -120,6 +140,31 @@ supabase/            database changes. pending/ holds what has not been applied
 ## The organizer
 
 `npm run sorter` puts Moodle's assignments on the board and prepares their folders with no app open. A timer runs it every 15 minutes (`systemd/`). Today that timer still runs from the first version's folder, `~/ace-task-board`, which doesn't know about folders: until it is [moved here](#retiring-the-first-version), they are prepared only while the app is open. More in [ace-chatgpt-integration.md](ace-chatgpt-integration.md) (Spanish).
+
+## Turning the sign-in on
+
+Once, for the board that already exists. Until then, anyone with the app's public key can read and change it.
+
+1. Install this version on the phone and the computer, and save a backup of each one in **Settings → Backup**.
+2. In one of them, create your account and open the link of the confirmation email. It opens the old website, which is fine. The app signs in by itself when you go back to it.
+3. In Supabase, open **SQL Editor**, paste [supabase/pending/login.sql](../supabase/pending/login.sql), write your email where it says `mine`, and run it. If something isn't as expected, it says so and changes nothing.
+4. The table that appears must say `no` in every row. Reload the app: the board is there.
+5. Sign in on the other device.
+6. In Supabase, under **Authentication → Sign In / Providers**, turn off **Allow new users to sign up**. Leave it on only if you want other people to keep their boards in your project. Each one would see only their own.
+7. Publish the website from this folder, as in [Website](#website). The old one can't sign in, so its board will be empty, and its PDF import spends your AI key without asking who is there.
+
+From that moment the first version stops showing the board. [login-undo.sql](../supabase/pending/login-undo.sql) opens it again. Neither script deletes a row.
+
+Supabase's own emails go only to the members of your project's team, about two an hour. They are enough for you. For other people it needs an email service of your own (**Authentication → Emails → SMTP Settings**).
+
+## Publishing a version
+
+1. Raise the number in `package.json`, `package-lock.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` and `src-tauri/Cargo.lock`.
+2. Say what is new in `docs/news/<version>.json`, in Spanish and English. The app shows it before updating.
+3. `scripts/build-apps.sh`
+4. `node scripts/release.mjs` checks both apps, signs the release and leaves it in `dist-release/`. It ends with the command that publishes it.
+
+**Keep a copy of `~/.config/ace-taskboard/` somewhere else.** `release.jks` signs the phone app and `update-key.pem` signs the updates. Without them, the apps already installed can't update, and someone would have to install the next one by hand. Whoever has `update-key.pem` can send a program to every computer with this app.
 
 ## What comes next
 
@@ -132,5 +177,5 @@ Only when you are happy with this one:
 1. Save a backup in **Settings → Backup**, on the phone and on the computer.
 2. Run `scripts/build-apps.sh --replace` and load the backup.
 3. Point the timer at this folder: change `WorkingDirectory` in `~/.config/systemd/user/ace-sorter.service`, then `systemctl --user daemon-reload`.
-4. Publish the website from this folder.
+4. [Turn the sign-in on](#turning-the-sign-in-on) and publish the website from this folder.
 5. The Labs section is gone. Its two tables still exist, and `supabase/pending/archive_labs.sql` moves them to a private place without deleting anything.

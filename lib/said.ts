@@ -55,15 +55,25 @@ const ENGLISH: [string, string][] = [
   ["No queda espacio para ese archivo en tu cuenta de Moodle.", "There is no room left for that file in your Moodle account."],
   ["Moodle no aceptó el archivo: {}", "Moodle didn't take the file: {}"],
   ["Moodle no aceptó el archivo (respuesta {}).", "Moodle didn't take the file (answer {})."],
+  // new versions of the app
+  ["No se pudo buscar una versión nueva. Revisa tu conexión.", "Looking for a new version didn't work. Check your connection."],
+  ["Esta copia de la app no se actualiza sola.", "This copy of the app doesn't update itself."],
+  ["No se encontraron las versiones publicadas.", "The published versions weren't found."],
+  ["Esa versión no lleva la firma de esta app, así que no se instala.", "That version isn't signed as this app, so it won't be installed."],
+  ["La versión nueva no llegó completa. Inténtalo otra vez.", "The new version didn't arrive whole. Try again."],
+  ["No se pudo guardar la versión nueva ({}).", "The new version couldn't be saved ({})."],
+  ["No se pudo cambiar el programa en {} ({}).", "The program in {} couldn't be replaced ({})."],
+  ["La versión nueva no abre en esta computadora, así que se queda la que tienes.", "The new version doesn't open on this computer, so the one you have stays."],
 ];
 
-const PATTERNS = ENGLISH.map(([es, en]) => [new RegExp(`^${es.split("{}").map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("([^]*)")}$`), en] as const);
+const PATTERNS = ENGLISH.map(([es, en]) => [new RegExp(`^${es.split("{}").map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("([^]*?)")}$`), en] as const);
 
 /** The same in English, or the text itself when it comes from somewhere else. */
 export function inEnglish(said: string): string {
   for (const [es, en] of PATTERNS) {
     const found = es.exec(said);
-    if (found) return en.replace("{}", () => found[1] ?? "");
+    let part = 0;
+    if (found) return en.replace(/\{\}/g, () => found[++part] ?? "");
   }
   return said;
 }

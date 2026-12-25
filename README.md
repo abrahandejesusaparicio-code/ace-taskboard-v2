@@ -4,7 +4,7 @@
 
 <br><br>
 
-[![Versión](https://img.shields.io/badge/versi%C3%B3n-v2.1.0-2f6b4b?style=for-the-badge&labelColor=153626)](https://github.com/abrahandejesusaparicio-code/ace-taskboard-v2/releases/latest)
+[![Versión](https://img.shields.io/badge/versi%C3%B3n-v2.2.0-2f6b4b?style=for-the-badge&labelColor=153626)](https://github.com/abrahandejesusaparicio-code/ace-taskboard-v2/releases/latest)
 [![Idiomas](https://img.shields.io/badge/idiomas-ES%20%7C%20EN-7fb491?style=for-the-badge&labelColor=153626)](#-english)
 [![Plataformas](https://img.shields.io/badge/plataformas-Linux%20%7C%20Android-58a374?style=for-the-badge&labelColor=153626)](#-instalación)
 
@@ -52,7 +52,13 @@ necesita. Y cuando terminas una tarea, la entregas desde la misma app.
 | 🔔 **Avisos** | El teléfono revisa Moodle aunque la app esté cerrada: tarea nueva, 24 y 2 horas antes de que venza, y nota nueva. |
 | 💬 **Encuestas** | Las «Envíanos tu opinión» pendientes en una sola lista. Tocas una calificación y queda enviada. |
 | 🧮 **No inventa** | Si Moodle oculta los pesos, te lo dice y te pide copiarlos del programa. Un 70.99 nunca se muestra como 71. |
+| 🔑 **Tu cuenta** | El mismo tablero en el teléfono y en la computadora, y solo lo ves tú. También puedes usar la app sin cuenta. |
+| 🔄 **Se actualiza desde la app** | Cuando sale una versión nueva, te dice qué trae y la instala con un toque. |
 | 🌗 **A tu gusto** | Claro u oscuro, en español o en inglés. |
+
+<div align="center">
+<img src="docs/entrar.png" alt="La página para entrar: la presentación en la computadora y la conexión con Moodle en el teléfono" width="100%">
+</div>
 
 <div align="center">
 <img src="docs/entregar.png" alt="Una tarea: las instrucciones en el teléfono, y en la computadora su carpeta y los archivos listos para entregar" width="100%">
@@ -77,7 +83,7 @@ necesita. Y cuando terminas una tarea, la entregas desde la misma app.
 ## 📥 Instalación
 
 > [!TIP]
-> Las descargas están en **[Releases](https://github.com/abrahandejesusaparicio-code/ace-taskboard-v2/releases/latest)**. El repositorio es privado: si un enlace muestra **404**, ese navegador todavía no ha entrado a tu cuenta. Toca **Sign in** una vez y los enlaces funcionarán. En la app de GitHub también puedes tocar **Releases** en la página del repositorio.
+> Las descargas están en **[Releases](https://github.com/abrahandejesusaparicio-code/ace-taskboard-v2/releases/latest)**. Si un enlace muestra **404**, el repositorio está en privado y ese navegador todavía no ha entrado a tu cuenta de GitHub. Toca **Sign in** una vez y los enlaces funcionarán.
 
 ### 🤖 Android
 
@@ -97,19 +103,23 @@ Para que quede en el menú de aplicaciones, instálala desde esta carpeta: `scri
 
 ### 🔄 Actualizar
 
-Instala la versión nueva encima de la que tienes. Tus notas, planes y simulaciones se conservan.
+Desde la 2.2.0, la app busca versiones nuevas al abrirse y te las ofrece en **Inicio**. En el teléfono,
+Android te pide confirmar, y la primera vez también que le des permiso.
+
+Para llegar a la 2.2.0, instálala a mano encima de la que tienes. Tus notas, planes y simulaciones se conservan.
 
 ## 🧭 Uso
 
 <img src="docs/computadora-materia.png" alt="Una materia en la computadora: puntos, plan de recuperación y evolución de la nota" width="56%" align="right">
 
-1. En **Ajustes → Moodle**, entra con tu ID y contraseña de ULatina. En la computadora, si ya usas
+1. Crea tu cuenta con tu correo, o toca **Usar sin cuenta**: así todo se queda en ese equipo.
+2. Conecta tu Moodle con tu ID y contraseña de ULatina. En la computadora, si ya usas
    [Burden Over](https://github.com/abrahandejesusaparicio-code/burden-over), la app aprovecha su sesión.
-2. **Inicio** te dice cómo va el cuatrimestre y qué hacer primero.
-3. En cada **materia**, abre **Plan del curso** y confirma cuánto vale cada parte según el programa.
+3. **Inicio** te dice cómo va el cuatrimestre y qué hacer primero.
+4. En cada **materia**, abre **Plan del curso** y confirma cuánto vale cada parte según el programa.
    Hasta entonces, la app no da ninguna materia por asegurada.
-4. En el **Simulador**, prueba notas y guarda los escenarios que quieras comparar.
-5. En la computadora, elige la carpeta del cuatrimestre en **Ajustes → Carpetas de tareas**. Lo que
+5. En el **Simulador**, prueba notas y guarda los escenarios que quieras comparar.
+6. En la computadora, elige la carpeta del cuatrimestre en **Ajustes → Carpetas de tareas**. Lo que
    guardes en `My Work` aparece en la tarea, listo para entregar.
 
 <br clear="right">
@@ -148,12 +158,13 @@ conexión a mitad de una entrega, la app le pregunta a Moodle qué recibió ante
 | Dónde | Qué |
 |---|---|
 | **Solo en tu equipo** | Tus notas, planes de curso, simulaciones, series, carpetas y archivos por entregar. Para pasar las notas y los planes a otro equipo: **Ajustes → Respaldo**. |
-| **Supabase** | Tareas, materias, horario y los datos de tu matrícula (nombre, cédula o carné, carrera), para que el teléfono y la computadora muestren lo mismo. |
-| **Un archivo que solo tu usuario puede leer** | El token de Moodle. Tu contraseña no se guarda. |
+| **Supabase** | Tareas, materias, horario y los datos de tu matrícula (nombre, cédula o carné, carrera), para que el teléfono y la computadora muestren lo mismo. Cada cuenta ve solo lo suyo. Sin cuenta, esto también se queda en tu equipo. |
+| **Archivos que solo tu usuario puede leer** | El token de Moodle y la sesión de tu cuenta. Las contraseñas no se guardan. |
 
 - Sin anuncios, analíticas ni telemetría.
 - Los archivos de tus profesores se convierten a PDF en tu computadora, sin conexión y con las macros desactivadas.
-- **Importar PDF** es opcional y es lo único que usa inteligencia artificial: envía ese archivo a la web del tablero, que lo lee con Claude.
+- **Importar PDF** es opcional y es lo único que usa inteligencia artificial: envía ese archivo a la web del tablero, que lo lee con Claude. Solo funciona con la cuenta dueña del tablero.
+- Al abrirse, la app le pregunta a GitHub si hay una versión nueva. Antes de instalarla comprueba que sea la publicada aquí.
 - La app de Android queda fuera de las copias de seguridad en la nube.
 
 ## 🛠️ Compilar desde el código
@@ -183,6 +194,7 @@ lib/grades/       el motor de notas: leer, resolver pesos, analizar, recuperar, 
 lib/moodle/       qué se le puede pedir a Moodle, leer una tarea y entregarla
 lib/folders/      qué lleva la carpeta de cada tarea
 lib/pulse/        sincronización, datos del equipo y cuatrimestre inventado
+lib/account/      la cuenta: la sesión y el uso sin cuenta
 lib/sorter/       el organizador: de Moodle al tablero
 src-tauri/        las apps de Linux y Android (Rust y Kotlin): sesión, archivos, carpetas y PDF
 supabase/         cambios de la base de datos
@@ -207,6 +219,8 @@ classes, and notifications on the phone even with the app closed. You can also h
 - **Apps:** Linux and Android, from [Releases](https://github.com/abrahandejesusaparicio-code/ace-taskboard-v2/releases/latest). The interface is in Spanish and English, light and dark.
 - **Handing in:** you choose the files, review and confirm. It says "handed in" only when Moodle does.
 - **Folders:** on the computer, each assignment gets one with its instructions and the teacher's files, also as PDF.
+- **Your account:** the same board on phone and computer, seen only by you. The app also works without one, and then everything stays on that device.
+- **Updates:** the app offers each new version and installs it with one press.
 - **Honest numbers:** when Moodle hides the weights, the app says so and asks for them. 70.99 is never shown as 71.
 - **Privacy:** grades stay on your device. Only tasks, subjects and your timetable are shared between phone and computer.
 - **Build:** `npm install && npm run dev`, then **Settings → Sample data** to try it with a made-up term. More in the [guide](docs/guide.md).

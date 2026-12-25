@@ -48,7 +48,11 @@ object Notices {
   }
 
   /** For lib/notify.ts. */
-  class Page(private val ctx: Context) {
+  class Page(private val ctx: Context, private val permit: () -> Unit) {
+    /** Android's question, if it still has to be answered. After two refusals, Android itself stops asking. */
+    @JavascriptInterface
+    fun ask() = permit()
+
     @JavascriptInterface
     fun handin(tag: String, title: String, text: String) = show(ctx, tag.hashCode(), title, text, HANDIN)
   }

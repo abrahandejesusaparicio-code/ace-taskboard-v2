@@ -90,7 +90,7 @@
 .page[data-form="raised"] .welcome { transform: translateY(-18px) scale(0.97); }
 
 .top { display: flex; align-items: center; gap: 2px; margin-left: -9px; }
-.name { --wait: 660ms; flex: 1; font-size: 17px; font-weight: 700; letter-spacing: -0.015em; }
+.name { --wait: 660ms; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17px; font-weight: 700; letter-spacing: -0.015em; }
 
 .ways { --wait: 760ms; display: flex; flex-direction: column; gap: 10px; }
 .main,
@@ -119,6 +119,8 @@
 }
 .quiet:hover { background: rgb(255 255 255 / 0.1); color: #fff; }
 .top .quiet { margin-right: -10px; }
+/* A new version: here too, in case what is wrong is this page. */
+.top .fresh { height: 34px; margin-right: 2px; background: rgb(255 255 255 / 0.16); color: #fff; }
 .welcome :focus-visible { outline-color: #fff; }
 
 /* The page behind the form gets dark, and touching it takes the form down. */

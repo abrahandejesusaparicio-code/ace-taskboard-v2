@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, type ReactNode } from "react";
-import { BellRing, CircleUser, Database, Download, FlaskConical, FolderOpen, FolderTree, GraduationCap, Link2, ListX, LogOut, Palette, Ruler, Trash2, Upload } from "lucide-react";
+import { BellRing, CircleFadingArrowUp, CircleUser, Database, Download, FlaskConical, FolderOpen, FolderTree, GraduationCap, Link2, ListX, LogOut, Palette, Ruler, Trash2, Upload } from "lucide-react";
 import { TopBar } from "@/components/app/Shell";
 import { SyncActions, SyncStatus } from "@/components/app/SyncPanel";
 import { useApp } from "@/components/app/state";
@@ -16,7 +16,7 @@ import { toISODate } from "@/lib/dateRange";
 import { projectionText } from "@/lib/grades/describe.ts";
 import { DEFAULT_POLICY } from "@/lib/grades/policy.ts";
 import type { GradePolicy, ProjectionMode, Rounding } from "@/lib/grades/types.ts";
-import { IS_ANDROID_APP } from "@/lib/native";
+import { IS_ANDROID_APP, IS_APP } from "@/lib/native";
 import { CAN_TURN_OFF } from "@/lib/notify";
 import { usePrefs, type Theme } from "@/lib/prefs";
 import { DEMO, setDemo } from "@/lib/pulse/demoFlag.ts";
@@ -24,6 +24,8 @@ import { BackupError } from "@/lib/pulse/storage.ts";
 import { go } from "@/lib/route";
 import { saveFile } from "@/lib/saveFile";
 import { CLOUD_MISSING, DATA_MODE } from "@/lib/supabaseClient";
+import { inEnglish } from "@/lib/said.ts";
+import { look, showUpdate, useUpdate, VERSION } from "@/lib/update";
 
 /** The board isn't shared with other devices. */
 const HERE = DATA_MODE === "device" || DATA_MODE === "demo" || CLOUD_MISSING;
@@ -35,7 +37,7 @@ export default function Settings() {
       <TopBar title={t("Ajustes", "Settings")} />
       <div className="grid items-start gap-5 lg:grid-cols-2">
         <div className="space-y-5"><Account /><Moodle /><Folders /><Rules /><Board /></div>
-        <div className="space-y-5"><Look /><Notices /><Profile /><Data /><Sample /></div>
+        <div className="space-y-5"><Look /><Notices /><Profile /><Data /><Sample /><About /></div>
       </div>
     </>
   );
@@ -226,6 +228,24 @@ function Look() {
       </Row>
       <Row label={t("Tu nombre", "Your name")} hint={t("Para el saludo del inicio. Se queda en este dispositivo.", "For the greeting on the home screen. It stays on this device.")}>
         <SavedInput value={name ?? ""} onSave={(v) => set({ name: v })} aria-label={t("Tu nombre", "Your name")} maxLength={40} className="!w-44" />
+      </Row>
+    </Section>
+  );
+}
+
+/** Which version this is, and whether there is a later one. */
+function About() {
+  const { t } = usePrefs();
+  const { newer, step } = useUpdate();
+  const toast = useToast();
+  const ask = () => look(true).then(
+    (some) => (some ? showUpdate() : toast(t(`Ya tienes la última versión, la ${VERSION}.`, `You already have the last version, ${VERSION}.`))),
+    (e: Error) => toast({ tone: "warn", text: t(e.message, inEnglish(e.message)) }),
+  );
+  return (
+    <Section icon={CircleFadingArrowUp} title={t("Esta app", "This app")}>
+      <Row label={`Ace Taskboard ${VERSION}`} hint={!IS_APP ? t("La página siempre abre la última versión.", "The website always opens the last version.") : newer ? t(`Ya salió la ${newer.version}.`, `${newer.version} is out.`) : t("Busca versiones nuevas cada vez que se abre.", "It looks for new versions every time it opens.")}>
+        {IS_APP && (newer ? <Button kind="primary" onClick={showUpdate}>{t("Ver la versión nueva", "See the new version")}</Button> : <Button kind="outline" busy={step === "looking"} onClick={ask}>{t("Buscar ahora", "Look now")}</Button>)}
       </Row>
     </Section>
   );

@@ -14,6 +14,7 @@ import { barsOverGreen } from "@/lib/native";
 import { usePrefs } from "@/lib/prefs";
 import { setDemo } from "@/lib/pulse/demoFlag.ts";
 import { href } from "@/lib/route";
+import { showUpdate, useUpdate } from "@/lib/update";
 import Connect from "./Connect";
 import Form, { type Step } from "./Form";
 import Intro from "./Intro";
@@ -54,6 +55,7 @@ function useLanded() {
 export default function Login({ leaving, connects, onConnected, onGone }: { leaving: boolean; connects: boolean; onConnected: () => void; onGone: () => void }) {
   const { t, lang, set } = usePrefs();
   const account = useAccount();
+  const { newer, later } = useUpdate();
   const wide = useMedia(WIDE);
   const landed = useLanded();
   /** Without an account there is nothing to come in to: the page closes and the app loads again. */
@@ -144,6 +146,7 @@ export default function Login({ leaving, connects, onConnected, onGone }: { leav
           <header className={s.top}>
             <span ref={home} className={s.home}><svg viewBox="0 0 512 512" className={s.a} aria-hidden><path d={LOGO} fill="#fff" /></svg></span>
             <span className={cx(s.name, s.rise)}>Ace Taskboard</span>
+            {newer && !later && <button type="button" onClick={showUpdate} className={cx(s.quiet, s.fresh)}>{t("Actualizar", "Update")}</button>}
             <button type="button" lang={lang === "es" ? "en" : "es"} onClick={() => set({ lang: lang === "es" ? "en" : "es" })} className={cx(s.quiet, s.rise)}>{lang === "es" ? "English" : "Español"}</button>
           </header>
           <Intro open={open} hold={typing || over} connecting={connecting != null} />
