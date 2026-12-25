@@ -148,7 +148,7 @@ conexión a mitad de una entrega, la app le pregunta a Moodle qué recibió ante
 | Dónde | Qué |
 |---|---|
 | **Solo en tu equipo** | Tus notas, planes de curso, simulaciones, series, carpetas y archivos por entregar. Para pasar las notas y los planes a otro equipo: **Ajustes → Respaldo**. |
-| **Supabase** | Tareas, materias y horario, para que el teléfono y la computadora muestren lo mismo. |
+| **Supabase** | Tareas, materias, horario y los datos de tu matrícula (nombre, cédula o carné, carrera), para que el teléfono y la computadora muestren lo mismo. |
 | **Un archivo que solo tu usuario puede leer** | El token de Moodle. Tu contraseña no se guarda. |
 
 - Sin anuncios, analíticas ni telemetría.

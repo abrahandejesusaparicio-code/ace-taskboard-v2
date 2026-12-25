@@ -47,6 +47,8 @@ They were tried against a simulated Moodle, in the browser, in the desktop app a
 
 **To fix in stage 5:** importing a schedule PDF works, but it deletes the old schedule before saving the new one, so a connection that drops halfway can leave none. It also removes the activities you added by hand, like work or the gym. The app warns about that, but it should keep them.
 
+**Open since the first version:** the board has no login. The app and the website reach the database with a public key, so anyone who finds that key can read and change the tasks, the schedule and the student profile, which has your name and ID number. Closing it means signing in once on each device. It should be done before the website or this repository is shared with anyone.
+
 **Not checked yet:** how the portal works, and which model the home server can run. With that hardware, a small text model is likely, slowly, and scanned pages may be too much for it.
 
 ## What holds in every stage

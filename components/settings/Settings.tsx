@@ -202,7 +202,7 @@ function Profile() {
   const { profile } = schedule;
   if (!profile) return null;
   return (
-    <Section icon={GraduationCap} title={t("Perfil de estudiante", "Student profile")} note={t("Sale del PDF de tu matrícula.", "It comes from your enrollment PDF.")}>
+    <Section icon={GraduationCap} title={t("Perfil de estudiante", "Student profile")} note={t("Sale del PDF de tu matrícula. Se guarda con el horario, en la nube del tablero.", "It comes from your enrollment PDF. It's saved with the schedule, in the board's cloud.")}>
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         {FIELDS.map(([field, es, en]) => <Field key={field} label={t(es, en)}><SavedInput value={profile[field] ?? ""} onSave={(v) => schedule.setProfileField(field, v)} /></Field>)}
       </div>
