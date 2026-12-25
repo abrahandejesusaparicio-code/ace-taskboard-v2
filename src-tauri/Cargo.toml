@@ -1,6 +1,6 @@
 [package]
 name = "ace-taskboard"
-version = "2.5.0"
+version = "2.5.1"
 description = "Ace Taskboard desktop and Android app"
 authors = ["Ace"]
 license = ""
@@ -35,5 +35,7 @@ aws-lc-rs = { version = "1", default-features = false, features = ["aws-lc-sys"]
 notify-rust = "4"
 # Keeps a password in the desktop's keyring, for a piece that signs in again by itself (build.rs).
 secret-service = { version = "6", features = ["crypto-rust"] }
+# The system's own encryption, for a server that only speaks what rustls left behind (build.rs).
+ureq = { version = "3", default-features = false, features = ["native-tls"] }
 # Opens the zip of a new version.
 miniz_oxide = "0.9"
