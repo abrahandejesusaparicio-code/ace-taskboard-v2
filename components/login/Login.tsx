@@ -102,6 +102,7 @@ export default function Login({ leaving, outside, missing, asks, onConnected, on
   useEffect(() => void offers().then(setOffered), []);
   useEffect(() => {
     if (account.state === "choose") (setStep("choose"), setRaised(true));
+    if (account.state === "out") setConnecting((was) => (was === "signed" ? null : was)); // they went out from one of those steps
     if (account.state === "in" && (connects || asks || outside)) (setConnecting("signed"), setRaised(true));
   }, [account.state, connects, asks, outside]);
 
