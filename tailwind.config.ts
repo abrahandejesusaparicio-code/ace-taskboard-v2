@@ -8,7 +8,7 @@ const pair = (name: string) => ({ DEFAULT: token(name), ink: token(`${name}-ink`
 
 const config: Config = {
   darkMode: ["selector", '[data-theme="dark"]'],
-  content: ["./app/**/*.{ts,tsx}", "./components/**/*.{ts,tsx}", "./lib/**/*.{ts,tsx}"],
+  content: ["./app/**/*.{ts,tsx}", "./components/**/*.{ts,tsx}", "./lib/**/*.{ts,tsx}", "./private/**/*.tsx"],
   theme: {
     colors: {
       transparent: "transparent",

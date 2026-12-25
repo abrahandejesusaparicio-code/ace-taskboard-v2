@@ -1,20 +1,21 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { whose } from "./account/account.ts";
 import { keepCopy, lastCopy } from "./cloud";
 import { follow } from "./live";
 import { supabase } from "./supabaseClient";
 import {
   courseColor,
-  todayDow,
   type Course,
   type CourseColor,
   type DayOfWeek,
-  type ParsedSchedule,
   type ScheduleEntry,
   type ScheduleProfile,
 } from "./scheduleTypes";
-import { nowHHMM, timeToMinutes } from "./scheduleTime";
+import type { Gradebook } from "./grades/types.ts";
+import { isRecord, take } from "./official/timetable.ts";
+import type { ClassChange, OfficialReading, OfficialRecord } from "./official/types.ts";
 
 const PROFILE_SELECT =
   "id, university, student_name, student_id, degree, original_snapshot, created_at, updated_at";
@@ -37,6 +38,11 @@ export interface NewEntry {
   is_custom: boolean;
 }
 
+/** Another device put the same row there a moment before. */
+const repeated = (error: { message: string } | null) => (error as { code?: string } | null)?.code === "23505";
+/** With nothing new to say, the date of the last look is shared now and then. */
+const SAID_AGAIN = 6 * 3_600_000;
+
 interface Copy {
   profile: ScheduleProfile | null;
   courses: Course[];
@@ -56,7 +62,8 @@ export function useSchedule(onFail: (message: string) => void) {
     suppressUntil.current = Date.now() + 700;
   };
 
-  const fetchAll = useCallback(async () => {
+  /** Reads it all. What it says when it can't is told as a text. */
+  const fetchAll = useCallback(async (): Promise<Copy | string> => {
     const [p, c, e] = await Promise.all([
       supabase.from("schedule_profile").select(PROFILE_SELECT).maybeSingle(),
       supabase.from("courses").select(COURSE_SELECT).order("position", { ascending: true }),
@@ -67,16 +74,18 @@ export function useSchedule(onFail: (message: string) => void) {
         .order("start_time", { ascending: true }),
     ]);
     const firstError = p.error || c.error || e.error;
+    setLoading(false);
     if (firstError) {
       setError(firstError.message);
-    } else {
-      setError(null);
-      setProfile((p.data as ScheduleProfile) ?? null);
-      setCourses((c.data as Course[]) ?? []);
-      setEntries((e.data as ScheduleEntry[]) ?? []);
-      keepCopy("schedule", { profile: p.data ?? null, courses: c.data ?? [], entries: e.data ?? [] });
+      return firstError.message;
     }
-    setLoading(false);
+    const now: Copy = { profile: (p.data as ScheduleProfile) ?? null, courses: (c.data as Course[]) ?? [], entries: (e.data as ScheduleEntry[]) ?? [] };
+    setError(null);
+    setProfile(now.profile);
+    setCourses(now.courses);
+    setEntries(now.entries);
+    keepCopy("schedule", now);
+    return now;
   }, []);
 
   const failRef = useRef(onFail);
@@ -126,105 +135,85 @@ export function useSchedule(onFail: (message: string) => void) {
     [entries],
   );
 
-  const todayEntries = useMemo(
-    () =>
-      entries
-        .filter((e) => e.day === todayDow())
-        .sort((a, b) => a.start_time.localeCompare(b.start_time)),
-    [entries],
-  );
-
-  const currentEntry = useMemo(() => {
-    const t = nowHHMM();
-    return todayEntries.find((e) => e.start_time <= t && e.end_time > t) ?? null;
-  }, [todayEntries]);
-
-  const nextEntry = useMemo(() => {
-    const t = nowHHMM();
-    return todayEntries.find((e) => e.start_time > t) ?? null;
-  }, [todayEntries]);
-
   const maxPosition = (day: DayOfWeek) =>
     entries.filter((e) => e.day === day).reduce((m, e) => Math.max(m, e.position), -1);
 
-  // ── Import (replace everything) ───────────────────────────────────
-  const importSchedule = useCallback(async (parsed: ParsedSchedule) => {
-    touch();
-    setLoading(true);
+  // ── The published timetable (lib/official) ────────────────────────
+  const record = useMemo(() => (isRecord(profile?.original_snapshot) ? profile.original_snapshot : null), [profile]);
 
-    // Wipe any existing schedule first (single-user, single schedule). If even that fails,
-    // stop there: without a connection nothing gets lost.
-    for (const table of ["schedule_entries", "courses", "schedule_profile"]) {
-      const { error } = await supabase.from(table).delete().not("id", "is", null);
-      if (!error) continue;
-      setLoading(false);
-      failed(error);
-      return false;
-    }
+  const keepRecord = async (row: ScheduleProfile | null, next: OfficialRecord) => {
+    const { error } = row
+      ? await supabase.from("schedule_profile").update({ original_snapshot: next }).eq("id", row.id)
+      : await supabase.from("schedule_profile").insert({ singleton: true, university: "", student_name: "", student_id: "", degree: "", original_snapshot: next });
+    return repeated(error) ? null : error;
+  };
 
-    const { data: profData, error: profErr } = await supabase
-      .from("schedule_profile")
-      .insert({
-        singleton: true,
-        university: parsed.university,
-        student_name: parsed.studentName,
-        student_id: parsed.studentId,
-        degree: parsed.degree,
-        original_snapshot: parsed,
-      })
-      .select(PROFILE_SELECT)
-      .single();
-    if (profErr) {
-      setLoading(false);
-      failed(profErr);
-      return false;
-    }
+  /** One at a time: two at once would both start from the same board. */
+  const turn = useRef<Promise<unknown>>(Promise.resolve());
+  const inTurn = useCallback(<T,>(work: () => Promise<T>): Promise<T> => {
+    const mine = turn.current.then(work, work);
+    turn.current = mine.catch(() => {});
+    return mine;
+  }, []);
 
-    const courseRows = parsed.courses.map((c, i) => ({
-      code: c.code,
-      name: c.name,
-      course_group: c.group,
-      modality: c.modality,
-      professor: c.professor,
-      status: c.status,
-      position: i,
-    }));
-    const entryRows = parsed.entries
-      .slice()
-      .sort((a, b) => a.startTime.localeCompare(b.startTime))
-      .map((e, i) => ({
-        course_code: e.courseCode,
-        course_name: e.courseName,
-        professor: e.professor,
-        classroom: e.classroom,
-        day: e.day,
-        start_time: e.startTime,
-        end_time: e.endTime,
-        course_group: e.group,
-        modality: e.modality,
-        position: i,
-        is_custom: false,
-      }));
+  /**
+   * Puts on the board what the university answered. It compares with what is stored now, because another
+   * device may have done it already. The record goes last: if something fails halfway, the next look
+   * finds the same differences and finishes. null: the answer says nothing to go by.
+   */
+  const applyOfficial = useCallback(
+    (reading: OfficialReading, books: Gradebook[]): Promise<ClassChange[] | null> =>
+      inTurn(async () => {
+        const now = await fetchAll();
+        if (typeof now === "string") throw new Error(now);
+        const was = isRecord(now.profile?.original_snapshot) ? now.profile.original_snapshot : null;
+        const steps = take({ record: was, entries: now.entries, courses: now.courses, whose: whose() }, reading, books, Date.now());
+        if (!steps) return null;
+        const { entries, courses } = steps;
+        suppressUntil.current = Date.now() + 15_000;
+        try {
+          const does = async (all: PromiseLike<{ error: { message: string } | null }>[]) => {
+            const bad = (await Promise.all(all)).find((r) => r.error && !repeated(r.error))?.error;
+            if (bad) throw new Error(bad.message);
+          };
+          await does([
+            ...entries.remove.map((id) => supabase.from("schedule_entries").delete().eq("id", id)),
+            ...entries.change.map(({ id, patch }) => supabase.from("schedule_entries").update(patch).eq("id", id)),
+            ...courses.remove.map((code) => supabase.from("courses").delete().eq("code", code)),
+            ...courses.change.map(({ code, patch }) => supabase.from("courses").update(patch).eq("code", code)),
+          ]);
+          await does([
+            ...entries.add.map((row) => supabase.from("schedule_entries").insert(row)),
+            ...courses.add.map((row) => supabase.from("courses").insert(row)),
+          ]);
+          const said = (r: OfficialRecord | null) => JSON.stringify({ ...r, readAt: 0 });
+          if (!was || said(was) !== said(steps.record) || steps.record.readAt - was.readAt > SAID_AGAIN) {
+            const error = await keepRecord(now.profile, steps.record);
+            if (error) throw new Error(error.message);
+          }
+          return steps.news;
+        } finally {
+          suppressUntil.current = 0;
+          await fetchAll();
+        }
+      }),
+    [fetchAll, inTurn],
+  );
 
-    const [cRes, eRes] = await Promise.all([
-      courseRows.length
-        ? supabase.from("courses").insert(courseRows).select(COURSE_SELECT)
-        : Promise.resolve({ data: [], error: null }),
-      supabase.from("schedule_entries").insert(entryRows).select(ENTRY_SELECT),
-    ]);
-    if (cRes.error || eRes.error) {
-      setLoading(false);
-      failed(cRes.error || eRes.error);
-      return false;
-    } else {
-      setProfile(profData as ScheduleProfile);
-      setCourses((cRes.data as Course[]) ?? []);
-      setEntries((eRes.data as ScheduleEntry[]) ?? []);
-      setError(null);
-    }
-    setLoading(false);
-    return true;
-  }, [failed]);
+  /** What the student says about it: which course is which, or when it starts. */
+  const changeRecord = useCallback(
+    (change: (r: OfficialRecord) => OfficialRecord) =>
+      inTurn(async () => {
+        const now = await fetchAll();
+        if (typeof now === "string") return failRef.current(now);
+        const was = isRecord(now.profile?.original_snapshot) ? now.profile.original_snapshot : null;
+        const next = was && change(was);
+        if (!next || next === was) return;
+        failed(await keepRecord(now.profile, next));
+        await fetchAll();
+      }),
+    [fetchAll, inTurn, failed],
+  );
 
   // ── Edits ─────────────────────────────────────────────────────────
   /** Rename a course everywhere it appears (course list + its entries). */
@@ -336,13 +325,6 @@ export function useSchedule(onFail: (message: string) => void) {
     [profile, failed],
   );
 
-  /** Restore the original imported schedule, discarding all manual edits. */
-  const resetSchedule = useCallback(async () => {
-    const snapshot = profile?.original_snapshot;
-    if (!snapshot) return;
-    await importSchedule(snapshot);
-  }, [profile, importSchedule]);
-
   /** Delete the entire schedule (profile, courses, entries). */
   const clearSchedule = useCallback(async () => {
     touch();
@@ -363,13 +345,11 @@ export function useSchedule(onFail: (message: string) => void) {
     entries,
     loading,
     error,
-    hasSchedule: !!profile && entries.length > 0,
     colorFor,
     entriesForDay,
-    todayEntries,
-    currentEntry,
-    nextEntry,
-    importSchedule,
+    record,
+    applyOfficial,
+    changeRecord,
     renameCourse,
     setCourseProfessor,
     setEntryTime,
@@ -378,7 +358,6 @@ export function useSchedule(onFail: (message: string) => void) {
     deleteEntry,
     reorderDay,
     setProfileField,
-    resetSchedule,
     clearSchedule,
   };
 }

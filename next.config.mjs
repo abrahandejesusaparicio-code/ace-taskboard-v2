@@ -6,7 +6,7 @@ const { version } = JSON.parse(readFileSync(new URL("./package.json", import.met
 
 // ACE_APP_BUILD=1 builds the native app's UI (Tauri): a static export with no
 // server (scripts/build-app-ui.mjs sets the /api route handlers and manifest.ts aside;
-// the app reaches Moodle and the AI backend through Rust).
+// the app reaches Moodle through Rust).
 const appBuild = process.env.ACE_APP_BUILD === "1";
 
 const nextConfig = {

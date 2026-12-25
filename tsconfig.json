@@ -25,6 +25,10 @@
     "paths": {
       "@/*": [
         "./*"
+      ],
+      "@official": [
+        "./private/portal/app/index.tsx",
+        "./lib/official/none.ts"
       ]
     },
     "allowImportingTsExtensions": true

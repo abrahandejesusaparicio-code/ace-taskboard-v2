@@ -3,7 +3,9 @@
 import { useEffect, useMemo } from "react";
 import { Bell, BellRing, KanbanSquare } from "lucide-react";
 import { Button, cx, Dot, Empty, Sheet, TONE } from "@/components/ui";
+import { ClassChangeRow } from "@/components/calendar/changes";
 import type { Change, ChangeKind } from "@/lib/grades/history.ts";
+import { recentChanges } from "@/lib/official/timetable.ts";
 import { useT } from "@/lib/prefs";
 import { href } from "@/lib/route";
 import { dueText, relativeDay, shortDate, taskDue } from "@/lib/when.ts";
@@ -11,8 +13,9 @@ import { useApp } from "./state";
 import { changeText } from "./words";
 
 export function useUnread() {
-  const { pulse, homework } = useApp();
-  return pulse.data.changes.filter((c) => c.at > pulse.data.readUntil).length + homework.unseen.length;
+  const { pulse, homework, schedule, now } = useApp();
+  const { changes, readUntil } = pulse.data;
+  return changes.filter((c) => c.at > readUntil).length + homework.unseen.length + recentChanges(schedule.record, now).filter((c) => c.at > readUntil).length;
 }
 
 /** These are about what to do, so they open the assignment. The rest is about the grade. */
@@ -68,17 +71,19 @@ export function ChangeList({ changes, unreadAfter = Infinity, onOpen, showCourse
 
 export function NewsPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t, lang } = useT();
-  const { pulse, homework, reminders, subjects, now, about, show } = useApp();
+  const { pulse, homework, reminders, subjects, now, about, show, schedule } = useApp();
+  const classes = recentChanges(schedule.record, now);
+  const newest = classes[0]?.at ?? 0;
   const { markRead } = pulse;
   const { acknowledge } = homework;
   // Read when it closes, so what is new still looks new while it is open.
   useEffect(() => {
     if (!open) return;
     return () => {
-      markRead();
+      markRead(newest);
       acknowledge();
     };
-  }, [open, markRead, acknowledge]);
+  }, [open, markRead, acknowledge, newest]);
   const { changes, readUntil } = pulse.data;
   const color = (id: string | null) => subjects.subjects.find((s) => s.id === id)?.color ?? "rgb(var(--muted))";
   return (
@@ -104,10 +109,16 @@ export function NewsPanel({ open, onClose }: { open: boolean; onClose: () => voi
           ))}
         </section>
       )}
+      {classes.length > 0 && (
+        <section className="mb-6">
+          <h3 className="mb-1 flex items-baseline justify-between text-[13px] font-semibold text-muted">{t("Tu horario", "Your timetable")}<a href={href("calendar", "classes")} onClick={onClose} className="text-soft underline-offset-4 hover:underline">{t("Ver", "View")}</a></h3>
+          <ul>{classes.slice(0, 8).map((c) => <ClassChangeRow key={c.id} change={c} isNew={c.at > readUntil} />)}</ul>
+        </section>
+      )}
       {changes.length ? (
         <ChangeList changes={changes.slice(0, 80)} unreadAfter={readUntil} onOpen={onClose} />
       ) : (
-        !homework.unseen.length && <Empty icon={Bell} title={t("Nada nuevo todavía", "Nothing new yet")}>{t("Aquí aparecen las notas, fechas y actividades que cambien desde la última sincronización.", "Grades, dates and activities that change since the last sync show up here.")}</Empty>
+        !homework.unseen.length && !classes.length && <Empty icon={Bell} title={t("Nada nuevo todavía", "Nothing new yet")}>{t("Aquí aparecen las notas, fechas y actividades que cambien desde la última sincronización.", "Grades, dates and activities that change since the last sync show up here.")}</Empty>
       )}
     </Sheet>
   );

@@ -1,8 +1,8 @@
 "use client";
 
-// The native app (Tauri) vs the plain website. In the app, network work that a
-// browser can't do (ULatina's Moodle, the AI backend across origins) goes through
-// Rust commands; the website keeps using its own /api routes (lib/api.ts).
+// The native app (Tauri) vs the plain website. In the app, what a browser can't do
+// (reading ULatina's Moodle, files) goes through Rust commands; the website keeps
+// using its own /api routes.
 
 export const IS_APP = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 export const IS_ANDROID_APP = IS_APP && /Android/i.test(navigator.userAgent);

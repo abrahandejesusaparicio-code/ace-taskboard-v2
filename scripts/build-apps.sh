@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds and installs the native apps, with the interface inside them (build-app-ui.mjs).
-# Tasks stay in Supabase, shared by phone and computer. Moodle is read on the device, only the PDF
-# import calls the website, and new versions come from GitHub.
+# Tasks stay in Supabase, shared by phone and computer. Moodle is read on the device, and new
+# versions come from GitHub.
 #
 #   scripts/build-apps.sh [desktop|android]             next to the old app, with its own data
 #   scripts/build-apps.sh --replace [desktop|android]   takes the old app's place
@@ -25,7 +25,7 @@ done
 K="$HOME/.config/ace-taskboard"
 set -a; . "$K/app.env"; set +a
 # What is only for testing never goes into an app that gets installed.
-unset ACE_MOODLE_SIM ACE_UPDATE_SIM ACE_UPDATE_KEY ACE_UPDATES
+unset ACE_MOODLE_SIM ACE_PORTAL_SIM ACE_UPDATE_SIM ACE_UPDATE_KEY ACE_UPDATES
 # Only whoever publishes the releases makes apps that look for new versions. Any other one, with its
 # own board or taking the old app's place, would end up being the published one.
 if [ -z "${ACE_REPLACE:-}" ] && [ -f "$K/update-key.pem" ]; then export ACE_UPDATES=1; fi

@@ -5,6 +5,8 @@ import type { Fields } from "../ace-ops/store.ts";
 import type { Change } from "../grades/history.ts";
 import { DEFAULT_POLICY } from "../grades/policy.ts";
 import type { CourseOverrides, Gradebook, GradeCategory, GradeItem } from "../grades/types.ts";
+import type { ClassChange, OfficialRecord } from "../official/types.ts";
+import type { DayOfWeek } from "../scheduleTypes.ts";
 import { externalId } from "../sorter/moodle.ts";
 import { demoAssignments } from "./demoAssignments.ts";
 import { emptyData, type PulseData } from "./storage.ts";
@@ -64,7 +66,7 @@ const COURSES: CourseSpec[] = [
       ["Foros", 10, [{ name: "Foro 1: Variables", g: 100, ago: 44, module: "forum" }, { name: "Foro 2: Muestreo", g: 90, ago: 23, module: "forum" }, { name: "Foro 3: Probabilidad", module: "assign", due: 2 }]],
       ["Tareas", 30, [{ name: "Tarea 1: Tablas de frecuencia", g: 88, ago: 38 }, { name: "Tarea 2: Medidas de dispersión", g: 92, ago: 24 }, { name: "Tarea 3: Distribución normal", g: 79, ago: 6 }, { name: "Tarea 4: Intervalos de confianza", due: 8 }]],
       ["Proyecto", 25, [{ name: "Proyecto: Encuesta estudiantil", due: 24 }]],
-      ["Parciales", 35, [{ name: "Parcial 1", g: 84, ago: 27, module: "manual" }, { name: "Parcial 2", due: 11 }]],
+      ["Parciales", 35, [{ name: "Parcial 1", g: 84, ago: 27, module: "manual" }, { name: "Parcial 2", due: -3 }, { name: "Parcial 3", due: 11 }], 3],
     ],
   },
   {
@@ -236,17 +238,29 @@ export function demoTables(now = Date.now()): Record<string, Fields[]> {
   tasks.push(own("Repasar series antes del parcial", 4, "medium", "s9001"), own("Pedir los apuntes de difracción", 0, "medium", "s9002"), own("Renovar el carnet estudiantil", null, "low", null), own("Leer el capítulo 6", -1, "medium", "s9006", true));
   tasks.forEach((t, i) => (t.position = i));
 
-  const week: [number, string, string, string, string][] = [
+  const week: [number, DayOfWeek, string, string, string][] = [
     [9001, "monday", "08:00", "09:40", "B-204"], [9002, "monday", "10:00", "11:40", "Lab 3"], [9003, "tuesday", "08:00", "09:40", "Virtual"],
     [9004, "tuesday", "13:00", "15:30", "C-110"], [9001, "wednesday", "08:00", "09:40", "B-204"], [9005, "wednesday", "18:00", "20:30", "Taller 1"],
     [9002, "thursday", "10:00", "11:40", "B-108"], [9006, "thursday", "19:00", "20:40", "Virtual"], [9003, "friday", "08:00", "09:40", "Virtual"], [9004, "saturday", "08:00", "10:30", "C-110"],
   ];
   const spec = (id: number) => running.find((c) => c.id === id)!;
+  const id = (i: number) => `c${i}`;
+  // Published by the university, with one class that moved to another room and one that starts later.
+  const change = (i: number, kind: ClassChange["kind"], days: number, from: string, to: string): ClassChange => {
+    const [course, day, start] = week[i];
+    return { id: `cambio-${i}`, at: now - days * DAY, kind, code: spec(course).code, name: spec(course).name, entry: id(i), day, start, from, to };
+  };
+  const official: OfficialRecord = {
+    kind: "official", version: 1, rev: 3, readAt: now - 25 * 60_000, compared: true, from: null, apart: [], past: [],
+    classes: week.map(([course, day, start, end, classroom], i) => ({ id: id(i), code: spec(course).code, name: spec(course).name, group: "1", day, start, end, classroom, professor: "", modality: classroom === "Virtual" ? "Virtual" : "Presencial", status: "Matriculada" })),
+    links: Object.fromEntries(running.map((c) => [c.code, { courseId: c.id, by: "code" as const, term: null, startsAt: now - 60 * DAY, endsAt: now + 45 * DAY }])),
+    changes: [change(6, "room", 1, "Lab 3", "B-108"), change(9, "when", 4, "saturday 07:30-10:00", "saturday 08:00-10:30")],
+  };
   return {
     subjects, tasks,
     courses: running.map((c, i) => ({ code: c.code, name: c.name, course_group: "G1", modality: "Presencial", professor: "", position: i })),
-    schedule_entries: week.map(([id, day, start_time, end_time, classroom], i) => ({ course_code: spec(id).code, course_name: spec(id).name, professor: "", classroom, day, start_time, end_time, course_group: "G1", modality: classroom === "Virtual" ? "Virtual" : "Presencial", position: i })),
-    schedule_profile: [{ singleton: true, university: "Universidad de ejemplo", student_name: "Estudiante de ejemplo", student_id: "", degree: "Ingeniería" }],
+    schedule_entries: week.map(([course, day, start_time, end_time, classroom], i) => ({ id: id(i), course_code: spec(course).code, course_name: spec(course).name, professor: "", classroom, day, start_time, end_time, course_group: "G1", modality: classroom === "Virtual" ? "Virtual" : "Presencial", position: i })),
+    schedule_profile: [{ singleton: true, university: "Universidad de ejemplo", student_name: "Estudiante de ejemplo", student_id: "", degree: "Ingeniería", original_snapshot: official as unknown as Fields }],
     sync_status: [{ id: "moodle", last_run_at: new Date(now - 12 * 60_000).toISOString(), ok: true, summary: "sin cambios" }],
   };
 }

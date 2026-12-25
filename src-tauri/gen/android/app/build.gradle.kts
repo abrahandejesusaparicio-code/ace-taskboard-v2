@@ -65,6 +65,10 @@ android {
     buildFeatures {
         buildConfig = true
     }
+    // Reading the published timetable (lib/official) is a piece this repository doesn't have. With it
+    // in its place the app is built with it, and without it with src/plain, which does nothing.
+    val portal = file("../../../../private/portal/android")
+    sourceSets.getByName("main").java.srcDir(if (portal.exists()) portal else file("src/plain/java"))
 }
 
 kotlin {

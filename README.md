@@ -49,6 +49,7 @@ necesita. Y cuando terminas una tarea, la entregas desde la misma app.
 | 📁 **Carpetas que se preparan solas** | En la computadora, cada tarea nueva recibe su carpeta con las instrucciones y los archivos del profesor, también en PDF. |
 | 📋 **Tablero que se llena solo** | Las tareas y los quices de Moodle aparecen con su fecha y se marcan como hechos cuando Moodle confirma la entrega. También puedes agregar los tuyos. |
 | 🗓️ **Calendario y horario** | Entregas y clases, por semana o por mes. |
+| 🏫 **Tu horario oficial** | En las apps, conecta el portal del estudiante y tus clases llegan solas, con sus salones. Si la universidad cambia un salón, un día o una hora, te aviso. |
 | 🔔 **Avisos** | El teléfono revisa Moodle aunque la app esté cerrada: tarea nueva, 24 y 2 horas antes de que venza, y nota nueva. |
 | 💬 **Encuestas** | Las «Envíanos tu opinión» pendientes en una sola lista. Tocas una calificación y queda enviada. |
 | 🧮 **No inventa** | Si Moodle oculta los pesos, te lo dice y te pide copiarlos del programa. Un 70.99 nunca se muestra como 71. |
@@ -115,6 +116,7 @@ Para llegar a la 2.2.0, instálala a mano encima de la que tienes. Tus notas, pl
 1. Crea tu cuenta con tu correo, o toca **Usar sin cuenta**: así todo se queda en ese equipo.
 2. Conecta tu Moodle con tu ID y contraseña de ULatina. En la computadora, si ya usas
    [Burden Over](https://github.com/abrahandejesusaparicio-code/burden-over), la app aprovecha su sesión.
+   Después, si quieres, el **portal del estudiante**: también está en **Ajustes**.
 3. **Inicio** te dice cómo va el cuatrimestre y qué hacer primero.
 4. En cada **materia**, abre **Plan del curso** y confirma cuánto vale cada parte según el programa.
    Hasta entonces, la app no da ninguna materia por asegurada.
@@ -159,11 +161,12 @@ conexión a mitad de una entrega, la app le pregunta a Moodle qué recibió ante
 |---|---|
 | **Solo en tu equipo** | Tus notas, planes de curso, simulaciones, series, carpetas y archivos por entregar. Para pasar las notas y los planes a otro equipo: **Ajustes → Respaldo**. |
 | **Supabase** | Tareas, materias, horario y los datos de tu matrícula (nombre, cédula o carné, carrera), para que el teléfono y la computadora muestren lo mismo. Cada cuenta ve solo lo suyo. Sin cuenta, esto también se queda en tu equipo. |
-| **Archivos que solo tu usuario puede leer** | El token de Moodle y la sesión de tu cuenta. Las contraseñas no se guardan. |
+| **Archivos que solo tu usuario puede leer** | El token de Moodle y la sesión de tu cuenta, y la del portal del estudiante. |
+| **Cifrada en tu equipo, solo si lo pides** | La contraseña del portal, para volver a entrar cuando se cierre la sesión. Las de Moodle y de tu cuenta nunca se guardan. |
 
 - Sin anuncios, analíticas ni telemetría.
+- La conexión con el portal del estudiante solo lee tu horario: no toca tu matrícula ni tus pagos. No está en este código, así que una app que compiles tú funciona igual, pero sin ella.
 - Los archivos de tus profesores se convierten a PDF en tu computadora, sin conexión y con las macros desactivadas.
-- **Importar PDF** es opcional y es lo único que usa inteligencia artificial: envía ese archivo a la web del tablero, que lo lee con Claude. Solo funciona con la cuenta dueña del tablero.
 - Al abrirse, la app le pregunta a GitHub si hay una versión nueva. Antes de instalarla comprueba que sea la publicada aquí.
 - La app de Android queda fuera de las copias de seguridad en la nube.
 
@@ -219,6 +222,7 @@ classes, and notifications on the phone even with the app closed. You can also h
 - **Apps:** Linux and Android, from [Releases](https://github.com/abrahandejesusaparicio-code/ace-taskboard-v2/releases/latest). The interface is in Spanish and English, light and dark.
 - **Handing in:** you choose the files, review and confirm. It says "handed in" only when Moodle does.
 - **Folders:** on the computer, each assignment gets one with its instructions and the teacher's files, also as PDF.
+- **Your official timetable:** in the published apps, connect the student portal and your classes come in with their rooms. If the university changes a room, a day or a time, the app tells you.
 - **Your account:** the same board on phone and computer, seen only by you. The app also works without one, and then everything stays on that device.
 - **Updates:** the app offers each new version and installs it with one press.
 - **Honest numbers:** when Moodle hides the weights, the app says so and asks for them. 70.99 is never shown as 71.

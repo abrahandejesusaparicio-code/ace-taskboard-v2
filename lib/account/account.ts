@@ -54,6 +54,8 @@ const last = (): Last | null => {
     return null;
   }
 };
+/** The account of this board. "" without one. */
+export const whose = () => (CLOUD ? (last()?.id ?? "") : "");
 const remember = (who: Last | null) => {
   try {
     if (who) disk.setItem(LAST, JSON.stringify(who));

@@ -1,113 +1,222 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { CalendarClock, FileUp, Pencil, Plus, Trash2 } from "lucide-react";
-import { DropPdf } from "@/components/app/DropPdf";
+import { useMemo, useState, type FormEvent } from "react";
+import { ArchiveRestore, CalendarCheck, CalendarClock, CalendarPlus, CircleAlert, Pencil, PlugZap, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { ChangeMark, PublishedNews } from "@/components/calendar/changes";
 import { useApp } from "@/components/app/state";
-import { Button, Card, ConfirmButton, cx, Dot, Empty, Field, SavedInput, Sheet } from "@/components/ui";
-import { useToast } from "@/components/ui/toast";
-import { addDays, mondayOf, today } from "@/lib/dateRange";
-import { apiPost, READS_PDF } from "@/lib/api";
-import { pdfError } from "@/lib/pdfError.ts";
+import { Button, Card, ConfirmButton, cx, Dot, Empty, Field, LinkButton, Pill, SavedInput, Sheet, type Tone } from "@/components/ui";
+import { addDays, mondayOf, parseISODate, toISODate, today } from "@/lib/dateRange";
+import { termLabel } from "@/lib/grades/describe.ts";
+import { dayName } from "@/lib/official/often.ts";
+import { standingOf, unlinked, type Standing } from "@/lib/official/timetable.ts";
+import type { OfficialRecord, PastTerm } from "@/lib/official/types.ts";
 import { usePrefs } from "@/lib/prefs";
-import { href, useRoute } from "@/lib/route";
-import { DAYS, type DayOfWeek, type ParsedSchedule, type ScheduleEntry } from "@/lib/scheduleTypes";
+import { href } from "@/lib/route";
+import { DAYS, type DayOfWeek, type ScheduleEntry } from "@/lib/scheduleTypes";
 import { formatDuration, formatTime, timeToMinutes } from "@/lib/scheduleTime";
-import { weekday } from "@/lib/when.ts";
+import { ago, shortDate, weekday } from "@/lib/when.ts";
 import DayTimeline, { hoursOf } from "./DayTimeline";
 
 /** The usual week: which classes, when and where. */
 export default function Timetable() {
   const { t, lang } = usePrefs();
-  const { schedule, heldOn } = useApp();
-  const { entries } = schedule;
+  const { schedule, heldOn, official, now } = useApp();
+  const { entries, record } = schedule;
   const [editing, setEditing] = useState(false);
-  const { sub } = useRoute();
-  /** Coming from the sign-in page to bring in the schedule. */
-  const [importing, setImporting] = useState(READS_PDF && sub === "import");
-  useEffect(() => {
-    if (sub === "import") history.replaceState(history.state, "", href("calendar", "classes"));
-  }, [sub]);
   const [adding, setAdding] = useState<DayOfWeek | null>(null);
+  /** An earlier term being looked at. */
+  const [past, setPast] = useState<number | null>(null);
   const hours = useMemo(() => hoursOf(entries), [entries]);
   const monday = mondayOf(today());
   const days = DAYS.map((day, i) => ({ day, name: weekday(addDays(monday, i), lang), list: entries.filter((e) => e.day === day).sort((a, b) => a.start_time.localeCompare(b.start_time)) })).filter((d) => d.list.length || editing);
   const minutes = entries.reduce((s, e) => s + Math.max(0, timeToMinutes(e.end_time) - timeToMinutes(e.start_time)), 0);
-  const over = entries.length > 0 && entries.every((e) => e.is_custom || !heldOn(e, today())) && entries.some((e) => !e.is_custom);
-  const importer = READS_PDF && <Button kind={over || !entries.length ? "primary" : "outline"} icon={FileUp} onClick={() => setImporting(true)}>{t("Importar PDF", "Import PDF")}</Button>;
+  /** Added by hand or from a PDF, and its courses ended. */
+  const over = !record && entries.length > 0 && entries.every((e) => e.is_custom || !heldOn(e, today())) && entries.some((e) => !e.is_custom);
+  const connect = official.source && official.state && !official.state.on;
 
   if (!entries.length && !editing) {
     return (
-      <>
-        <Card className="!p-0">
-          <Empty icon={CalendarClock} title={t("Aún no hay horario", "No schedule yet")} action={<>{importer}<Button onClick={() => (setEditing(true), setAdding("monday"))} icon={Plus}>{t("Agregar una clase", "Add a class")}</Button></>}>
-            {READS_PDF ? t("Importa el PDF de matrícula de la universidad o agrega tus clases a mano.", "Import your enrollment PDF from the university or add your classes by hand.") : t("Agrega tus clases y saldrán en tu semana.", "Add your classes and they'll show up in your week.")}
-          </Empty>
-        </Card>
-        <ImportSheet open={importing} onClose={() => setImporting(false)} />
-      </>
+      <Card className="!p-0">
+        <Empty
+          icon={CalendarClock}
+          title={t("Aún no hay horario", "No schedule yet")}
+          action={
+            <>
+              {connect && <LinkButton kind="primary" icon={PlugZap} href={href("settings")}>{t("Conectar el portal", "Connect the portal")}</LinkButton>}
+              {official.state?.on && <Button kind="primary" icon={RefreshCw} busy={official.looking} onClick={official.look}>{t("Leer mi horario", "Read my timetable")}</Button>}
+              <Button onClick={() => (setEditing(true), setAdding("monday"))} icon={Plus}>{t("Agregar una clase", "Add a class")}</Button>
+            </>
+          }
+        >
+          {official.state?.on ? emptyText(official.looks.trouble?.kind, t) : connect ? t("Tu horario puede llegar solo desde el portal del estudiante, con sus salones y sus cambios. También puedes escribirlo a mano.", "Your timetable can come in on its own from the student portal, with its rooms and its changes. You can also write it by hand.") : t("Agrega tus clases y saldrán en tu semana.", "Add your classes and they'll show up in your week.")}
+        </Empty>
+      </Card>
     );
   }
   return (
     <>
       {over && !editing && (
-        <div className="mb-5 flex flex-wrap items-center gap-3 rounded-card bg-peach px-5 py-3.5 text-sm text-peach-ink">
-          <p className="min-w-0 flex-1 basis-64">{t("Este horario es de un cuatrimestre que ya terminó, así que no sale en la semana.", "This schedule is from a term that already ended, so it isn't shown in the week.")} {READS_PDF ? t("Importa el nuevo cuando lo tengas.", "Import the new one when you have it.") : t("Cámbialo cuando tengas el nuevo.", "Change it when you have the new one.")}</p>
-          {importer}
-        </div>
+        <p className="mb-5 rounded-card bg-peach px-5 py-3.5 text-sm text-peach-ink">{t("Este horario es de un cuatrimestre que ya terminó, así que no sale en la semana.", "This schedule is from a term that already ended, so it isn't shown in the week.")} {connect ? t("Conecta el portal y el nuevo llega solo.", "Connect the portal and the new one comes in on its own.") : t("Cámbialo cuando tengas el nuevo.", "Change it when you have the new one.")}</p>
       )}
+      {record && <Published record={record} />}
       <Card pad={false} className="overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-5 sm:px-6">
           <div>
-            <h2 className="text-lg">{t("Horario de cada semana", "Weekly schedule")}</h2>
-            <p className="text-[13px] text-muted">{t(`${entries.length} ${entries.length === 1 ? "clase" : "clases"}, ${formatDuration(minutes)} en total`, `${entries.length} ${entries.length === 1 ? "class" : "classes"}, ${formatDuration(minutes)} in total`)}</p>
+            <h2 className="text-lg">{past == null ? t("Horario de cada semana", "Weekly schedule") : pastName(record!.past[past], lang, t)}</h2>
+            <p className="text-[13px] text-muted">{past == null ? t(`${entries.length} ${entries.length === 1 ? "clase" : "clases"}, ${formatDuration(minutes)} en total`, `${entries.length} ${entries.length === 1 ? "class" : "classes"}, ${formatDuration(minutes)} in total`) : t("Se guarda como estaba. No sale en la semana.", "It's kept as it was. It isn't shown in the week.")}</p>
           </div>
-          <div className="flex gap-2">
-            {!editing && !over && importer}
-            <Button kind={editing ? "primary" : "soft"} icon={editing ? undefined : Pencil} onClick={() => setEditing((v) => !v)}>{editing ? t("Listo", "Done") : t("Editar", "Edit")}</Button>
+          <div className="flex flex-wrap gap-2">
+            {!!record?.past.length && !editing && (
+              <select aria-label={t("Cuatrimestre", "Term")} value={past ?? ""} onChange={(e) => setPast(e.target.value === "" ? null : Number(e.target.value))} className="field !w-auto cursor-pointer !py-2 text-sm">
+                <option value="">{t("El último horario", "The latest one")}</option>
+                {record.past.map((p, i) => <option key={p.until} value={i}>{pastName(p, lang, t)}</option>)}
+              </select>
+            )}
+            {past == null && <Button kind={editing ? "primary" : "soft"} icon={editing ? undefined : Pencil} onClick={() => setEditing((v) => !v)}>{editing ? t("Listo", "Done") : t("Editar", "Edit")}</Button>}
           </div>
         </div>
-        <ul className={"grid gap-px border-t border-line bg-line lg:grid-cols-2"}>
-          {days.map(({ day, name, list }, i) => (
-            <li key={day} className={cx("bg-surface px-5 py-5 sm:px-6", i === days.length - 1 && days.length % 2 === 1 && "lg:col-span-2")}>
-              <div className="mb-3 flex items-center justify-between gap-3">
-                <h3 className="text-[15px]">{name}</h3>
-                {editing ? <Button size="sm" icon={Plus} onClick={() => setAdding(day)}>{t("Agregar", "Add")}</Button> : <span className="rounded-full bg-sunken px-2.5 py-1 text-xs font-semibold leading-none text-soft">{t(`${list.length} ${list.length === 1 ? "clase" : "clases"}`, `${list.length} ${list.length === 1 ? "class" : "classes"}`)}</span>}
-              </div>
-              {editing ? (
-                <ul className="divide-y divide-line">{list.map((e) => <EditRow key={e.id} entry={e} />)}{!list.length && <li className="py-1 text-[13px] text-muted">{t("Sin clases", "No classes")}</li>}</ul>
-              ) : (
-                <>
-                  <ul className="mb-3.5 space-y-1">{list.map((e) => <Line key={e.id} entry={e} />)}</ul>
-                  <DayTimeline classes={list} hours={hours} />
-                </>
-              )}
-            </li>
-          ))}
-        </ul>
+        {past != null ? <Past term={record!.past[past]} /> : (
+          <ul className={"grid gap-px border-t border-line bg-line lg:grid-cols-2"}>
+            {days.map(({ day, name, list }, i) => (
+              <li key={day} className={cx("bg-surface px-5 py-5 sm:px-6", i === days.length - 1 && days.length % 2 === 1 && "lg:col-span-2")}>
+                <div className="mb-3 flex items-center justify-between gap-3">
+                  <h3 className="text-[15px]">{name}</h3>
+                  {editing ? <Button size="sm" icon={Plus} onClick={() => setAdding(day)}>{t("Agregar", "Add")}</Button> : <span className="rounded-full bg-sunken px-2.5 py-1 text-xs font-semibold leading-none text-soft">{t(`${list.length} ${list.length === 1 ? "clase" : "clases"}`, `${list.length} ${list.length === 1 ? "class" : "classes"}`)}</span>}
+                </div>
+                {editing ? (
+                  <ul className="divide-y divide-line">{list.map((e) => <EditRow key={e.id} entry={e} />)}{!list.length && <li className="py-1 text-[13px] text-muted">{t("Sin clases", "No classes")}</li>}</ul>
+                ) : (
+                  <>
+                    <ul className="mb-3.5 space-y-1">{list.map((e) => <Line key={e.id} entry={e} />)}</ul>
+                    <DayTimeline classes={list} hours={hours} />
+                  </>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
       </Card>
-      <Courses editing={editing} />
+      {past == null && <Courses editing={editing} />}
       {editing && (
-        <div className="mt-5 flex flex-wrap gap-2">
-          {importer}
-          {schedule.profile?.original_snapshot && <ConfirmButton kind="outline" ask={t("¿Descartar tus cambios?", "Discard your changes?")} onConfirm={() => schedule.resetSchedule()}>{t("Volver al PDF original", "Back to the original PDF")}</ConfirmButton>}
+        <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
           <ConfirmButton kind="ghost" icon={Trash2} ask={t("¿Borrar todo el horario?", "Delete the whole schedule?")} onConfirm={() => (schedule.clearSchedule(), setEditing(false))}>{t("Borrar horario", "Delete schedule")}</ConfirmButton>
+          {official.state?.on && <p className="text-[13px] text-muted">{t("Lo que cambies aquí se queda, salvo que la universidad cambie eso mismo. Si lo borras todo, vuelve con la próxima lectura.", "What you change here stays, unless the university changes that same thing. If you delete it all, it comes back with the next read.")}</p>}
         </div>
       )}
-      <ImportSheet open={importing} onClose={() => setImporting(false)} />
+      {record && past == null && !editing && <PublishedNews record={record} now={now} />}
       {adding && <AddSheet day={adding} onClose={() => setAdding(null)} />}
     </>
   );
 }
 
+type T = (es: string, en: string) => string;
+const pastName = (p: PastTerm, lang: "es" | "en", t: T) => (p.term ? termLabel(p.term, lang) : t(`Hasta el ${shortDate(p.until, lang)}`, `Until ${shortDate(p.until, lang)}`));
+const emptyText = (trouble: string | undefined, t: T) =>
+  trouble === "empty" ? t("El portal todavía no muestra clases. Cuando las publique, llegan solas.", "The portal shows no classes yet. When it publishes them, they come in on their own.")
+  : trouble ? t("No se pudo leer el portal. Se intenta otra vez solo.", "The portal couldn't be read. It tries again on its own.")
+  : t("Todavía no se ha leído el portal.", "The portal hasn't been read yet.");
+
+/** What the university publishes: from when it is, whether it is on, and what is left for the student to say. */
+function Published({ record }: { record: OfficialRecord }) {
+  const { t, lang } = usePrefs();
+  const { official, now, pulse, schedule } = useApp();
+  const books = useMemo(() => Object.values(pulse.data.books), [pulse.data.books]);
+  const standing = standingOf(record, now);
+  const links = Object.values(record.links);
+  const term = links.sort((a, b) => (b.endsAt ?? 0) - (a.endsAt ?? 0))[0]?.term ?? null;
+  const starts = links.map((l) => l.startsAt).filter((x): x is number => !!x).sort((a, b) => a - b)[0] ?? (record.from ? parseISODate(record.from)!.getTime() : null);
+  const { trouble } = official.looks;
+  // The board's date is the last one any device shared; this one may have looked later.
+  const at = Math.max(record.readAt, official.looks.at ?? 0);
+  const STANDING: Record<Standing, { tone: Tone; label: string }> = {
+    now: { tone: "sage", label: t("En curso", "On now") },
+    next: { tone: "blue", label: t("Próximo", "Next") },
+    over: { tone: "neutral", label: t("Terminado", "Over") },
+    unknown: { tone: "neutral", label: t("Sin comparar", "Not compared") },
+  };
+  /** Without Moodle's dates, the student can say when it starts, and change it. */
+  const byHand = record.compared && !links.length;
+  const loose = standing === "over" ? [] : unlinked(record, books, now);
+  const startOn = (day: string) => {
+    if (!day || parseISODate(day)) void schedule.changeRecord((r) => ({ ...r, from: day || null }));
+  };
+  const link = (code: string, to: string) =>
+    schedule.changeRecord((r) => {
+      if (to === "apart") return { ...r, apart: [...r.apart, code] };
+      const book = books.find((b) => b.courseId === Number(to));
+      return book ? { ...r, links: { ...r.links, [code]: { courseId: book.courseId, by: "hand", term: book.term, startsAt: book.startsAt, endsAt: book.endsAt } } } : r;
+    });
+  return (
+    <Card className="mb-5" aria-label={t("Horario oficial", "Official timetable")}>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-ctl bg-blue text-blue-ink"><CalendarCheck className="h-5 w-5" strokeWidth={1.8} /></span>
+        <div className="min-w-0 flex-1 basis-52">
+          <h2 className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-base">{t("Horario oficial", "Official timetable")}<Pill tone={STANDING[standing].tone}>{STANDING[standing].label}</Pill></h2>
+          <p className="text-[13px] text-muted">{[term && termLabel(term, lang), t(`Leído ${ago(at, lang, now)}`, `Read ${ago(at, lang, now)}`)].filter(Boolean).join(" · ")}</p>
+        </div>
+        {official.state?.on && <Button kind="outline" icon={RefreshCw} busy={official.looking} onClick={official.look}>{t("Revisar ahora", "Look now")}</Button>}
+        {official.source && official.state && !official.state.on && <LinkButton kind="outline" icon={PlugZap} href={href("settings")}>{official.state.ended ? t("Entrar otra vez", "Sign in again") : t("Conectar el portal", "Connect the portal")}</LinkButton>}
+      </div>
+      {trouble && trouble.kind !== "empty" && <p className="mt-3 flex items-start gap-2 rounded-ctl bg-peach px-3.5 py-2.5 text-[13px] leading-snug text-peach-ink"><CircleAlert className="mt-px h-4 w-4 shrink-0" />{trouble.kind === "ended" ? t("El portal pide entrar otra vez. Tu horario sigue aquí, con la fecha de su última lectura.", "The portal wants you to sign in again. Your timetable is still here, with the date it was last read.") : t("La última revisión falló. Tu horario sigue aquí, con la fecha de su última lectura.", "The last look failed. Your timetable is still here, with the date it was last read.")}</p>}
+      {trouble?.kind === "empty" && <p className="mt-3 text-[13px] text-soft">{t("Ahora mismo el portal no muestra clases. Se conserva lo último que publicó.", "The portal shows no classes right now. The last ones it published are kept.")}</p>}
+      {standing === "over" && <p className="mt-3 text-[13px] leading-snug text-soft">{t("Ese cuatrimestre ya terminó, así que sus clases no salen en la semana. Cuando el portal publique el próximo, aparece aquí solo.", "That term is over, so its classes aren't shown in the week. When the portal publishes the next one, it shows up here on its own.")}</p>}
+      {(standing === "next" || byHand) && (
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2.5 rounded-ctl bg-sunken px-3.5 py-3">
+          <p className="min-w-0 flex-1 basis-56 text-[13px] leading-snug text-soft">{standing === "now" ? t("Moodle todavía no abre estas materias, así que salen en la semana desde el día que dijiste.", "Moodle hasn't opened these courses yet, so they show in the week from the day you said.") : starts ? t(`Sus clases empiezan a salir en la semana el ${shortDate(starts, lang)}.`, `Its classes start showing in the week on ${shortDate(starts, lang)}.`) : t("Moodle todavía no abre estas materias, así que no se sabe cuándo empiezan. Cuando las abra, salen solas en la semana.", "Moodle hasn't opened these courses yet, so it isn't known when they start. Once it does, they show up in the week on their own.")}</p>
+          {byHand && (
+            <label className="flex items-center gap-2.5 text-[13px] font-semibold">
+              {t("Empiezan el", "They start on")}
+              <input type="date" value={record.from ?? ""} min={toISODate(addDays(today(), -120))} onChange={(e) => startOn(e.target.value)} className="field !w-auto !py-1.5 text-sm" />
+            </label>
+          )}
+        </div>
+      )}
+      {loose.length > 0 && links.length > 0 && (
+        <ul className="mt-3 space-y-2 border-t border-line pt-3">
+          {loose.map((c) => (
+            <li key={c.code} className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+              <span className="min-w-0 flex-1 basis-48"><b className="font-semibold">{c.name}</b><span className="block text-[13px] text-muted">{t("Todavía no tiene su curso de Moodle", "Its Moodle course isn't linked yet")}</span></span>
+              <select aria-label={t(`Curso de Moodle de ${c.name}`, `Moodle course for ${c.name}`)} value="" onChange={(e) => void link(c.code, e.target.value)} className="field !w-auto max-w-full cursor-pointer !py-1.5 text-sm">
+                <option value="" disabled>{t("Elegir curso", "Choose a course")}</option>
+                {c.options.map((b) => <option key={b.courseId} value={b.courseId}>{b.name}</option>)}
+                <option value="apart">{t("No está en Moodle", "It isn't in Moodle")}</option>
+              </select>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+/** A term that was put away. */
+function Past({ term }: { term: PastTerm }) {
+  const { lang } = usePrefs();
+  const days = DAYS.map((day) => ({ day, list: term.classes.filter((c) => c.day === day).sort((a, b) => a.start.localeCompare(b.start)) })).filter((d) => d.list.length);
+  return (
+    <ul className="grid gap-px border-t border-line bg-line lg:grid-cols-2">
+      {days.map(({ day, list }, i) => (
+        <li key={day} className={cx("bg-surface px-5 py-5 sm:px-6", i === days.length - 1 && days.length % 2 === 1 && "lg:col-span-2")}>
+          <h3 className="mb-2 flex items-center gap-2 text-[15px] first-letter:uppercase"><ArchiveRestore className="h-4 w-4 text-muted" aria-hidden />{dayName(day, lang).replace(/^./, (x) => x.toUpperCase())}</h3>
+          <ul className="space-y-1">{list.map((c, k) => <li key={k} className="flex items-baseline gap-2.5 text-sm text-soft"><span className="min-w-0 flex-1">{c.name}{c.classroom && <span className="text-muted">, {c.classroom}</span>}</span><span className="whitespace-nowrap text-[13px] tabular-nums">{formatTime(c.start)} – {formatTime(c.end)}</span></li>)}</ul>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function Line({ entry: e }: { entry: ScheduleEntry }) {
-  const { colorOf } = useApp();
+  const { t } = usePrefs();
+  const { colorOf, schedule } = useApp();
   const room = e.classroom && e.classroom !== "—" ? e.classroom : null;
   return (
-    <li className="flex items-baseline gap-2.5 text-sm">
-      <Dot color={colorOf(e.course_code)} className="translate-y-px" />
-      <span className="min-w-0 flex-1"><b className="font-semibold">{e.course_name}</b>{room && <span className="text-muted">, <span className="whitespace-nowrap">{room}</span></span>}</span>
-      <span className="whitespace-nowrap text-[13px] tabular-nums text-soft">{formatTime(e.start_time)} – {formatTime(e.end_time)}</span>
+    <li className="text-sm">
+      <span className="flex items-baseline gap-2.5">
+        <Dot color={colorOf(e.course_code)} className="translate-y-px" />
+        <span className="min-w-0 flex-1"><b className="font-semibold">{e.course_name}</b>{room && <span className="text-muted">, <span className="whitespace-nowrap">{room}</span></span>}{schedule.record && e.is_custom && <CalendarPlus aria-label={t("Agregada por ti", "Added by you")} className="ml-1.5 inline h-3.5 w-3.5 -translate-y-px text-muted" />}</span>
+        <span className="whitespace-nowrap text-[13px] tabular-nums text-soft">{formatTime(e.start_time)} – {formatTime(e.end_time)}</span>
+      </span>
+      <ChangeMark entry={e} className="ml-5" />
     </li>
   );
 }
@@ -210,72 +319,6 @@ function AddSheet({ day: first, onClose }: { day: DayOfWeek; onClose: () => void
         {wrong && <p role="alert" className="text-[13px] text-terracotta-ink">{t("Debe terminar después de empezar.", "It has to end after it starts.")}</p>}
         <Field label={t("Salón", "Room")}><input value={room} onChange={(e) => setRoom(e.target.value)} placeholder={t("Opcional", "Optional")} className="field" /></Field>
       </form>
-    </Sheet>
-  );
-}
-
-/** Claude reads the enrollment PDF; the schedule is replaced only after looking at the result. */
-function ImportSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { t, lang } = usePrefs();
-  const { schedule } = useApp();
-  const toast = useToast();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [found, setFound] = useState<ParsedSchedule | null>(null);
-  const monday = mondayOf(today());
-  const close = () => (onClose(), setFound(null), setError(null));
-  const read = async (file: File) => {
-    setBusy(true);
-    setError(null);
-    try {
-      const body = new FormData();
-      body.append("file", file);
-      const res = await apiPost("/api/schedule/extract", body);
-      const json = (await res.json()) as { schedule?: ParsedSchedule; error?: string };
-      if (!res.ok || !json.schedule) throw new Error(json.error ?? "");
-      setFound(json.schedule);
-    } catch (e) {
-      setError(pdfError((e as Error).message, t));
-    } finally {
-      setBusy(false);
-    }
-  };
-  const use = async () => {
-    setBusy(true);
-    const ok = await schedule.importSchedule(found!);
-    setBusy(false);
-    if (!ok) return;
-    toast(t("Horario importado", "Schedule imported"));
-    close();
-  };
-  const replaces = schedule.entries.length > 0;
-  return (
-    <Sheet
-      open={open}
-      onClose={close}
-      title={t("Importar el horario", "Import the schedule")}
-      subtitle={found ? t("Esto es lo que leí. Revísalo antes de usarlo.", "This is what I read. Check it before using it.") : undefined}
-      footer={found && <><Button kind="ghost" onClick={() => setFound(null)}>{t("Otro PDF", "Another PDF")}</Button><Button kind="primary" busy={busy} disabled={!found.entries.length} onClick={use}>{replaces ? t("Reemplazar el horario", "Replace the schedule") : t("Usar este horario", "Use this schedule")}</Button></>}
-    >
-      {!found ? (
-        <DropPdf title={t("Suelta aquí el PDF de tu matrícula", "Drop your enrollment PDF here")} note={t("Claude lee las materias, los días, las horas y los salones. El archivo se envía al servidor de la app solo para leerlo.", "Claude reads the courses, days, times and rooms. The file is sent to the app's server only to be read.")} busy={busy} error={error} onFile={read} />
-      ) : (
-        <>
-          {replaces && <p className="mb-4 rounded-ctl bg-peach px-4 py-2.5 text-[13px] text-peach-ink">{t("Reemplaza el horario actual, con los cambios que le hayas hecho.", "It replaces the current schedule and any change you made to it.")}</p>}
-          {!found.entries.length && <p className="text-muted">{t("No encontré clases en ese PDF.", "I found no classes in that PDF.")}</p>}
-          <div className="space-y-4">
-            {DAYS.map((d, i) => {
-              const list = found.entries.filter((e) => e.day === d).sort((a, b) => a.startTime.localeCompare(b.startTime));
-              return list.length > 0 && (
-                <div key={d}>
-                  <h3 className="mb-1 text-[13px] text-muted">{weekday(addDays(monday, i), lang)}</h3>
-                  <ul className="space-y-1.5">{list.map((e, k) => <li key={k} className="flex items-baseline justify-between gap-3 text-sm"><span className="min-w-0"><b className="font-semibold">{e.courseName}</b>{e.classroom && <span className="text-muted">, {e.classroom}</span>}</span><span className="whitespace-nowrap tabular-nums text-soft">{formatTime(e.startTime)} – {formatTime(e.endTime)}</span></li>)}</ul>
-                </div>
-              );
-            })}
-          </div>
-        </>
-      )}
     </Sheet>
   );
 }

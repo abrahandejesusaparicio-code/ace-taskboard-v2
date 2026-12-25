@@ -1,9 +1,7 @@
 //! The app's own network calls, done in Rust so they work the same on desktop and
-//! Android without CORS: ULatina's Moodle (whose server forgets its intermediate
-//! certificate, so the chain is bundled) and the board's AI backend on Vercel.
+//! Android without CORS: ULatina's Moodle, whose server forgets its intermediate
+//! certificate, so the chain is bundled.
 
-use base64::Engine;
-use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -33,8 +31,6 @@ pub const fn starts(text: &str, with: &str) -> bool {
     }
     true
 }
-
-pub const BACKEND: &str = "https://ace-task-board.vercel.app";
 
 const ROOT_R46: &[u8] = include_bytes!("../assets/sectigo-root-r46.pem");
 const DV_R36: &[u8] = include_bytes!("../assets/sectigo-dv-r36.pem");
@@ -253,56 +249,4 @@ mod tests {
         assert!(check(READ_FUNCTIONS, &pairs(&[("wsfunction", "core_webservice_get_site_info"), ("wstoken", "x")])).is_err());
         assert!(check(READ_FUNCTIONS, &pairs(&[("courseid", "1")])).is_err());
     }
-}
-
-// ---------------------------------------------------------------- backend (AI import)
-
-#[derive(Deserialize)]
-pub struct FilePart {
-    field: String,
-    filename: String,
-    mime: String,
-    base64: String,
-}
-
-#[derive(Serialize)]
-pub struct Reply {
-    status: u16,
-    body: String,
-}
-
-/// multipart/form-data POST to the board's backend (the PDF → tasks AI routes).
-/// `proof` is the session of the board's account: the website reads nothing for someone it doesn't know.
-pub fn backend_post(path: &str, fields: Vec<(String, String)>, file: Option<FilePart>, proof: Option<&str>) -> Result<Reply, String> {
-    if !path.starts_with("/api/") {
-        return Err("ruta no permitida".into());
-    }
-    let boundary = format!("----ace{:x}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0));
-    let mut body: Vec<u8> = Vec::new();
-    for (k, v) in &fields {
-        body.extend(format!("--{boundary}\r\nContent-Disposition: form-data; name=\"{k}\"\r\n\r\n{v}\r\n").as_bytes());
-    }
-    if let Some(f) = file {
-        let bytes = base64::engine::general_purpose::STANDARD.decode(f.base64.as_bytes()).map_err(|e| e.to_string())?;
-        let name = f.filename.replace('"', "");
-        body.extend(format!("--{boundary}\r\nContent-Disposition: form-data; name=\"{}\"; filename=\"{name}\"\r\nContent-Type: {}\r\n\r\n", f.field, f.mime).as_bytes());
-        body.extend(bytes);
-        body.extend(b"\r\n");
-    }
-    body.extend(format!("--{boundary}--\r\n").as_bytes());
-
-    static A: OnceLock<ureq::Agent> = OnceLock::new();
-    let mut request = A
-        .get_or_init(|| agent(false, "ACE-Taskboard", 120))
-        .post(&format!("{BACKEND}{path}"))
-        .header("content-type", &format!("multipart/form-data; boundary={boundary}"));
-    if let Some(proof) = proof {
-        request = request.header("authorization", &format!("Bearer {proof}"));
-    }
-    let mut r = request
-        .send(&body[..])
-        .map_err(|e| format!("No se pudo conectar con el servidor ({e})."))?;
-    let status = r.status().as_u16();
-    let body = r.body_mut().read_to_string().map_err(|e| e.to_string())?;
-    Ok(Reply { status, body })
 }

@@ -17,6 +17,7 @@ import androidx.core.content.ContextCompat
 object Notices {
   const val TASKS = "moodle"
   const val GRADES = "grades"
+  const val CLASSES = "classes"
   private const val HANDIN = "handin"
 
   fun ensureChannels(ctx: Context) {
@@ -26,6 +27,7 @@ object Notices {
       listOf(
         channel(TASKS, "Tareas de Moodle", "Nuevas entregas, entregas que vencen pronto y vencidas", NotificationManager.IMPORTANCE_HIGH),
         channel(GRADES, "Notas nuevas", "Cuando Moodle publica o cambia una nota", NotificationManager.IMPORTANCE_DEFAULT),
+        channel(CLASSES, "Tu horario", "Cuando cambia un salón, un día o una hora", NotificationManager.IMPORTANCE_HIGH),
         channel(HANDIN, "Tus entregas", "Cómo terminó una entrega si saliste de la app mientras subía", NotificationManager.IMPORTANCE_HIGH),
       ),
     )

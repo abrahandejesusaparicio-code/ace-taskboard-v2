@@ -39,47 +39,16 @@ export interface ScheduleEntry {
   updated_at: string;
 }
 
-/** The student profile + last-imported snapshot. */
+/** The student, as an enrollment PDF once told it, and what is known about the published timetable (lib/official). */
 export interface ScheduleProfile {
   id: string;
   university: string;
   student_name: string;
   student_id: string;
   degree: string;
-  original_snapshot: ParsedSchedule | null;
+  original_snapshot: unknown;
   created_at: string;
   updated_at: string;
-}
-
-/** Shape the AI extraction endpoint returns before it's written to Supabase. */
-export interface ParsedCourse {
-  code: string;
-  name: string;
-  group: string;
-  modality: string;
-  professor: string;
-  status: string;
-}
-
-export interface ParsedEntry {
-  courseCode: string;
-  courseName: string;
-  professor: string;
-  classroom: string;
-  day: DayOfWeek;
-  startTime: string;
-  endTime: string;
-  group: string;
-  modality: string;
-}
-
-export interface ParsedSchedule {
-  university: string;
-  studentName: string;
-  studentId: string;
-  degree: string;
-  courses: ParsedCourse[];
-  entries: ParsedEntry[];
 }
 
 export const DAYS: DayOfWeek[] = [

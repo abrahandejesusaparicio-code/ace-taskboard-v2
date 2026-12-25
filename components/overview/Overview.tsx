@@ -239,11 +239,25 @@ function TodayClasses() {
   const { now, classesOn } = useApp();
   const day = new Date(now);
   const classes = classesOn(day);
-  if (!classes.length) return null;
+  if (!classes.length) return <NoTimetable />;
   return (
     <Card>
       <div className="mb-2 flex items-baseline justify-between"><h2 className="text-base">{t("Clases de hoy", "Today's classes")}</h2><a href={href("calendar")} className="text-[13px] font-semibold text-soft underline-offset-4 hover:underline">{t("Calendario", "Calendar")}</a></div>
       <ul className="-mx-2.5 space-y-1">{classes.map((e) => <ClassRow key={e.id} entry={e} day={day} />)}</ul>
+    </Card>
+  );
+}
+
+/** Only for whoever has no classes at all and could have them come in on their own. */
+function NoTimetable() {
+  const { t } = usePrefs();
+  const { schedule, official } = useApp();
+  if (schedule.loading || schedule.entries.length || !official.source || !official.state || official.state.on) return null;
+  return (
+    <Card>
+      <h2 className="text-base">{t("Tu horario puede llegar solo", "Your timetable can come in on its own")}</h2>
+      <p className="mb-3.5 mt-1 text-[13px] leading-snug text-muted">{t("Conecta el portal del estudiante y te aviso si cambia un salón, un día o una hora.", "Connect the student portal and I'll tell you if a room, a day or a time changes.")}</p>
+      <LinkButton size="sm" kind="outline" icon={PlugZap} href={href("settings")}>{t("Conectar el portal", "Connect the portal")}</LinkButton>
     </Card>
   );
 }

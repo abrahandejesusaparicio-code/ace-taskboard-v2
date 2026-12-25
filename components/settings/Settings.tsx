@@ -1,13 +1,13 @@
 "use client";
 
 import { useRef, useState, type ReactNode } from "react";
-import { BellRing, CircleFadingArrowUp, CircleUser, Database, Download, FlaskConical, FolderOpen, FolderTree, GraduationCap, Link2, ListX, LogOut, Palette, Ruler, Trash2, Upload } from "lucide-react";
+import { BellRing, CalendarDays, CircleAlert, CircleFadingArrowUp, CircleUser, Database, Download, FlaskConical, FolderOpen, FolderTree, GraduationCap, Link2, ListX, LogOut, Palette, Ruler, Trash2, Upload } from "lucide-react";
 import { TopBar } from "@/components/app/Shell";
 import { SyncActions, SyncStatus } from "@/components/app/SyncPanel";
 import { useApp } from "@/components/app/state";
 import { Converter, fileTrouble, foldersText, useShow } from "@/components/folders/words";
 import { troubleText } from "@/components/assignment/words";
-import { Button, Card, ConfirmButton, cx, Field, NumberField, SavedInput, Segmented, Sheet, Toggle, type Icon } from "@/components/ui";
+import { Button, Card, ConfirmButton, cx, Field, LinkButton, NumberField, SavedInput, Segmented, Sheet, Toggle, type Icon } from "@/components/ui";
 import { useToast } from "@/components/ui/toast";
 import { ALONE, setAlone } from "@/lib/account/alone.ts";
 import { askToSignIn, signOut, signOutOthers, useAccount } from "@/lib/account/account";
@@ -21,10 +21,12 @@ import { CAN_TURN_OFF } from "@/lib/notify";
 import { usePrefs, type Theme } from "@/lib/prefs";
 import { DEMO, setDemo } from "@/lib/pulse/demoFlag.ts";
 import { BackupError } from "@/lib/pulse/storage.ts";
-import { go } from "@/lib/route";
+import { EVERY } from "@/lib/official/often.ts";
+import { go, href } from "@/lib/route";
 import { saveFile } from "@/lib/saveFile";
 import { CLOUD_MISSING, DATA_MODE } from "@/lib/supabaseClient";
 import { inEnglish } from "@/lib/said.ts";
+import { ago } from "@/lib/when.ts";
 import { look, showUpdate, useUpdate, VERSION } from "@/lib/update";
 
 /** The board isn't shared with other devices. */
@@ -36,7 +38,7 @@ export default function Settings() {
     <>
       <TopBar title={t("Ajustes", "Settings")} />
       <div className="grid items-start gap-5 lg:grid-cols-2">
-        <div className="space-y-5"><Account /><Moodle /><Folders /><Rules /><Board /></div>
+        <div className="space-y-5"><Account /><Moodle /><Timetable /><Folders /><Rules /><Board /></div>
         <div className="space-y-5"><Look /><Notices /><Profile /><Data /><Sample /><About /></div>
       </div>
     </>
@@ -73,7 +75,7 @@ function Row({ label, hint, children }: { label: ReactNode; hint?: ReactNode; ch
 /** Whose board this is, and the way out of it. */
 function Account() {
   const { t } = usePrefs();
-  const { pulse, handin } = useApp();
+  const { pulse, handin, official } = useApp();
   const { state, email } = useAccount();
   const toast = useToast();
   const [asking, setAsking] = useState(false);
@@ -91,7 +93,7 @@ function Account() {
   if (state !== "in" && state !== "ended") return null;
   const leave = async () => {
     setBusy(true);
-    if (everything) (pulse.forget(), handin.forget(), await pulse.logout());
+    if (everything) (pulse.forget(), handin.forget(), await pulse.logout(), await official.leave());
     await signOut();
     go("home"); // where whoever comes in next will want to start
   };
@@ -121,7 +123,7 @@ function Account() {
       >
         <p>{t("El tablero deja de verse aquí y sigue en tu cuenta.", "The board is no longer shown here and stays in your account.")}</p>
         <div className="mt-4 flex items-center justify-between gap-6 rounded-ctl bg-sunken px-4 py-3">
-          <p className="text-[13.5px] leading-snug"><b className="font-semibold">{t("Borrar también mis notas", "Delete my grades too")}</b><span className="block text-muted">{t("Y desconectar Moodle. Hazlo si este equipo no es tuyo.", "And disconnect Moodle. Do it if this device isn't yours.")}</span></p>
+          <p className="text-[13.5px] leading-snug"><b className="font-semibold">{t("Borrar también mis notas", "Delete my grades too")}</b><span className="block text-muted">{official.source ? t("Y desconectar Moodle y el portal. Hazlo si este equipo no es tuyo.", "And disconnect Moodle and the portal. Do it if this device isn't yours.") : t("Y desconectar Moodle. Hazlo si este equipo no es tuyo.", "And disconnect Moodle. Do it if this device isn't yours.")}</span></p>
           <Toggle on={everything} onChange={setEverything} label={t("Borrar también mis notas", "Delete my grades too")} />
         </div>
       </Sheet>
@@ -135,6 +137,53 @@ function Moodle() {
     <Section icon={Link2} title={t("Conexión con Moodle", "Moodle connection")} note={DEMO ? t("Estás viendo un cuatrimestre inventado.", "You are looking at a made-up term.") : t("Una sola lectura para tareas, notas y encuestas.", "One read for tasks, grades and surveys.")}>
       <SyncStatus />
       <div className="mt-3 flex flex-wrap justify-end gap-2 empty:hidden"><SyncActions /></div>
+    </Section>
+  );
+}
+
+/** The timetable the university publishes, when this app can read it (lib/official). */
+function Timetable() {
+  const { t, lang } = usePrefs();
+  const { official, now, schedule } = useApp();
+  const { source, state, looks } = official;
+  if (!source || !state) return null;
+  const often = (m: number) => (m === 0 ? t("Solo cuando yo lo pida", "Only when I ask") : m < 60 ? t(`Cada ${m} minutos`, `Every ${m} minutes`) : m === 1440 ? t("Una vez al día", "Once a day") : t(`Cada ${m / 60} horas`, `Every ${m / 60} hours`));
+  const { trouble } = looks;
+  return (
+    <Section icon={CalendarDays} title={source.name(t)} note={t("Lee tu horario oficial y te avisa si cambia. Solo lee: no toca tu matrícula ni tus pagos.", "Reads your official timetable and tells you if it changes. It only reads: it doesn't touch your enrollment or your payments.")}>
+      {!state.on ? (
+        <div className="mt-3 rounded-[18px] border border-line bg-canvas p-4">
+          {state.ended && <p className="mb-3.5 flex items-start gap-2 text-[13px] leading-snug text-terracotta-ink"><CircleAlert className="mt-px h-4 w-4 shrink-0" />{trouble?.kind === "ended" && trouble.message ? t(trouble.message, inEnglish(trouble.message)) : t("El portal cerró tu sesión. Entra otra vez para seguir vigilando tu horario.", "The portal ended your session. Sign in again to keep watching your timetable.")}</p>}
+          <source.Form onDone={official.connected} />
+        </div>
+      ) : (
+        <>
+          <Row
+            label={trouble && trouble.kind !== "empty" ? t("La última revisión falló", "The last look failed") : t("Conectado", "Connected")}
+            hint={
+              <>
+                {trouble && trouble.kind !== "empty" ? `${t(trouble.message, inEnglish(trouble.message))} ` : trouble ? `${t("Ahora mismo no muestra clases.", "It shows no classes right now.")} ` : ""}
+                {looks.at ? `${t("Leído", "Read")} ${ago(looks.at, lang, now)}. ` : ""}
+                {state.keeps ? t("Vuelve a entrar solo cuando el portal cierra la sesión.", "It signs in again by itself when the portal ends the session.") : t("Cuando el portal cierre la sesión habrá que entrar otra vez.", "When the portal ends the session you'll have to sign in again.")}
+              </>
+            }
+          >
+            <Button kind="primary" busy={official.looking} onClick={official.look}>{t("Revisar ahora", "Look now")}</Button>
+          </Row>
+          <Row label={t("Cada cuánto revisar", "How often to look")} hint={IS_ANDROID_APP ? t("También con la app cerrada.", "Also with the app closed.") : t("Mientras la app está abierta.", "While the app is open.")}>
+            <select aria-label={t("Cada cuánto revisar", "How often to look")} value={looks.every} onChange={(e) => official.setEvery(Number(e.target.value))} className="field !w-auto cursor-pointer !py-2 text-sm">
+              {EVERY.map((m) => <option key={m} value={m}>{often(m)}</option>)}
+            </select>
+          </Row>
+          <Row label={t("Avisar si cambia", "Tell me if it changes")} hint={t("Salón, día, hora, clases nuevas o quitadas.", "Room, day, time, classes added or removed.")}>
+            <Toggle on={looks.tell} onChange={official.setTell} label={t("Avisar si cambia", "Tell me if it changes")} />
+          </Row>
+          <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
+            {schedule.record ? <LinkButton size="sm" kind="ghost" href={href("calendar", "classes")}>{t("Ver mi horario", "See my timetable")}</LinkButton> : <span />}
+            <ConfirmButton size="sm" kind="ghost" ask={t("¿Desconectar?", "Disconnect?")} onConfirm={() => void official.leave()}>{t("Desconectar el portal", "Disconnect the portal")}</ConfirmButton>
+          </div>
+        </>
+      )}
     </Section>
   );
 }
@@ -282,14 +331,14 @@ const FIELDS = [
   ["university", "Universidad", "University"],
 ] as const;
 
-/** What the enrollment PDF says about the student. */
+/** What an enrollment PDF once said about the student. The app doesn't read those any more, but what it knew stays. */
 function Profile() {
   const { t } = usePrefs();
   const { schedule } = useApp();
   const { profile } = schedule;
-  if (!profile) return null;
+  if (!profile || !FIELDS.some(([field]) => profile[field])) return null;
   return (
-    <Section icon={GraduationCap} title={t("Perfil de estudiante", "Student profile")} note={HERE ? t("Se guarda con el horario, en este equipo.", "It's saved with the schedule, on this device.") : t("Sale del PDF de tu matrícula. Se guarda con el horario, en tu cuenta.", "It comes from your enrollment PDF. It's saved with the schedule, in your account.")}>
+    <Section icon={GraduationCap} title={t("Perfil de estudiante", "Student profile")} note={HERE ? t("Se guarda con el horario, en este equipo.", "It's saved with the schedule, on this device.") : t("Se guarda con el horario, en tu cuenta.", "It's saved with the schedule, in your account.")}>
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         {FIELDS.map(([field, es, en]) => <Field key={field} label={t(es, en)}><SavedInput value={profile[field] ?? ""} onSave={(v) => schedule.setProfileField(field, v)} /></Field>)}
       </div>

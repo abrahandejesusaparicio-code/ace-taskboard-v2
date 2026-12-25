@@ -2,6 +2,7 @@
 
 // Pieces that several screens show the same way.
 
+import { ChangeMark } from "@/components/calendar/changes";
 import { ArrowUpRight, Check, CircleAlert, Clock, Paperclip, PenLine, RotateCcw, Scale, SlidersHorizontal } from "lucide-react";
 import { Button, cx, Dot, LinkButton, Pill, type Icon, type Tone } from "@/components/ui";
 import { grade, needed, points } from "@/lib/grades/describe.ts";
@@ -161,6 +162,7 @@ export function ClassRow({ entry: e, day, narrow }: { entry: ScheduleEntry; day:
         <span className="block truncate text-sm font-semibold">{e.course_name}</span>
         <span className={cx("block text-[12.5px]", !on && "text-muted")}>{formatTime(e.start_time)} – {formatTime(e.end_time)}{room && <>, <span className="whitespace-nowrap">{room}</span></>}</span>
         {narrow && left}
+        {!over && <ChangeMark entry={e} />}
       </span>
       {!narrow && left}
     </li>

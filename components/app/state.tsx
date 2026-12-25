@@ -24,6 +24,10 @@ import type { PulseData } from "@/lib/pulse/storage.ts";
 import { useHandIn, type End, type HandIns } from "@/lib/pulse/useHandIn";
 import { usePulse, type Pulse } from "@/lib/pulse/usePulse";
 import { describeTask, findItem, isSettled, openWork, workOf, type Work } from "@/lib/pulse/work.ts";
+import { notice, sayChange } from "@/lib/official/often.ts";
+import { heldOn as officialOn, recentChanges } from "@/lib/official/timetable.ts";
+import type { ClassChange } from "@/lib/official/types.ts";
+import { useOfficial, type Official } from "@/lib/official/useOfficial";
 import { DAYS, type ScheduleEntry } from "@/lib/scheduleTypes";
 import { place } from "@/lib/board.ts";
 import { SUBJECT_SWATCHES, type Priority, type Subject, type Task } from "@/lib/types";
@@ -79,6 +83,10 @@ interface App {
   classesOn: (date: Date) => ScheduleEntry[];
   /** Whether a class of the schedule still happens on a date. */
   heldOn: (entry: ScheduleEntry, date: Date) => boolean;
+  /** The timetable the university publishes, for whoever can read it. */
+  official: Official;
+  /** What changed lately about a class: its classroom or its hours. */
+  movedLately: (entry: ScheduleEntry) => ClassChange[];
   /** The last time anyone brought Moodle's tasks to the board. */
   board: ReturnType<typeof useBoardSync>;
   homework: ReturnType<typeof useNewHomework>;
@@ -219,14 +227,33 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [named],
   );
 
-  // The imported schedule outlives the term, so a course that ended stops having classes.
-  // A schedule imported after that end is for the next term and counts from the start.
+  const { record } = schedule;
+  const onClassNews = useCallback(
+    (news: ClassChange[]) => {
+      const said = notice(news, lang, Date.now()) ?? { title: sayChange(news[0], lang).title, body: "" };
+      toast({ text: said.title, action: { label: t("Ver", "View"), run: () => (window.location.hash = "#/calendar/classes") } });
+      if (notice(news, lang, Date.now())) notify(said.title, said.body, "class-news");
+    },
+    [toast, t, lang],
+  );
+  const onEnded = useCallback(() => {
+    const text = t("El portal cerró tu sesión", "The portal ended your session");
+    toast({ tone: "warn", text, action: { label: t("Entrar", "Sign in"), run: () => (window.location.hash = "#/settings") } });
+    notify(text, t("Entra otra vez en Ajustes para seguir vigilando tu horario.", "Sign in again in Settings to keep watching your timetable."), "class-source");
+  }, [toast, t]);
+  const official = useOfficial({ schedule, books: data.books, ready: pulse.ready && !schedule.loading, onNews: onClassNews, onEnded });
+  const lately = useMemo(() => recentChanges(record, now), [record, now]);
+  const movedLately = useCallback((e: ScheduleEntry) => lately.filter((c) => c.entry === e.id && (c.kind === "room" || c.kind === "when")), [lately]);
+
+  // A published class goes by the dates of its term (lib/official). Any other one stops with its course,
+  // unless it was added after that: then it's for the next one, and counts from the start.
   const heldOn = useCallback(
     (e: ScheduleEntry, date: Date) => {
+      if (record && !e.is_custom) return officialOn(record, e.course_code, date);
       const end = Math.max(0, ...courses.filter((c) => c.book.code === e.course_code).map((c) => c.book.endsAt ?? 0));
       return !end || date.getTime() <= end || Date.parse(e.created_at) > end;
     },
-    [courses],
+    [courses, record],
   );
   const { entriesForDay } = schedule;
   const classesOn = useCallback(
@@ -238,7 +265,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useClassReminders(todayClasses, reminders.permission, t);
 
   const { colorFor } = schedule;
-  const colorOf = useCallback((code: string) => courses.find((c) => c.book.code === code)?.color ?? colorFor(code).border, [courses, colorFor]);
+  const colorOf = useCallback(
+    (code: string) => {
+      const linked = record?.links[code]?.courseId;
+      return courses.find((c) => (linked != null ? c.id === linked : c.book.code === code))?.color ?? colorFor(code).border;
+    },
+    [courses, colorFor, record],
+  );
 
   const { setCompleted, removeTask, restoreTask } = tasks;
   const complete = useCallback(
@@ -333,7 +366,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const folders = useFolders({ ready: pulse.ready, term, jobs: steady, lang });
   const course = useCallback((id: number | string | null) => (id == null ? null : (byId.get(Number(id)) ?? null)), [byId]);
 
-  const value: App = { now, tasks, subjects, schedule, pulse, courses, course, term, terms, current, work, about, link, subjectOf, colorOf, classesOn, heldOn, board, homework, reminders, complete, completeAll, remove, editing, draft, edit, create, closeEditor, viewing, view, show, assignmentOf, handin, folders, unfinished, workFor, toBoard, move, offline: isOffline(tasks.error) };
+  const value: App = { now, tasks, subjects, schedule, pulse, courses, course, term, terms, current, work, about, link, subjectOf, colorOf, classesOn, heldOn, official, movedLately, board, homework, reminders, complete, completeAll, remove, editing, draft, edit, create, closeEditor, viewing, view, show, assignmentOf, handin, folders, unfinished, workFor, toBoard, move, offline: isOffline(tasks.error) };
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 

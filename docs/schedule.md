@@ -7,29 +7,40 @@ What comes after the revamp, in order. Written on December 24, 2026, from three 
 | Stage | Comes from | State | Needs from you |
 | --- | --- | --- | --- |
 | **0. V2 in daily use** | Revamp | Waiting for you | Install it and use it. Then point the organizer's timer here ([how](guide.md#retiring-the-first-version)) |
-| **0b. Account, updates and a public repository** | You asked for them | The sign-in is on since December 25, checked from outside. The updates are built | Before the repository opens: the old website paused, and the last trace of the design pictures gone from GitHub |
+| **0b. Account, updates and a public repository** | You asked for them | Done on December 25. The sign-in is on, checked from outside, and the old website is paused | Nothing |
 | **1. The assignment, complete** | Submissions 1, Workspaces 2 | Built | Nothing |
 | **2. Submit from the app** | Submissions 2 and 3 | Built, never used with the real Moodle | The first real submission, done together |
 | **3. Folders that prepare themselves** | Workspaces 1, 2 and 3 | Built | LibreOffice installed, and the term's folder chosen in Settings |
 | **4. From the folder to Moodle** | Workspaces 4 | Built, never used with the real Moodle | Nothing |
-| **7. AI on the home server** | Local AI 1 | Not started | Permission to install it there |
+| **5. The official timetable** | Student portal 1 and 2 | Built, never used with a real account inside the app | Connect the portal in Settings |
+| **6. Changes in the timetable** | Student portal 3 | Built, tried with invented changes | Nothing |
+| **7. AI on the home server** | Local AI 1 | Decided against, for now ([why](#why-there-is-no-ai)) | Nothing |
 
-Stages 5 and 6 are planned apart from this repository.
+Reading the student portal itself is a separate piece that isn't in this repository. What is here is everything around it (`lib/official`): comparing, telling and showing. An app built from this repository works the same, without that connection.
 
-## What stages 1 to 4 do
+## What stages 1 to 6 do
 
 - **The assignment.** A task opens with its instructions, attachments, rules, your files, the feedback and its real state in Moodle. If the teacher changes something, it says so.
 - **Submitting.** You choose the files, review them and confirm. The app sends them and asks Moodle whether it arrived. If the connection drops halfway, it checks what Moodle has before trying again.
 - **Folders.** Each assignment gets one, with the instructions, the teacher's files and their PDFs. The app prepares them while it is open, and the organizer while it is closed.
 - **From the folder.** What you save in `My Work` is offered first. If you save it again before sending, the newest version is the one that goes.
+- **The official timetable.** The classes come in with their rooms, and each subject finds its Moodle course. The university doesn't say which term it shows, so Moodle's dates decide: last term's classes don't fill this week, and the next ones wait for their first day. What you added by hand stays, and past terms are kept.
+- **Its changes.** A new room, day or time is told once, and the class shows how it was before. An empty or broken answer changes nothing, and a class that disappears is believed only when a second look, an hour later, says the same.
 
-They were tried against a simulated Moodle, in the browser, in the desktop app and on a virtual phone. With your real Moodle, only reading was tried.
+They were tried against a simulated Moodle and an invented timetable, in the browser, in the desktop app and on a virtual phone. With your real Moodle, only reading was tried.
 
 **Left for Moodle's own page:** assignments that ask for written text, are done in a group, have a time limit, or need something the app doesn't know. The app says why and opens the page.
 
-## Why this order
+## Why there is no AI
 
-- **The local AI goes last**, although its document puts it earlier. It is built only if something still needs it.
+It was going to be built only if something still needed it. On December 25 nothing did:
+
+- **The timetable** arrives already in rows. There is nothing to interpret.
+- **The instructions** are short. Of 118 real assignments, half have 9 words or fewer, 9 out of 10 have fewer than 60, and one passes 250.
+- **The dates** are in Moodle. None of the 118 is missing its date.
+- **The home server** has 8 GB of memory, no graphics card and other work to do. It would run a small model slowly, and the phone would need the private network always on to reach it.
+
+An answer that is sometimes wrong isn't worth it for something the app already knows for sure. It would make sense again if teachers start sending what matters only as scanned pages or photos.
 
 ## What was checked
 
@@ -43,13 +54,11 @@ They were tried against a simulated Moodle, in the browser, in the desktop app a
 | Can the app show an assignment's rubric or tags? | No. Moodle doesn't give them to a student through this connection. They are on its page |
 | What is the home server? | Intel i5-10210U, 8 GB of memory, no graphics card, Docker installed |
 
-**To fix in stage 5:** importing a schedule PDF works, but it deletes the old schedule before saving the new one, so a connection that drops halfway can leave none. It also removes the activities you added by hand, like work or the gym. The app warns about that, but it should keep them.
-
 **Closed on December 25:** without signing in, nobody can read or change the board, and new accounts are turned off. The first app and its website no longer show it.
 
-**Before the repository is public:** the old website paused, because its PDF import spends your AI key without asking who is there. The files and every past commit were searched for keys, emails, names and ID numbers, and there are none.
+**Before the repository was public:** the files and every past commit were searched for keys, emails, names and ID numbers, and there were none.
 
-**Not checked yet:** which model the home server can run. With that hardware, a small text model is likely, slowly, and scanned pages may be too much for it.
+**Not checked yet:** how long a session of the student portal lasts, and on what day it publishes the next term.
 
 ## What holds in every stage
 

@@ -173,7 +173,8 @@ export function usePulse({ onNews }: { onNews: (news: Change[], data: PulseData)
         }),
       saveScenario: (s: Scenario) => update((d) => ({ ...d, scenarios: [s, ...d.scenarios.filter((x) => x.id !== s.id)] })),
       removeScenario: (id: string) => update((d) => ({ ...d, scenarios: d.scenarios.filter((x) => x.id !== id) })),
-      markRead: () => update((d) => (d.changes.some((c) => c.at > d.readUntil) ? { ...d, readUntil: Date.now() } : d)),
+      /** `also`: the date of the newest thing shown along with these, from somewhere else. */
+      markRead: (also = 0) => update((d) => (also > d.readUntil || d.changes.some((c) => c.at > d.readUntil) ? { ...d, readUntil: Date.now() } : d)),
       /** Sends one rating for every question. Only ever called by a click on that rating. */
       answerSurvey: async (survey: Survey, rating: number) => {
         if (DEMO) await wait(500);

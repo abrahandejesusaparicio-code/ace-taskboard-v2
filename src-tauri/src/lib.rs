@@ -7,6 +7,9 @@ mod files;
 mod folders;
 mod handin;
 mod net;
+#[cfg(all(portal, target_os = "linux"))]
+#[path = "../../private/portal/native/portal.rs"]
+mod portal;
 mod session;
 #[cfg(any(target_os = "linux", target_os = "android"))]
 mod update;
@@ -170,11 +173,6 @@ async fn outbox_open(app: tauri::AppHandle, cmid: u64, name: String) -> Result<O
   }
   app.opener().open_path(path.to_string_lossy(), None::<&str>).map_err(|e| e.to_string())?;
   Ok(None)
-}
-
-#[tauri::command]
-async fn backend_post(path: String, fields: Vec<(String, String)>, file: Option<net::FilePart>, proof: Option<String>) -> Result<net::Reply, String> {
-  blocking(move || net::backend_post(&path, fields, file, proof.as_deref())).await
 }
 
 /// Asks where to save it and writes it there. None when the student changes their mind.
@@ -459,7 +457,7 @@ pub fn run() {
     .plugin(tauri_plugin_dialog::init())
     .plugin(tauri_plugin_fs::init())
     .plugin(tauri_plugin_opener::Builder::new().open_js_links_on_click(false).build())
-    .invoke_handler(tauri::generate_handler![session_read, session_write, moodle_connected, moodle_login, moodle_logout, moodle_rest, moodle_survey, moodle_submit, moodle_upload, moodle_upload_stop, outbox_list, outbox_add, outbox_remove, outbox_clear, outbox_open, #[cfg(desktop)] outbox_take, #[cfg(desktop)] outbox_dropped, #[cfg(desktop)] dropped_read, moodle_open, moodle_save, moodle_picture, moodle_forget_files, backend_post, save_file, open_link, look, notice, #[cfg(any(target_os = "linux", target_os = "android"))] update_look, #[cfg(any(target_os = "linux", target_os = "android"))] update_get, #[cfg(any(target_os = "linux", target_os = "android"))] update_stop, #[cfg(target_os = "linux")] update_restart, #[cfg(desktop)] folders, #[cfg(desktop)] folders_pick, #[cfg(desktop)] folders_show, #[cfg(desktop)] folders_stop])
+    .invoke_handler(tauri::generate_handler![session_read, session_write, moodle_connected, moodle_login, moodle_logout, moodle_rest, moodle_survey, moodle_submit, moodle_upload, moodle_upload_stop, outbox_list, outbox_add, outbox_remove, outbox_clear, outbox_open, #[cfg(desktop)] outbox_take, #[cfg(desktop)] outbox_dropped, #[cfg(desktop)] dropped_read, moodle_open, moodle_save, moodle_picture, moodle_forget_files, save_file, open_link, look, notice, #[cfg(any(target_os = "linux", target_os = "android"))] update_look, #[cfg(any(target_os = "linux", target_os = "android"))] update_get, #[cfg(any(target_os = "linux", target_os = "android"))] update_stop, #[cfg(target_os = "linux")] update_restart, #[cfg(desktop)] folders, #[cfg(desktop)] folders_pick, #[cfg(desktop)] folders_show, #[cfg(desktop)] folders_stop, #[cfg(all(portal, target_os = "linux"))] portal::portal_state, #[cfg(all(portal, target_os = "linux"))] portal::portal_campuses, #[cfg(all(portal, target_os = "linux"))] portal::portal_enter, #[cfg(all(portal, target_os = "linux"))] portal::portal_read, #[cfg(all(portal, target_os = "linux"))] portal::portal_leave])
     .setup(|app| {
       if cfg!(debug_assertions) {
         app.handle().plugin(

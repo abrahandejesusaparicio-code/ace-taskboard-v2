@@ -10,7 +10,6 @@ import { useUi } from "@/components/app/ui-state";
 import { Button, Card, ConfirmButton, cx, Disclosure, Dot, Empty, IconButton, Segmented, type Icon } from "@/components/ui";
 import { askToSignIn } from "@/lib/account/account";
 import { NO_SESSION } from "@/lib/account/guard.ts";
-import { READS_PDF } from "@/lib/api";
 import { sorter, SORTS, type Sort } from "@/lib/board.ts";
 import { usePrefs } from "@/lib/prefs";
 import { fold } from "@/lib/pulse/link.ts";
@@ -54,7 +53,7 @@ export default function Board() {
   const SORT: Record<Sort, string> = { mine: t("Mi orden", "My order"), due: t("Fecha de entrega", "Due date"), weight: t("Peso en la nota", "Weight in the grade"), impact: t("Qué conviene más", "What helps most") };
 
   if (!tasks.tasks.length && !tasks.loading) {
-    return <Card className="!p-0"><Empty icon={Sparkles} title={t("Tu tablero está vacío", "Your board is empty")}>{READS_PDF ? t("Sincroniza con Moodle para traer tus entregas, importa un PDF o escribe la primera.", "Sync with Moodle to bring in your assignments, import a PDF or write the first one.") : t("Sincroniza con Moodle para traer tus entregas o escribe la primera.", "Sync with Moodle to bring in your assignments or write the first one.")}</Empty></Card>;
+    return <Card className="!p-0"><Empty icon={Sparkles} title={t("Tu tablero está vacío", "Your board is empty")}>{t("Sincroniza con Moodle para traer tus entregas o escribe la primera.", "Sync with Moodle to bring in your assignments or write the first one.")}</Empty></Card>;
   }
   return (
     <>

@@ -3,7 +3,7 @@
 // One assignment, complete: what it asks for, what it is worth and what was handed in.
 
 import { useCallback, useEffect, useRef, useState, type ReactNode, type Ref } from "react";
-import { ArrowUpRight, PenLine, Pencil, PlugZap, Plus, RefreshCw, SlidersHorizontal, Users } from "lucide-react";
+import { ArrowUpRight, FileUp, PenLine, Pencil, PlugZap, Plus, RefreshCw, SlidersHorizontal, Users } from "lucide-react";
 import { neededText } from "@/components/app/parts";
 import { changeText, listed } from "@/components/app/words";
 import { useApp, type CourseWork } from "@/components/app/state";
@@ -199,7 +199,7 @@ function Mine({ assignment: a, state, hand, course, ref }: { assignment: Assignm
       {later.length > 0 && <p className="mt-3 text-sm text-peach-ink">{t(`Cambiaste ${listed(later.slice(0, 3), lang)} después de subirlo a Moodle.`, `You changed ${listed(later.slice(0, 3), lang)} after it went up to Moodle.`)}</p>}
       {hand.can && !hand.running && !hand.first && (hand.editing
         ? <Button size="sm" kind="ghost" className="mt-2" onClick={hand.cancel}>{t("Dejarla como está", "Leave it as it is")}</Button>
-        : <Button size="sm" kind="outline" icon={PenLine} className="mt-3" onClick={hand.begin}>{state === "draft" ? t("Cambiar archivos", "Change files") : t("Cambiar entrega", "Change it")}</Button>)}
+        : <Button size="sm" kind="outline" icon={state === "taken" ? FileUp : PenLine} className="mt-3" onClick={hand.begin}>{state === "taken" ? t("Entregar algo de todos modos", "Hand something in anyway") : state === "draft" ? t("Cambiar archivos", "Change files") : t("Cambiar entrega", "Change it")}</Button>)}
       {s?.text && <div className="mt-3 rounded-[18px] border border-line p-4 text-sm"><Html html={s.text} files={s.files} /></div>}
       {rules.length > 0 && <ul className="mt-2 list-disc space-y-0.5 pl-5 text-[13px] text-muted marker:text-muted/60">{rules.map((r) => <li key={r}>{r}</li>)}</ul>}
       {s && (s.comment || s.returned.length > 0) && (

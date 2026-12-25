@@ -5,10 +5,10 @@ How Ace Taskboard is used, built and kept running. The [README](../README.md) is
 | Screen | What it answers |
 | --- | --- |
 | **Home** | How the term is going, which course needs attention and what to do first |
-| **Tasks** | The board: high, medium and low priority, drag and drop, list view, PDF import |
+| **Tasks** | The board: high, medium and low priority, drag and drop, list view |
 | **Subjects** | Each course: weights, points earned, points left, what you need, the way back |
 | **Simulator** | "What if I get 80 on the final?" Nothing is ever sent to Moodle |
-| **Calendar** | Due dates and classes by week and month |
+| **Calendar** | Due dates and classes by week and month, and the official timetable with its changes |
 | **Settings** | Account, Moodle, grading rules, notifications, assignment folders, theme, language, backup, updates |
 | **An assignment** | Its instructions, attachments, rules and state in Moodle, and handing it in. Opens from any task or subject |
 
@@ -96,15 +96,25 @@ It is drawn once, in `lib/logo.ts`. After changing it, `npm run icons` redraws t
 
 | Data | Place |
 | --- | --- |
-| Tasks, subjects, classes, and the student profile from the enrollment PDF | Supabase, shared by phone and computer |
+| Tasks, subjects, classes, and the student profile if an older version read one | Supabase, shared by phone and computer |
 | Grades, plans, what-ifs, series | Only this device (`lib/disk.ts`). Move them with **Settings → Backup** |
 | Sessions of the account and of Moodle | Files only you can read, on this device. The passwords are never saved |
+| Session of the student portal, in an app that has it | A private file on the computer, encrypted on the phone. Its password is saved only if you ask, in the computer's keyring or encrypted with a key that never leaves the phone |
 | Files waiting to be handed in | Only this device, until Moodle confirms them |
 | Assignment folders | The folder you chose on the computer |
 
 - The app can call only the Moodle functions listed in `lib/moodle/functions.ts`, with the ones that write in lists of their own. The native side keeps the same lists and refuses the rest, and a test compares them.
 - If Moodle is down or the session ends, what was read before stays. A failed read never turns into a zero.
 - The Android app is left out of cloud backups.
+
+## The official timetable
+
+`lib/official` compares what the university publishes with what the board has. Where it is read from is a separate piece, `@official` in `tsconfig.json`. In this repository there is none (`lib/official/none.ts`), and everything else builds and works the same. `lib/official/source.ts` says what a piece like that has to offer.
+
+- An answer that is empty or cut never erases anything. A class or a room that disappears is believed only when a second look, at least an hour later, says the same.
+- The term isn't in the answer. It comes from the dates of the Moodle courses, or from the day the student says.
+- What the student added stays. What they changed stays until the university changes that same thing.
+- The record is on the board (`schedule_profile.original_snapshot`), so every device compares against the same one, and each one tells a change once.
 
 ## How grades are worked out
 
@@ -122,13 +132,14 @@ The rules start at 71 to pass and reválida from 61, without rounding. Change th
 ## Where things are
 
 ```
-app/                 the page, styles and server routes (PDF import, local development)
+app/                 the page, styles and server routes (Moodle sync, local development)
 components/          one folder per screen, plus login (the introduction and the account), ui (buttons, sheets) and charts
 lib/grades/          the grade engine: read, resolve weights, analyze, recover, simulate, rank
 lib/moodle/          what may be asked to Moodle, reading an assignment and handing it in
 lib/folders/         what goes in each assignment's folder, for the app and the organizer
 lib/html.ts          a teacher's instructions as safe text
 lib/pulse/           sync, storage on the device, links between tasks and grades, sample data
+lib/official/        the timetable the university publishes: comparing it, finding each course, telling its changes
 lib/account/         the account: session, using the app without one, what the server answers
 lib/update.ts        new versions of the app, with src-tauri/src/update.rs
 lib/surveys/         opinion surveys
@@ -152,7 +163,7 @@ Once, for the board that already exists. Until then, anyone with the app's publi
 4. The table that appears must say `no` in every row. Reload the app: the board is there.
 5. Sign in on the other device.
 6. In Supabase, under **Authentication → Sign In / Providers**, turn off **Allow new users to sign up**. Leave it on only if you want other people to keep their boards in your project. Each one would see only their own.
-7. Publish the website from this folder, as in [Website](#website). The old one can't sign in, so its board will be empty, and its PDF import spends your AI key without asking who is there.
+7. Publish the website from this folder, as in [Website](#website). The old one can't sign in, so its board will be empty.
 
 From that moment the first version stops showing the board. [login-undo.sql](../supabase/pending/login-undo.sql) opens it again. Neither script deletes a row.
 

@@ -14,19 +14,12 @@ import org.json.JSONObject
 import org.json.JSONTokener
 import java.io.File
 import java.net.URLEncoder
-import java.security.KeyStore
-import java.security.cert.CertificateException
-import java.security.cert.CertificateFactory
-import java.security.cert.X509Certificate
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.HttpsURLConnection
-import javax.net.ssl.SSLContext
-import javax.net.ssl.TrustManagerFactory
-import javax.net.ssl.X509TrustManager
 
 /**
  * Watches ULatina's Moodle in the background (WorkManager, every 30 min, survives
@@ -193,36 +186,10 @@ class MoodleWatchWorker(ctx: Context, params: WorkerParameters) : CoroutineWorke
     return f.format(Date(unix * 1000))
   }
 
-  // ULatina's server leaves out its intermediate certificate: trust the system roots,
-  // and if that fails, the bundled Sectigo chain (verification stays on).
-  private val ssl: SSLContext by lazy {
-    val system = tm(null)
-    val ks = KeyStore.getInstance(KeyStore.getDefaultType()).apply { load(null, null) }
-    val cf = CertificateFactory.getInstance("X.509")
-    listOf(R.raw.sectigo_dv_r36, R.raw.sectigo_root_r46).forEachIndexed { i, res ->
-      applicationContext.resources.openRawResource(res).use { ks.setCertificateEntry("ace$i", cf.generateCertificate(it)) }
-    }
-    val bundled = tm(ks)
-    val both = object : X509TrustManager {
-      override fun checkClientTrusted(chain: Array<X509Certificate>, auth: String) = system.checkClientTrusted(chain, auth)
-      override fun checkServerTrusted(chain: Array<X509Certificate>, auth: String) {
-        try { system.checkServerTrusted(chain, auth) } catch (e: CertificateException) { bundled.checkServerTrusted(chain, auth) }
-      }
-      override fun getAcceptedIssuers(): Array<X509Certificate> = system.acceptedIssuers + bundled.acceptedIssuers
-    }
-    SSLContext.getInstance("TLS").apply { init(null, arrayOf(both), null) }
-  }
-
-  private fun tm(ks: KeyStore?): X509TrustManager {
-    val f = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm())
-    f.init(ks)
-    return f.trustManagers.filterIsInstance<X509TrustManager>().first()
-  }
-
   private fun post(url: String, form: List<Pair<String, String>>): String {
     val body = form.joinToString("&") { (k, v) -> URLEncoder.encode(k, "UTF-8") + "=" + URLEncoder.encode(v, "UTF-8") }.toByteArray()
     val c = (java.net.URL(url).openConnection() as HttpsURLConnection).apply {
-      sslSocketFactory = ssl.socketFactory
+      sslSocketFactory = Trust.sockets(applicationContext)
       requestMethod = "POST"
       doOutput = true
       connectTimeout = 30_000

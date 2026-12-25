@@ -1,0 +1,14 @@
+{
+  "es": [
+    "Tu horario puede llegar solo desde el portal del estudiante. Conéctalo en Ajustes, con tu sede, tu cédula y tu contraseña.",
+    "Si la universidad cambia un salón, un día o una hora, te aviso, y ves cómo estaba antes.",
+    "Los exámenes ya presentados esperan su nota: dejan de salir como vencidos y no cuentan como cero.",
+    "Se quitó la importación de PDF, que dependía de la web anterior."
+  ],
+  "en": [
+    "Your timetable can come in on its own from the student portal. Connect it in Settings, with your campus, your ID and your password.",
+    "If the university changes a room, a day or a time, I'll tell you, and you'll see how it was before.",
+    "Exams you already took wait for their grade: they no longer show as overdue or count as a zero.",
+    "PDF import is gone. It depended on the old website."
+  ]
+}

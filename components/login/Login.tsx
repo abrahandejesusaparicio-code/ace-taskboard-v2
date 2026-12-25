@@ -8,7 +8,6 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { cx, useBackCloses } from "@/components/ui";
 import { setAlone } from "@/lib/account/alone.ts";
 import { askToSignIn, takesAccounts, useAccount } from "@/lib/account/account";
-import { READS_PDF } from "@/lib/api";
 import { LOGO } from "@/lib/logo";
 import { barsOverGreen } from "@/lib/native";
 import { usePrefs } from "@/lib/prefs";
@@ -76,8 +75,7 @@ export default function Login({ leaving, connects, onConnected, onGone }: { leav
   /** Asked for from the app: it's still there behind, and going back means "not now". */
   const [asked] = useState(account.asking);
   const alone = () => setThen(() => () => setAlone(true));
-  const connected = (to?: "timetable") => {
-    if (to) window.location.hash = href("calendar", "classes", "import");
+  const connected = () => {
     if (connecting === "alone") alone();
     else onConnected();
   };
@@ -161,7 +159,7 @@ export default function Login({ leaving, connects, onConnected, onGone }: { leav
         </div>
         <button type="button" tabIndex={-1} aria-label={t("Volver", "Back")} className={s.veil} onClick={down} />
         <section ref={sheet} aria-label={t("Tu cuenta", "Your account")} inert={moment !== "open" || (!wide && !raised)} onInput={() => setTyping(true)} onBlur={() => setTyping(false)} className={s.card}>
-          {connecting ? <Connect pdf={READS_PDF && connecting === "signed"} onDone={connected} /> : <Form step={step} onStep={setStep} takes={takes !== false} onAlone={without} onExample={example} />}
+          {connecting ? <Connect onDone={connected} /> : <Form step={step} onStep={setStep} takes={takes !== false} onAlone={without} onExample={example} />}
         </section>
       </div>
     </div>
