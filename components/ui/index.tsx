@@ -173,14 +173,51 @@ export function NumberField({ value, onValue, min = 0, max = 100, digits = 2, la
   );
 }
 
-let leaving: ReturnType<typeof setTimeout> | undefined;
-
 // Next reloads the page when it goes back to a step of the history that isn't marked as its
 // own, and following a link to "#/…" makes a step without the mark. So it is kept from the start.
 let marks: Record<string, unknown> = {};
 export function keepHistoryMarks() {
   const { sheet: _sheet, ...own } = history.state ?? {};
   if (own.__NA) marks = own;
+}
+
+let leaving: ReturnType<typeof setTimeout> | undefined;
+/** The panels that are open, by the step they added. */
+const opened = new Set<string>();
+/** What waits until the browser has gone back. null: it isn't going back. */
+let waiting: Set<() => void> | null = null;
+
+/**
+ * Takes away the step of a panel that was closed. The browser goes back a moment later (up to a
+ * second on a slow phone) and would undo whatever was opened meanwhile. So another panel waits,
+ * and another screen is opened again.
+ */
+function stepBack() {
+  const here = location.hash;
+  let to = here;
+  waiting = new Set();
+  const away = () => {
+    if (location.hash !== here) to = location.hash;
+  };
+  const back = () => {
+    if (location.hash !== here) return away();
+    // The step of another one that is closed too.
+    if (history.state?.sheet && !opened.has(history.state.sheet)) return history.back();
+    done();
+  };
+  const done = () => {
+    clearTimeout(late);
+    window.removeEventListener("popstate", back);
+    window.removeEventListener("hashchange", away);
+    const next = waiting;
+    waiting = null;
+    if (to !== here) location.hash = to;
+    next?.forEach((start) => start());
+  };
+  const late = setTimeout(done, 3000);
+  window.addEventListener("popstate", back);
+  window.addEventListener("hashchange", away);
+  history.back();
 }
 
 /**
@@ -194,13 +231,20 @@ function useBackCloses(open: boolean, id: string, onClose: () => void) {
     if (!open) return;
     const mine = () => history.state?.sheet === id;
     clearTimeout(leaving);
-    if (!mine()) history.pushState({ ...marks, sheet: id }, "");
     const back = () => mine() || close.current();
-    window.addEventListener("popstate", back);
+    const start = () => {
+      if (!mine()) history.pushState({ ...marks, sheet: id }, "");
+      window.addEventListener("popstate", back);
+    };
+    opened.add(id);
+    if (waiting) waiting.add(start);
+    else start();
     return () => {
+      opened.delete(id);
+      waiting?.delete(start);
       window.removeEventListener("popstate", back);
       // Later, because a link inside may be about to go somewhere: then there is nothing to undo.
-      leaving = setTimeout(() => mine() && history.back(), 0);
+      leaving = setTimeout(() => mine() && !waiting && stepBack(), 0);
     };
   }, [open, id]);
 }
