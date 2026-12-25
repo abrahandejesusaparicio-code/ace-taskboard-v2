@@ -5,7 +5,7 @@ import { useSyncExternalStore } from "react";
 // Screens live in the address (#/subjects/9001), so the back button works everywhere,
 // including Android's, and a static native build needs no server routes.
 
-export const VIEWS = ["home", "tasks", "subjects", "simulator", "calendar", "series", "settings"] as const;
+export const VIEWS = ["home", "tasks", "subjects", "simulator", "calendar", "settings"] as const;
 export type View = (typeof VIEWS)[number];
 
 export interface Route {

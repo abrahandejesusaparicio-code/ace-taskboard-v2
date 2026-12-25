@@ -1,43 +1,19 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode } from "react";
-import { Bell, BookOpen, CalendarDays, ChevronRight, Clapperboard, Home, KanbanSquare, LayoutGrid, Search, Settings, SlidersHorizontal, X } from "lucide-react";
-import { cx, IconButton, Mark, Sheet, TONE, type Icon, type Tone } from "@/components/ui";
+import { Bell, ChevronRight, LayoutGrid, ListOrdered, Search, X } from "lucide-react";
+import { cx, IconButton, Mark, Sheet, TONE, type Icon } from "@/components/ui";
 import { LOGO, LOGO_GREEN } from "@/lib/logo";
 import { useGlide } from "@/lib/motion";
+import { IN_BAR } from "@/lib/nav.ts";
 import { useT } from "@/lib/prefs";
-import { go, href, useRoute, type View } from "@/lib/route";
+import { go, href, useRoute } from "@/lib/route";
+import { useMenu, type Item } from "./menu";
 import { SyncPanel, useSyncLabel } from "./SyncPanel";
 import { NewsPanel, useUnread } from "./NewsPanel";
 import { useApp } from "./state";
 import { ThemeButton } from "./ThemeButton";
 import { useUi } from "./ui-state";
-
-interface Item {
-  view: View;
-  icon: Icon;
-  label: string;
-  /** What is there, for the menu that has room to say it. */
-  about?: string;
-  tone?: Tone;
-}
-
-function useNav(): { main: Item[]; more: Item[] } {
-  const { t } = useT();
-  return {
-    main: [
-      { view: "home", icon: Home, label: t("Inicio", "Home") },
-      { view: "tasks", icon: KanbanSquare, label: t("Tareas", "Tasks") },
-      { view: "subjects", icon: BookOpen, label: t("Materias", "Subjects") },
-      { view: "simulator", icon: SlidersHorizontal, label: t("Simulador", "Simulator") },
-    ],
-    more: [
-      { view: "calendar", icon: CalendarDays, label: t("Calendario", "Calendar"), about: t("Tu horario y lo que vence", "Your classes and what is due"), tone: "blue" },
-      { view: "series", icon: Clapperboard, label: "Series", about: t("Lo que estás viendo", "What you are watching"), tone: "lavender" },
-      { view: "settings", icon: Settings, label: t("Ajustes", "Settings"), about: t("Tu nombre, avisos y conexiones", "Your name, notifications and connections"), tone: "sage" },
-    ],
-  };
-}
 
 function RailLink({ item, on }: { item: Item; on: boolean }) {
   return (
@@ -132,11 +108,13 @@ function TabIcon({ icon: I, on }: { icon: Icon; on: boolean }) {
 export function Shell({ children }: { children: ReactNode }) {
   const { t } = useT();
   const { view, id } = useRoute();
-  const { main, more } = useNav();
+  const items = useMenu();
+  const [main, more] = [items.slice(0, IN_BAR), items.slice(IN_BAR)];
+  const order = items.map((i) => i.view).join();
   const { panel, setPanel } = useUi();
   const { pulse } = useApp();
-  const [rail, onRail] = useGlide<HTMLElement>(view);
-  const [bar, onBar] = useGlide<HTMLDivElement>(view);
+  const [rail, onRail] = useGlide<HTMLElement>(`${view} ${order}`);
+  const [bar, onBar] = useGlide<HTMLDivElement>(`${view} ${order}`);
   const inMore = more.some((i) => i.view === view);
   // A new screen closes whatever was open over the old one.
   useEffect(() => setPanel(null), [view, id, setPanel]);
@@ -150,8 +128,8 @@ export function Shell({ children }: { children: ReactNode }) {
         <nav ref={rail} aria-label={t("Principal", "Main")} className="sticky top-0 hidden h-dvh w-[92px] shrink-0 flex-col items-center gap-2.5 overflow-y-auto px-2 pb-5 pt-[max(1.25rem,var(--safe-top))] [scrollbar-width:none] md:flex">
           <Mark place={onRail} className="rounded-full border border-line bg-surface shadow-card" />
           <Logo />
-          <div className="mt-5 flex w-full flex-col gap-2.5">{[...main, more[0]].map((i) => <RailLink key={i.view} item={i} on={view === i.view} />)}</div>
-          <div className="mt-auto flex w-full flex-col gap-2.5 pt-4">{more.slice(1).map((i) => <RailLink key={i.view} item={i} on={view === i.view} />)}</div>
+          <div className="mt-5 flex w-full flex-col gap-2.5">{items.filter((i) => i.view !== "settings").map((i) => <RailLink key={i.view} item={i} on={view === i.view} />)}</div>
+          <div className="mt-auto flex w-full flex-col gap-2.5 pt-4">{items.filter((i) => i.view === "settings").map((i) => <RailLink key={i.view} item={i} on={view === i.view} />)}</div>
         </nav>
         <main id="content" tabIndex={-1} className="min-w-0 flex-1 px-4 pb-[calc(6.5rem+var(--safe-bottom))] pt-[max(1rem,var(--safe-top))] outline-none md:px-7 md:pb-14 md:pt-[max(1.5rem,var(--safe-top))] xl:pr-10">
           {pulse.ready && children}
@@ -175,13 +153,14 @@ export function Shell({ children }: { children: ReactNode }) {
           {more.map((i) => (
             <li key={i.view}>
               <a href={href(i.view)} onClick={() => setPanel(null)} aria-current={view === i.view ? "page" : undefined} className="tap -mx-2 flex items-center gap-4 rounded-[18px] px-2 py-2.5">
-                <span className={cx("grid h-12 w-12 shrink-0 place-items-center rounded-2xl", TONE[i.tone ?? "neutral"])}><i.icon className="h-[22px] w-[22px]" strokeWidth={1.9} /></span>
+                <span className={cx("grid h-12 w-12 shrink-0 place-items-center rounded-2xl", TONE[i.tone])}><i.icon className="h-[22px] w-[22px]" strokeWidth={1.9} /></span>
                 <span className="min-w-0 flex-1"><b className="block font-semibold">{i.label}</b><span className="block text-[13px] leading-snug text-muted">{i.about}</span></span>
                 <ChevronRight aria-hidden className="h-4 w-4 text-muted" />
               </a>
             </li>
           ))}
         </ul>
+        <a href={href("settings", "you", "menu")} onClick={() => setPanel(null)} className="tap mt-4 flex items-center justify-center gap-2 rounded-full border border-line px-4 py-2.5 text-sm font-semibold text-soft"><ListOrdered aria-hidden className="h-4 w-4" />{t("Personalizar la barra", "Customize the bar")}</a>
       </Sheet>
     </>
   );

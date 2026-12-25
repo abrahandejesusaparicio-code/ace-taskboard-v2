@@ -1,10 +1,14 @@
 {
   "es": [
     "Al entrar te ofrezco conectar el portal del estudiante, aunque tu Moodle ya esté conectado.",
-    "Si todavía no lo has conectado, el inicio te lo recuerda, y puedes decirle que no."
+    "Si todavía no lo has conectado, el inicio te lo recuerda, y puedes decirle que no.",
+    "Elige qué pantallas van en la barra de abajo y en qué orden: «Más», y luego Personalizar la barra.",
+    "Quité la pantalla de Series. Si tenías una lista, sigue guardada en este equipo y en tus respaldos."
   ],
   "en": [
     "When you come in I offer to connect the student portal, even if your Moodle is already connected.",
-    "If you haven't connected it yet, the home screen reminds you, and you can say no."
+    "If you haven't connected it yet, the home screen reminds you, and you can say no.",
+    "Choose which screens go in the bar below, and in what order: “More”, then Customize the bar.",
+    "I removed the Series screen. If you had a list, it's still saved on this device and in your backups."
   ]
 }

@@ -17,6 +17,8 @@ interface Saved {
   name?: string;
   /** They were invited to connect their timetable and said no. */
   noTimetable?: boolean;
+  /** The menu, in their order (lib/nav.ts). */
+  nav?: string[];
   /** How the board is ordered. */
   sort?: string;
   /** Columns or list. */

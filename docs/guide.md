@@ -34,7 +34,7 @@ scripts/build-apps.sh desktop             # only one of them
 scripts/build-apps.sh --replace           # takes the old app's place
 ```
 
-The first form installs "Ace Taskboard V2" with its own data, so both versions can be compared. `--replace` uses the old app's identity, so it finds the Moodle session and the series list the old one saved. On the phone it installs as an update.
+The first form installs "Ace Taskboard V2" with its own data, so both versions can be compared. `--replace` uses the old app's identity, so it finds the Moodle session the old one saved. On the phone it installs as an update.
 
 It needs `~/.config/ace-taskboard/app.env` (Supabase address and public key) and, for Android, the signing key in the same folder.
 
@@ -97,7 +97,7 @@ It is drawn once, in `lib/logo.ts`. After changing it, `npm run icons` redraws t
 | Data | Place |
 | --- | --- |
 | Tasks, subjects, classes, and the student profile if an older version read one | Supabase, shared by phone and computer |
-| Grades, plans, what-ifs, series | Only this device (`lib/disk.ts`). Move them with **Settings → Save and delete** |
+| Grades, plans, what-ifs | Only this device (`lib/disk.ts`). Move them with **Settings → Save and delete** |
 | Sessions of the account and of Moodle | Files only you can read, on this device. The passwords are never saved |
 | Session of the student portal, in an app that has it | A private file on the computer, encrypted on the phone. Its password is saved only if you ask, in the computer's keyring or encrypted with a key that never leaves the phone |
 | Files waiting to be handed in | Only this device, until Moodle confirms them |

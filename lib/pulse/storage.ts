@@ -130,7 +130,8 @@ export function saveData(space: string, store: KeyValue, next: PulseData, before
 const APP = "ace-taskboard";
 /** The board of whoever uses the app without an account (lib/supabaseClient.ts). */
 export const BOARD = "pulse.v1.tables";
-/** Other things this device keeps, worth moving along. */
+/** Other things this device keeps, worth moving along. The first is the list of the Series screen, which is
+ *  gone: whoever had one doesn't lose it. */
 const EXTRAS = ["ace-series-tracker-v1", "ace-theme", "pulse.v1.prefs", BOARD];
 
 export class BackupError extends Error {

@@ -23,7 +23,6 @@ const Subjects = later(() => import("@/components/subjects/Subjects"));
 const SubjectDetail = later(() => import("@/components/subjects/SubjectDetail"));
 const Simulator = later(() => import("@/components/simulator/Simulator"));
 const Calendar = later(() => import("@/components/calendar/Calendar"));
-const Series = later(() => import("@/components/series/SeriesView"));
 const Settings = later(() => import("@/components/settings/Settings"));
 const AssignmentPanel = later(() => import("@/components/assignment/AssignmentPanel"));
 const FolderSetup = later(() => import("@/components/folders/FolderSetup"));
@@ -34,7 +33,6 @@ const Screen = memo(function Screen({ view, id, sub }: Route) {
     case "subjects": return id ? <SubjectDetail key={id} id={id} /> : <Subjects />;
     case "simulator": return <Simulator id={id} focus={sub} />;
     case "calendar": return <Calendar tab={id} />;
-    case "series": return <Series />;
     case "settings": return <Settings id={id} />;
     default: return <Overview />;
   }

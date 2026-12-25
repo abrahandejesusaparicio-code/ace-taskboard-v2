@@ -1,7 +1,7 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, BellRing, CalendarDays, ChevronRight, CircleAlert, CircleFadingArrowUp, CircleUser, Database, Download, FlaskConical, FolderOpen, FolderTree, GraduationCap, Languages, Link2, ListX, LogOut, Palette, Ruler, ShieldCheck, Smile, Trash2, Upload } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ArrowLeft, BellRing, CalendarDays, ChevronRight, CircleAlert, CircleFadingArrowUp, CircleUser, Database, Download, FlaskConical, FolderOpen, FolderTree, GraduationCap, Languages, Link2, ListOrdered, ListX, LogOut, Palette, Ruler, ShieldCheck, Smile, Trash2, Upload } from "lucide-react";
 import { TopBar } from "@/components/app/Shell";
 import { SyncActions, SyncStatus, useSyncLabel } from "@/components/app/SyncPanel";
 import { useApp } from "@/components/app/state";
@@ -24,12 +24,13 @@ import { usePrefs } from "@/lib/prefs";
 import { DEMO, setDemo } from "@/lib/pulse/demoFlag.ts";
 import { BackupError } from "@/lib/pulse/storage.ts";
 import { EVERY } from "@/lib/official/often.ts";
-import { go, href } from "@/lib/route";
+import { go, href, useRoute } from "@/lib/route";
 import { saveFile } from "@/lib/saveFile";
 import { CLOUD_MISSING, DATA_MODE } from "@/lib/supabaseClient";
 import { inEnglish } from "@/lib/said.ts";
 import { ago } from "@/lib/when.ts";
 import { look, showUpdate, useUpdate, VERSION } from "@/lib/update";
+import Menu from "./Menu";
 
 /** The board isn't shared with other devices. */
 const HERE = DATA_MODE === "device" || DATA_MODE === "demo" || CLOUD_MISSING;
@@ -60,7 +61,7 @@ function useEntries(): Entry[] {
   const LOOK = { light: t("claro", "light"), dark: t("oscuro", "dark"), system: t("automático", "automatic") };
   const signed = account.state === "in" || account.state === "ended";
   const all: (Entry | false)[] = [
-    { id: "you", icon: Smile, tone: "sage", name: t("Tú y la app", "You and the app"), now: `${t("Tu apodo, tema", "Your nickname, theme")} ${LOOK[theme]}, ${lang === "es" ? "español" : "English"}`, show: <><You /><Look /><Language /></> },
+    { id: "you", icon: Smile, tone: "sage", name: t("Tú y la app", "You and the app"), now: `${t("Tu apodo, tema", "Your nickname, theme")} ${LOOK[theme]}, ${lang === "es" ? "español" : "English"}`, show: <><You /><Look /><Bar /><Language /></> },
     { id: "connections", icon: Link2, tone: "blue", name: portal ? t("Moodle y tu horario", "Moodle and your timetable") : "Moodle", now: sync.tone === "neutral" ? t(`Moodle al día: ${sync.text}`, `Moodle up to date: ${sync.text}`) : sync.text, calls: sync.tone === "terracotta" || !!portal?.ended, show: <><Moodle /><Timetable /></> },
     { id: "notices", icon: BellRing, tone: "peach", name: t("Avisos", "Notifications"), now: IS_ANDROID_APP ? t("Este teléfono te avisa solo", "This phone tells you on its own") : permission === "granted" ? t("Activados", "On") : permission === "denied" ? t("Bloqueados", "Blocked") : permission === "unsupported" ? t("No disponibles aquí", "Not available here") : t("Desactivados", "Off"), show: <Notices /> },
     folders.on && !!folders.look && { id: "folders", icon: FolderTree, tone: "lavender", name: t("Carpetas de tareas", "Assignment folders"), now: !folders.look.root ? t("Sin elegir todavía", "Not chosen yet") : folders.options.paused ? t("En pausa", "Paused") : t("Se preparan solas", "They get ready on their own"), show: <Folders /> },
@@ -362,6 +363,19 @@ function Look() {
   );
 }
 
+/** Which screens are in the phone's bar, and the order of the menu. The bar's "More" leads straight here. */
+function Bar() {
+  const { t } = usePrefs();
+  const { sub } = useRoute();
+  const at = useRef<HTMLDivElement>(null);
+  useEffect(() => void (sub === "menu" && at.current?.scrollIntoView({ block: "center" })), [sub]);
+  return (
+    <div ref={at}>
+      <Section icon={ListOrdered} title={t("Tu menú", "Your menu")} note={<><span className="md:hidden">{t("Los cuatro primeros van en la barra de abajo. El resto queda en «Más».", "The first four go in the bar below. The rest stay under “More”.")}</span><span className="max-md:hidden">{t("Ponlo en el orden que quieras. Ajustes siempre queda abajo.", "Put it in the order you like. Settings always stays at the bottom.")}</span></>}><Menu /></Section>
+    </div>
+  );
+}
+
 function Language() {
   const { t, lang, set } = usePrefs();
   return (
@@ -491,7 +505,7 @@ function Data() {
   const empty = !Object.keys(pulse.data.books).length && !Object.keys(pulse.data.overrides).length;
   return (
     <Section icon={Database} title={t("Tus notas", "Your grades")} note={t("Son privadas: solo están en este equipo, no en tu cuenta.", "They are private: they are only on this device, not in your account.")}>
-      <Row label={t("Copia de seguridad", "Backup")} hint={HERE ? t("Un archivo con tu tablero, notas, planes y series, para no perderlos o pasarlos a otro equipo.", "A file with your board, grades, plans and series, so you don't lose them or to move them to another device.") : t("Un archivo con tus notas, planes y series, para no perderlos o pasarlos a otro equipo.", "A file with your grades, plans and series, so you don't lose them or to move them to another device.")}>
+      <Row label={t("Copia de seguridad", "Backup")} hint={HERE ? t("Un archivo con tu tablero, notas y planes, para no perderlos o pasarlos a otro equipo.", "A file with your board, grades and plans, so you don't lose them or to move them to another device.") : t("Un archivo con tus notas y planes, para no perderlos o pasarlos a otro equipo.", "A file with your grades and plans, so you don't lose them or to move them to another device.")}>
         <div className="flex flex-wrap gap-2">
           <Button kind="outline" icon={Download} onClick={save}>{t("Guardar", "Save")}</Button>
           <Button kind="outline" icon={Upload} onClick={() => input.current?.click()}>{t("Cargar", "Load")}</Button>

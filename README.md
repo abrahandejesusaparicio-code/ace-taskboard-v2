@@ -160,7 +160,7 @@ conexión a mitad de una entrega, la app le pregunta a Moodle qué recibió ante
 
 | Dónde | Qué |
 |---|---|
-| **Solo en tu equipo** | Tus notas, planes de curso, simulaciones, series, carpetas y archivos por entregar. Para pasar las notas y los planes a otro equipo: **Ajustes → Guardar y borrar**. |
+| **Solo en tu equipo** | Tus notas, planes de curso, simulaciones, carpetas y archivos por entregar. Para pasar las notas y los planes a otro equipo: **Ajustes → Guardar y borrar**. |
 | **Supabase** | Tareas, materias, horario y los datos de tu matrícula (nombre, cédula o carné, carrera), para que el teléfono y la computadora muestren lo mismo. Cada cuenta ve solo lo suyo. Sin cuenta, esto también se queda en tu equipo. |
 | **Archivos que solo tu usuario puede leer** | El token de Moodle y la sesión de tu cuenta, y la del portal del estudiante. |
 | **Cifrada en tu equipo, solo si lo pides** | La contraseña del portal, para volver a entrar cuando se cierre la sesión. Las de Moodle y de tu cuenta nunca se guardan. |
