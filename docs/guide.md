@@ -78,7 +78,7 @@ It is drawn once, in `lib/logo.ts`. After changing it, `npm run icons` redraws t
 
 | Data | Place |
 | --- | --- |
-| Tasks, subjects, classes | Supabase, shared by phone and computer |
+| Tasks, subjects, classes, and the student profile from the enrollment PDF | Supabase, shared by phone and computer |
 | Grades, plans, what-ifs, series | Only this device (`lib/disk.ts`). Move them with **Settings → Backup** |
 | Moodle session | A file only you can read, on this device. The password is never saved |
 | Files waiting to be handed in | Only this device, until Moodle confirms them |
