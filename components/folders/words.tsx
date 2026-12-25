@@ -35,7 +35,9 @@ export function foldersText(folders: Folders, t: T): string {
     s.wrong && t(count(s.wrong, "problema", "problemas"), count(s.wrong, "problem", "problems")),
   ].filter(Boolean);
   const all = t(count(s.folders, "carpeta", "carpetas"), count(s.folders, "folder", "folders"));
-  const text = left.length ? `${all}, ${left.join(", ")}` : s.folders ? t(`${all} al día`, `${all} up to date`) : t("Todavía no hay ninguna tarea que preparar.", "There is no assignment to prepare yet.");
+  // Paused, nobody looks at what Moodle has that isn't in them.
+  const fine = options.paused ? all : t(`${all} al día`, `${all} up to date`);
+  const text = left.length ? `${all}, ${left.join(", ")}` : s.folders ? fine : t("Todavía no hay ninguna tarea que preparar.", "There is no assignment to prepare yet.");
   return options.paused ? `${t("En pausa", "Paused")}: ${text}` : text;
 }
 

@@ -161,6 +161,7 @@ export function FolderBox({ assignment: a, still, work }: { assignment: Assignme
         <div className="min-w-0 flex-1 basis-60">
           <p className="text-sm font-semibold leading-snug [overflow-wrap:anywhere]">{folder.path.replaceAll("/", " / ")}</p>
           <Ready folder={folder} busy={step?.cmid === a.cmid ? step : null} converter={look.converter != null} />
+          {options.paused && <p className="mt-1.5 text-[13px] text-muted">{t("En pausa: lo nuevo de Moodle no llega aquí.", "Paused: what's new on Moodle doesn't arrive here.")}</p>}
         </div>
         <Button size="sm" kind="outline" icon={FolderOpen} onClick={() => show(a.cmid)}>{t("Abrir carpeta", "Open the folder")}</Button>
       </div>
