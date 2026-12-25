@@ -1,9 +1,10 @@
 "use client";
 
 // After the account, what fills the board: Moodle, and the timetable the university publishes when this
-// app can read it (lib/official). Each is connected here, once, and either can wait.
+// app can read it (lib/official). Each is connected here, once, and either can wait. What was already
+// connected on this device just says so.
 
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import source from "@official";
 import { CalendarDays, Check, GraduationCap, Lock, type LucideIcon } from "lucide-react";
 import { Button, cx, Pill } from "@/components/ui";
@@ -13,14 +14,14 @@ import { inEnglish } from "@/lib/said.ts";
 import { Secret } from "./Secret";
 import s from "./Login.module.css";
 
-type Which = "moodle" | "timetable";
+export type Which = "moodle" | "timetable";
 
-export default function Connect({ onDone }: { onDone: () => void }) {
+export default function Connect({ missing, onDone }: { missing: Which[]; onDone: () => void }) {
   const { t } = useT();
-  const [on, setOn] = useState<Which[]>([]);
+  const [had] = useState(() => (["moodle", "timetable"] as const).filter((x) => !missing.includes(x)));
+  const [on, setOn] = useState<Which[]>(had);
   /** The one being filled in: two forms at once would be a wall. */
-  const [open, setOpen] = useState<Which | null>("moodle");
-  useEffect(() => void source?.state().then((now) => now.on && setOn((was) => [...was, "timetable"]), () => {}), []);
+  const [open, setOpen] = useState<Which | null>(missing[0] ?? null);
 
   const done = (which: Which) => {
     setOn((was) => [...was, which]);
@@ -32,7 +33,7 @@ export default function Connect({ onDone }: { onDone: () => void }) {
       <div>
         <h1 className="text-[23px] leading-tight">{source ? t("Conecta tu Moodle y tu portal del estudiante", "Connect your Moodle and your student portal") : t("Conecta tu Moodle", "Connect your Moodle")}</h1>
         <p className="mt-1.5 text-sm text-muted">
-          {both ? t("Listo. Todo viene en camino.", "Done. It's all on its way.") : on.includes("moodle") ? t("Tus materias, tareas y notas ya vienen en camino.", "Your courses, tasks and grades are on their way.") : source ? t("Así tus materias, tareas, notas y horario llegan solos.", "That way your courses, tasks, grades and timetable come in on their own.") : t("Así tus materias, tareas y notas llegan solas.", "That way your courses, tasks and grades come in on their own.")}
+          {both ? t("Listo. Todo viene en camino.", "Done. It's all on its way.") : had.includes("moodle") ? t("Moodle ya está. Falta tu portal, para tu horario y sus cambios.", "Moodle is ready. Your portal is missing, for your timetable and its changes.") : on.includes("moodle") ? t("Tus materias, tareas y notas ya vienen en camino.", "Your courses, tasks and grades are on their way.") : source ? t("Así tus materias, tareas, notas y horario llegan solos.", "That way your courses, tasks, grades and timetable come in on their own.") : t("Así tus materias, tareas y notas llegan solas.", "That way your courses, tasks and grades come in on their own.")}
         </p>
       </div>
       <Part icon={GraduationCap} tone="bg-peach text-peach-ink" name="Moodle" about={t("Materias, tareas, notas y entregas", "Courses, tasks, grades and submissions")} on={on.includes("moodle")} open={open === "moodle"} onOpen={() => setOpen("moodle")}>
@@ -43,7 +44,7 @@ export default function Connect({ onDone }: { onDone: () => void }) {
           <source.Form onDone={() => done("timetable")} />
         </Part>
       )}
-      {on.length ? <Button kind={both ? "primary" : "outline"} onClick={onDone} className={s.go}>{t("Abrir mi tablero", "Open my board")}</Button> : <p className={s.foot}><button type="button" onClick={onDone} className={cx("plain", s.link)}>{t("Ahora no", "Not now")}</button></p>}
+      {on.length > had.length ? <Button kind={both ? "primary" : "outline"} onClick={onDone} className={s.go}>{t("Abrir mi tablero", "Open my board")}</Button> : <p className={s.foot}><button type="button" onClick={onDone} className={cx("plain", s.link)}>{t("Ahora no", "Not now")}</button></p>}
     </div>
   );
 }

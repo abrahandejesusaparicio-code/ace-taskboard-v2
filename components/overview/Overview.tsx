@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { AlertTriangle, ArrowRight, BookOpen, ChevronRight, CircleHelp, Clock, FileClock, FlaskConical, FolderPlus, Leaf, LogIn, MessageSquareHeart, PlugZap, RefreshCw, RotateCcw, type LucideIcon } from "lucide-react";
+import { AlertTriangle, ArrowRight, BookOpen, CalendarDays, ChevronRight, CircleHelp, Clock, FileClock, FlaskConical, FolderPlus, Leaf, LogIn, MessageSquareHeart, PlugZap, RefreshCw, RotateCcw, X, type LucideIcon } from "lucide-react";
 import { ClassRow, CourseTile, outcomeLabel, WorkCard } from "@/components/app/parts";
 import { TopBar } from "@/components/app/Shell";
 import { useApp, type Course } from "@/components/app/state";
@@ -10,7 +10,7 @@ import { UpdateNotice } from "@/components/app/Update";
 import { AskName, useGreeting } from "@/components/app/You";
 import { StatusPill } from "@/components/app/words";
 import { Count, PointsMeter, Ring, ScaleBar } from "@/components/charts";
-import { Button, Card, cx, Empty, LinkButton, Stat, TONE, type Tone } from "@/components/ui";
+import { Button, Card, cx, Empty, IconButton, LinkButton, Stat, TONE, type Tone } from "@/components/ui";
 import { askToSignIn, useAccount } from "@/lib/account/account";
 import { outcomeOf, termAverage } from "@/lib/grades/average.ts";
 import { grade, headline, STATUS, termLabel } from "@/lib/grades/describe.ts";
@@ -41,6 +41,7 @@ export default function Overview() {
       <>
         <TopBar title={<Hello text={title} />} sub={longDate(now, lang)} />
         <AskName />
+      <InviteTimetable />
         <UpdateNotice />
         {(some || state === "ended") && <Attention />}
         {some ? (
@@ -58,6 +59,7 @@ export default function Overview() {
     <>
       <TopBar title={<Hello text={title} />} sub={`${longDate(now, lang)}${week ? t(`, semana\u00a0${week.week}\u00a0de\u00a0${week.of}`, `, week\u00a0${week.week}\u00a0of\u00a0${week.of}`) : ""}`} />
       <AskName />
+      <InviteTimetable />
       <UpdateNotice />
       <Attention />
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px] xl:items-start">
@@ -245,7 +247,7 @@ function TodayClasses() {
   const { now, classesOn } = useApp();
   const day = new Date(now);
   const classes = classesOn(day);
-  if (!classes.length) return <NoTimetable />;
+  if (!classes.length) return null;
   return (
     <Card>
       <div className="mb-2 flex items-baseline justify-between"><h2 className="text-base">{t("Clases de hoy", "Today's classes")}</h2><a href={href("calendar")} className="text-[13px] font-semibold text-soft underline-offset-4 hover:underline">{t("Calendario", "Calendar")}</a></div>
@@ -254,16 +256,23 @@ function TodayClasses() {
   );
 }
 
-/** Only for whoever has no classes at all and could have them come in on their own. */
-function NoTimetable() {
-  const { t } = usePrefs();
-  const { schedule, official } = useApp();
-  if (schedule.loading || schedule.entries.length || !official.source || !official.state || official.state.on) return null;
+/** Whoever came in before the timetable could come in on its own would never know. Until it's connected, or they say no. */
+function InviteTimetable() {
+  const { t, name, noTimetable, set } = usePrefs();
+  const { source, state } = useApp().official;
+  // One question at a time: what to call them goes first (AskName).
+  if (noTimetable || name == null || !source || !state || state.on || state.ended) return null;
   return (
-    <Card>
-      <h2 className="text-base">{t("Tu horario puede llegar solo", "Your timetable can come in on its own")}</h2>
-      <p className="mb-3.5 mt-1 text-[13px] leading-snug text-muted">{t("Conecta el portal del estudiante y te aviso si cambia un salón, un día o una hora.", "Connect the student portal and I'll tell you if a room, a day or a time changes.")}</p>
-      <LinkButton size="sm" kind="outline" icon={PlugZap} href={href("settings", "connections")}>{t("Conectar el portal", "Connect the portal")}</LinkButton>
+    <Card className="mb-5 flex animate-rise flex-wrap items-center gap-x-4 gap-y-3">
+      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-blue text-blue-ink"><CalendarDays className="h-5 w-5" strokeWidth={1.8} /></span>
+      <div className="min-w-0 flex-1 basis-48">
+        <h2 className="text-base leading-snug">{t("Tu horario puede llegar solo", "Your timetable can come in on its own")}</h2>
+        <p className="text-[13px] leading-snug text-muted">{t("Conecta el portal del estudiante y te aviso si cambia un salón, un día o una hora.", "Connect the student portal and I'll tell you if a room, a day or a time changes.")}</p>
+      </div>
+      <div className="flex items-center gap-2">
+        <LinkButton size="sm" kind="primary" icon={PlugZap} href={href("settings", "connections")}>{t("Conectar el portal", "Connect the portal")}</LinkButton>
+        <IconButton icon={X} label={t("Ahora no", "Not now")} onClick={() => set({ noTimetable: true })} />
+      </div>
     </Card>
   );
 }

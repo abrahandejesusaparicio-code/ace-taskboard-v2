@@ -15,7 +15,7 @@ import { usePrefs } from "@/lib/prefs";
 import { setDemo } from "@/lib/pulse/demoFlag.ts";
 import { href } from "@/lib/route";
 import { showUpdate, useUpdate } from "@/lib/update";
-import Connect from "./Connect";
+import Connect, { type Which } from "./Connect";
 import Form, { type Step } from "./Form";
 import Intro from "./Intro";
 import Name from "./Name";
@@ -52,9 +52,10 @@ function useLanded() {
   return landed;
 }
 
-/** After the account, `asks`: what to call them. Then `connects`: Moodle, and `onConnected` ends it. */
-export default function Login({ leaving, connects, asks, onConnected, onGone }: { leaving: boolean; connects: boolean; asks: boolean; onConnected: () => void; onGone: () => void }) {
+/** After the account, `asks`: what to call them. Then what is `missing` to fill the board, and `onConnected` ends it. */
+export default function Login({ leaving, missing, asks, onConnected, onGone }: { leaving: boolean; missing: Which[]; asks: boolean; onConnected: () => void; onGone: () => void }) {
   const { t, lang, set } = usePrefs();
+  const connects = missing.length > 0;
   const account = useAccount();
   const { newer, later } = useUpdate();
   const wide = useMedia(WIDE);
@@ -81,7 +82,7 @@ export default function Login({ leaving, connects, asks, onConnected, onGone }: 
     if (connecting === "alone") alone();
     else onConnected();
   };
-  /** An empty name is an answer too: nobody asks again. Without Moodle to connect it was the last step. */
+  /** An empty name is an answer too: nobody asks again. With nothing to connect it was the last step. */
   const named = (name: string) => {
     set({ name });
     if (!connects) connected();
@@ -167,7 +168,7 @@ export default function Login({ leaving, connects, asks, onConnected, onGone }: 
         </div>
         <button type="button" tabIndex={-1} aria-label={t("Volver", "Back")} className={cx("plain", s.veil)} onClick={down} />
         <section ref={sheet} aria-label={t("Tu cuenta", "Your account")} inert={moment !== "open" || (!wide && !raised)} onInput={() => setTyping(true)} onBlur={() => setTyping(false)} className={s.card}>
-          {connecting && asks ? <Name onDone={named} /> : connecting && connects ? <Connect onDone={connected} /> : <Form step={step} onStep={setStep} takes={takes !== false} onAlone={without} onExample={example} />}
+          {connecting && asks ? <Name onDone={named} /> : connecting && connects ? <Connect missing={missing} onDone={connected} /> : <Form step={step} onStep={setStep} takes={takes !== false} onAlone={without} onExample={example} />}
         </section>
       </div>
     </div>

@@ -15,6 +15,8 @@ interface Saved {
   lang?: Lang;
   /** What the app calls them. "" when they were asked and didn't want one; missing if nobody has asked. */
   name?: string;
+  /** They were invited to connect their timetable and said no. */
+  noTimetable?: boolean;
   /** How the board is ordered. */
   sort?: string;
   /** Columns or list. */

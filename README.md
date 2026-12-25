@@ -4,7 +4,7 @@
 
 <br><br>
 
-[![Versión](https://img.shields.io/badge/versi%C3%B3n-v2.2.0-2f6b4b?style=for-the-badge&labelColor=153626)](https://github.com/abrahandejesusaparicio-code/ace-taskboard-v2/releases/latest)
+[![Versión](https://img.shields.io/github/v/release/abrahandejesusaparicio-code/ace-taskboard-v2?style=for-the-badge&label=versi%C3%B3n&color=2f6b4b&labelColor=153626)](https://github.com/abrahandejesusaparicio-code/ace-taskboard-v2/releases/latest)
 [![Idiomas](https://img.shields.io/badge/idiomas-ES%20%7C%20EN-7fb491?style=for-the-badge&labelColor=153626)](#-english)
 [![Plataformas](https://img.shields.io/badge/plataformas-Linux%20%7C%20Android-58a374?style=for-the-badge&labelColor=153626)](#-instalación)
 
