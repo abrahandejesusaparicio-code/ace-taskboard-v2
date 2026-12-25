@@ -1,14 +1,15 @@
 -- NOT APPLIED. It lives outside migrations/ so that no command runs it on its own.
 --
--- Lets other people in, one by one. Whoever signs in for the first time waits until the board's owner
--- approves them in the app, and until then the database gives them nothing and takes nothing from them.
--- Each person only ever sees their own rows, as login.sql already had it.
+-- Lets other people in. Whoever signs in has a board of their own from the first moment, and each person
+-- only ever sees their own rows, as login.sql already had it. The board's owner can block someone in the
+-- app, and from then on the database gives them nothing and takes nothing from them.
 --
 -- 1. login.sql has to be run before. This says so, and changes nothing, if it wasn't.
--- 2. Run the whole file in Supabase's SQL editor. Running it twice is fine.
+-- 2. Run the whole file in Supabase's SQL editor. Running it twice is fine, and also over the
+--    first version of this file, where new people had to be approved: whoever was waiting comes in.
 -- 3. The table at the end says what each kind of visitor can reach. Only then open new accounts.
 --
--- No row is deleted or modified. The owner stays in, and any other account there is now waits.
+-- No row of any board is deleted or modified.
 
 begin;
 
@@ -21,20 +22,22 @@ begin
   if not ready then raise exception 'Primero hay que ejecutar login.sql. No se cambió nada.'; end if;
 end $$;
 
--- Who asked to come in, and what the owner said.
+-- Who there is, and whether they are blocked.
 create table if not exists private.people (
   user_id uuid primary key references auth.users (id) on delete cascade,
-  status text not null default 'waiting' check (status in ('waiting', 'in', 'blocked')),
+  status text not null default 'in' check (status in ('in', 'blocked')),
   asked_at timestamptz not null default now(),
   decided_at timestamptz
 );
 alter table private.people enable row level security;
 revoke all on private.people from public, anon, authenticated;
+-- The first version of this file had people waiting.
+alter table private.people alter column status set default 'in';
+alter table private.people drop constraint if exists people_status_check;
+update private.people set status = 'in' where status = 'waiting';
+alter table private.people add constraint people_status_check check (status in ('in', 'blocked'));
 
-insert into private.people (user_id, status, decided_at)
-select u.id, case when b.owner is null then 'waiting' else 'in' end, case when b.owner is null then null else now() end
-from auth.users u left join private.board b on b.owner = u.id
-on conflict (user_id) do nothing;
+insert into private.people (user_id) select id from auth.users on conflict (user_id) do nothing;
 
 create or replace function private.someone_new() returns trigger
 language plpgsql security definer set search_path = '' as
@@ -48,7 +51,7 @@ revoke all on function private.someone_new() from public, anon, authenticated;
 drop trigger if exists ace_someone_new on auth.users;
 create trigger ace_someone_new after insert on auth.users for each row execute function private.someone_new();
 
--- Whether who is asking was let in. Every rule below goes through here, so blocking works at once.
+-- Whether who is asking is in: they have an account, and it isn't blocked. Every rule below goes through here, so blocking works at once.
 create or replace function private.is_in() returns boolean
 language sql stable security definer set search_path = '' as
 $$ select exists (select 1 from private.people where user_id = (select auth.uid()) and status = 'in') $$;
@@ -100,9 +103,8 @@ create or replace function public.my_place() returns json
 language sql stable security definer set search_path = '' as
 $$
   select json_build_object(
-    'status', coalesce((select status from private.people where user_id = (select auth.uid())), 'waiting'),
-    'owner', exists (select 1 from private.board where owner = (select auth.uid())),
-    'waiting', case when exists (select 1 from private.board where owner = (select auth.uid())) then (select count(*) from private.people where status = 'waiting') else 0 end)
+    'status', coalesce((select status from private.people where user_id = (select auth.uid())), 'blocked'),
+    'owner', exists (select 1 from private.board where owner = (select auth.uid())))
 $$;
 
 create or replace function private.only_the_owner() returns void

@@ -70,7 +70,7 @@ function useEntries(): Entry[] {
     folders.on && !!folders.look && { id: "folders", icon: FolderTree, tone: "lavender", name: t("Carpetas de tareas", "Assignment folders"), now: !folders.look.root ? t("Sin elegir todavía", "Not chosen yet") : folders.options.paused ? t("En pausa", "Paused") : t("Se preparan solas", "They get ready on their own"), show: <Folders /> },
     { id: "grades", icon: Ruler, tone: "sage", name: t("Cómo se aprueba", "What it takes to pass"), now: t(`Pasas con ${grade(pulse.data.policy.passing)}`, `You pass with ${grade(pulse.data.policy.passing)}`), show: <Rules /> },
     (signed || (ALONE && !DEMO)) && { id: "account", icon: CircleUser, tone: "blue", name: t("Tu cuenta", "Your account"), now: account.state === "ended" ? t("Hay que entrar otra vez", "You have to sign in again") : signed ? (account.email ?? t("Sesión abierta", "Signed in")) : t("Sin cuenta, solo en este equipo", "No account, only on this device"), calls: account.state === "ended", show: <><Account /><Profile /><WhoSees /></> },
-    signed && !!place?.owner && { id: "people", icon: UsersRound, tone: "peach", name: t("Personas", "People"), now: place.waiting ? (place.waiting === 1 ? t("Alguien espera tu aprobación", "Someone is waiting for you") : t(`${place.waiting} personas esperan tu aprobación`, `${place.waiting} people are waiting for you`)) : t("Quién puede entrar", "Who can come in"), calls: place.waiting > 0, show: <People /> },
+    signed && !!place?.owner && { id: "people", icon: UsersRound, tone: "peach", name: t("Personas", "People"), now: t("Quién tiene cuenta aquí", "Who has an account here"), show: <People /> },
     { id: "data", icon: ShieldCheck, tone: "lavender", name: t("Guardar y borrar", "Save and delete"), now: t("Tu respaldo y el tablero", "Your backup and the board"), show: <><Data /><Board /></> },
     { id: "app", icon: CircleFadingArrowUp, tone: "peach", name: t("Esta app", "This app"), now: newer ? t(`Ya salió la ${newer.version}`, `${newer.version} is out`) : t(`Versión ${VERSION}`, `Version ${VERSION}`), calls: !!newer, show: <><About /><Sample /></> },
   ];
@@ -222,7 +222,7 @@ function WhoSees() {
     <Section icon={Eye} title={t("Quién ve qué", "Who sees what")}>
       <Row label={t("Tus notas y tus contraseñas", "Your grades and your passwords")} hint={t("Nadie más: no salen de este equipo. Las contraseñas van directo a Moodle y al portal.", "Nobody else: they don't leave this device. The passwords go straight to Moodle and the portal.")}>{null}</Row>
       <Row label={t("Tu tablero y tu horario", "Your board and your timetable")} hint={t("Solo tú, donde entres con tu cuenta. Quien lleva Ace Taskboard administra la base de datos y podría verlos.", "Only you, wherever you sign in. Whoever runs Ace Taskboard manages the database and could see them.")}>{null}</Row>
-      <Row label={t("Tu nombre y tu correo", "Your name and your email")} hint={t("Quien lleva Ace Taskboard, para saber a quién deja entrar.", "Whoever runs Ace Taskboard, to know who they are letting in.")}>{null}</Row>
+      <Row label={t("Tu nombre y tu correo", "Your name and your email")} hint={t("Quien lleva Ace Taskboard, para saber quién tiene cuenta.", "Whoever runs Ace Taskboard, to know who has an account.")}>{null}</Row>
     </Section>
   );
 }

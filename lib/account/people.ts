@@ -1,22 +1,19 @@
-// Who asked to come in, as the database tells it.
+// Who has an account on this board, as the database tells it.
 
 export interface Place {
-  status: "in" | "waiting" | "blocked";
-  /** The board's owner, who lets the others in. */
+  /** "blocked": the board's owner closed the door to this account. */
+  status: "in" | "blocked";
   owner: boolean;
-  /** How many are waiting. Only the owner is told. */
-  waiting: number;
-  /** The board has a door: without it there is nothing to approve or erase. */
+  /** The board has people.sql: without it there is nobody to block, nor an account to erase from here. */
   door: boolean;
 }
 
 /** null when it can't be known now. */
 export function readPlace(data: unknown, error: { code?: string } | null): Place | null {
-  // The board doesn't have people.sql: whoever has an account is in.
-  if (error) return error.code === "PGRST202" ? { status: "in", owner: false, waiting: 0, door: false } : null;
+  if (error) return error.code === "PGRST202" ? { status: "in", owner: false, door: false } : null;
   const said = data as Partial<Place> | null;
-  if (!said || !["in", "waiting", "blocked"].includes(said.status ?? "")) return null;
-  return { status: said.status!, owner: said.owner === true, waiting: Number(said.waiting) || 0, door: true };
+  if (said?.status !== "in" && said?.status !== "blocked") return null;
+  return { status: said.status, owner: said.owner === true, door: true };
 }
 
 export interface Person {
@@ -28,8 +25,8 @@ export interface Person {
   owner: boolean;
 }
 
-/** Those who wait first, then those inside, then the blocked ones. */
+/** The owner isn't in the list: there is nothing they can do with themselves. */
 export function sortPeople(people: Person[]) {
   const by = (status: Person["status"]) => people.filter((p) => p.status === status && !p.owner);
-  return { waiting: by("waiting").reverse(), inside: by("in"), blocked: by("blocked") };
+  return { inside: by("in"), blocked: by("blocked") };
 }

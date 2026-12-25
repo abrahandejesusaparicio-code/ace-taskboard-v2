@@ -1,6 +1,6 @@
 "use client";
 
-// Whether the board's owner let this account in (supabase/pending/people.sql). The database is who
+// Whether this account can come in (supabase/pending/people.sql): anyone can, unless the owner blocked it. The database is who
 // decides: here it's only known what to show. A board without that script takes whoever has an account.
 
 import { useEffect, useSyncExternalStore } from "react";
@@ -10,7 +10,6 @@ import { useAccount, whose } from "./account";
 import { readPlace, type Place } from "./people.ts";
 
 const KEY = "pulse.v1.place";
-const SOON = 15_000;
 const LATER = 10 * 60_000;
 
 let now: { id: string; place: Place } | null = null;
@@ -53,18 +52,17 @@ export const usePlace = () =>
     () => null,
   );
 
-/** Asks on coming in, on coming back to the app, and now and then: often while they wait at the door. */
+/** Asks on coming in, on coming back to the app, and now and then. */
 export function useAskPlace(onAnswer: () => void) {
   const { state, visit } = useAccount();
-  const out = usePlace()?.status;
   const at = state === "in" && CLOUD;
   useEffect(() => {
     if (!at) return;
     const ask = () => void askPlace().then(onAnswer, onAnswer);
     const seen = () => document.visibilityState === "visible" && ask();
     ask();
-    const timer = setInterval(seen, out && out !== "in" ? SOON : LATER);
+    const timer = setInterval(seen, LATER);
     document.addEventListener("visibilitychange", seen);
     return () => (clearInterval(timer), document.removeEventListener("visibilitychange", seen));
-  }, [at, visit, out, onAnswer]);
+  }, [at, visit, onAnswer]);
 }

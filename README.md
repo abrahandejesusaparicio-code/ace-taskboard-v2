@@ -113,7 +113,7 @@ Para llegar a la 2.2.0, instálala a mano encima de la que tienes. Tus notas, pl
 
 <img src="docs/computadora-materia.png" alt="Una materia en la computadora: puntos, plan de recuperación y evolución de la nota" width="56%" align="right">
 
-1. Entra con Google y espera a que aprueben tu cuenta, o toca **Usar sin cuenta**: así todo se queda en ese equipo.
+1. Entra con Google, o toca **Usar sin cuenta**: así todo se queda en ese equipo.
    La app te pregunta cómo quieres que te llame y si la prefieres clara u oscura.
 2. Conecta tu Moodle con tu ID y contraseña de ULatina. En la computadora, si ya usas
    [Burden Over](https://github.com/abrahandejesusaparicio-code/burden-over), la app aprovecha su sesión.
@@ -166,7 +166,7 @@ conexión a mitad de una entrega, la app le pregunta a Moodle qué recibió ante
 | **Archivos que solo tu usuario puede leer** | El token de Moodle y la sesión de tu cuenta, y la del portal del estudiante. |
 | **Cifrada en tu equipo, solo si lo pides** | La contraseña del portal, para volver a entrar cuando se cierre la sesión. Las de Moodle y de tu cuenta nunca se guardan. |
 
-- Quien lleva este Ace Taskboard administra la base de datos: aprueba las cuentas y podría ver lo que está en Supabase. Tus notas y tus contraseñas, no.
+- Quien lleva este Ace Taskboard administra la base de datos: ve quién tiene cuenta, puede bloquearla y podría ver lo que está en Supabase. Tus notas y tus contraseñas, no.
 - Puedes borrar tu cuenta con todo lo tuyo en **Ajustes → Tu cuenta**.
 - Sin anuncios, analíticas ni telemetría.
 - La conexión con el portal del estudiante solo lee tu horario: no toca tu matrícula ni tus pagos. No está en este código, así que una app que compiles tú funciona igual, pero sin ella.

@@ -16,11 +16,11 @@ import { usePrefs } from "@/lib/prefs";
 import { setDemo } from "@/lib/pulse/demoFlag.ts";
 import { href } from "@/lib/route";
 import { showUpdate, useUpdate } from "@/lib/update";
+import Blocked from "./Blocked";
 import Connect, { type Which } from "./Connect";
 import Form, { type Step } from "./Form";
 import Intro from "./Intro";
 import Name from "./Name";
-import Waiting from "./Waiting";
 import s from "./Login.module.css";
 
 const WIDE = "(min-width: 860px) and (min-height: 480px)";
@@ -54,8 +54,8 @@ function useLanded() {
   return landed;
 }
 
-/** `outside`: they have an account and weren't let in. After the account, `asks`: what to call them. Then what is `missing` to fill the board, and `onConnected` ends it. */
-export default function Login({ leaving, outside, missing, asks, onConnected, onGone }: { leaving: boolean; outside: "in" | "waiting" | "blocked" | null; missing: Which[]; asks: boolean; onConnected: () => void; onGone: () => void }) {
+/** `blocked`: they have an account and the owner closed the door to it. After the account, `asks`: what to call them. Then what is `missing` to fill the board, and `onConnected` ends it. */
+export default function Login({ leaving, blocked, missing, asks, onConnected, onGone }: { leaving: boolean; blocked: boolean; missing: Which[]; asks: boolean; onConnected: () => void; onGone: () => void }) {
   const { t, lang, set } = usePrefs();
   const connects = missing.length > 0;
   const account = useAccount();
@@ -93,7 +93,7 @@ export default function Login({ leaving, outside, missing, asks, onConnected, on
     if (!connects) connected();
   };
   const down = () => {
-    if (outside) return; // there is nothing behind to go back to
+    if (blocked) return; // there is nothing behind to go back to
     if (asked) askToSignIn(false);
     else if (connecting === "signed") (asks && set({ name: "" }), connected());
     else (setRaised(false), setConnecting(null));
@@ -103,8 +103,8 @@ export default function Login({ leaving, outside, missing, asks, onConnected, on
   useEffect(() => {
     if (account.state === "choose") (setStep("choose"), setRaised(true));
     if (account.state === "out") setConnecting((was) => (was === "signed" ? null : was)); // they went out from one of those steps
-    if (account.state === "in" && (connects || asks || outside)) (setConnecting("signed"), setRaised(true));
-  }, [account.state, connects, asks, outside]);
+    if (account.state === "in" && (connects || asks || blocked)) (setConnecting("signed"), setRaised(true));
+  }, [account.state, connects, asks, blocked]);
 
   // Where the logo is while the page is shut: in the middle, the size it rolled in at. Over the app, it
   // comes from its place in the menu and goes back to it, or to the middle if there is no menu.
@@ -175,7 +175,7 @@ export default function Login({ leaving, outside, missing, asks, onConnected, on
         </div>
         <button type="button" tabIndex={-1} aria-label={t("Volver", "Back")} className={cx("plain", s.veil)} onClick={down} />
         <section ref={sheet} aria-label={t("Tu cuenta", "Your account")} inert={moment !== "open" || (!wide && !raised)} onInput={() => setTyping(true)} onBlur={() => setTyping(false)} className={s.card}>
-          {outside ? <Waiting blocked={outside === "blocked"} onAlone={alone} /> : connecting && asks ? <Name onDone={named} /> : connecting && connects ? <Connect missing={missing} onDone={connected} /> : <Form step={step} onStep={setStep} takes={takes} google={google} onAlone={without} onExample={example} />}
+          {blocked ? <Blocked onAlone={alone} /> : connecting && asks ? <Name onDone={named} /> : connecting && connects ? <Connect missing={missing} onDone={connected} /> : <Form step={step} onStep={setStep} takes={takes} google={google} onAlone={without} onExample={example} />}
         </section>
       </div>
     </div>
