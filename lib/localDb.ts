@@ -71,13 +71,15 @@ function deviceBackend(key: string, seed: () => Record<string, Fields[]>): Backe
 
 // ── Realtime (polling the per-table versions) ─────────────────────────────────
 
-type Listener = { table: string; cb: () => void };
+/** As much of what the server says about a change as the app reads. Which row it was isn't known here. */
+type Change = { eventType: "*"; old: { id?: string } };
+type Listener = { table: string; cb: (change: Change) => void };
 const listeners = new Set<Listener>();
 let known: Record<string, number> | null = null;
 let timer: ReturnType<typeof setInterval> | null = null;
 
 function emit(table: string) {
-  setTimeout(() => listeners.forEach((l) => l.table === table && l.cb()), 0);
+  setTimeout(() => listeners.forEach((l) => l.table === table && l.cb({ eventType: "*", old: {} })), 0);
 }
 
 async function poll() {
@@ -103,7 +105,7 @@ class LocalChannel {
   constructor(polls: boolean) {
     this.polls = polls;
   }
-  on(_event: string, filter: { table: string }, cb: () => void) {
+  on(_event: string, filter: { table: string }, cb: Listener["cb"]) {
     this.own.push({ table: filter.table, cb });
     return this;
   }

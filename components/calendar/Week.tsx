@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useApp } from "@/components/app/state";
 import { Button, Card, cx, Dot, IconButton } from "@/components/ui";
@@ -11,14 +11,16 @@ import { formatTime } from "@/lib/scheduleTime";
 import { shortDate, weekday } from "@/lib/when.ts";
 import { useAgenda } from "./agenda";
 import DayPanel from "./DayPanel";
+import { ClassBars, MarksKey } from "./NextClasses";
 
 /** Seven days side by side; the chosen one opens below. */
-export default function Week() {
+export default function Week({ open }: { open: { day: string } | null }) {
   const { t, lang } = usePrefs();
   const { classesOn, colorOf, subjectOf } = useApp();
   const agenda = useAgenda();
   const now = today();
   const [picked, setPicked] = useState(() => toISODate(now));
+  useEffect(() => void (open && setPicked(open.day)), [open]);
   const day = parseISODate(picked)!;
   const monday = mondayOf(day);
   const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
@@ -72,8 +74,9 @@ export default function Week() {
                   {isToday && <span className="rounded-full bg-ink px-1.5 py-0.5 text-[10.5px] font-semibold leading-none text-canvas max-md:hidden">{t("Hoy", "Today")}</span>}
                 </span>
                 <span className={cx("mt-0.5 text-lg font-semibold leading-tight max-md:grid max-md:h-8 max-md:w-8 max-md:place-items-center max-md:rounded-full md:text-[22px]", isToday && "max-md:bg-ink max-md:text-canvas")}>{d.getDate()}</span>
-                {/* Phone: dots. Bigger screens: what and when. */}
-                <span aria-hidden className="mt-1.5 flex h-2 gap-1 md:hidden">{classes.length > 0 && <span className="h-1.5 w-1.5 rounded-full bg-muted/60" />}{due.length > 0 && <span className="h-1.5 w-1.5 rounded-full bg-peach-ink" />}</span>
+                {/* Phone: a bar for each class and a dot for each thing due. Bigger screens: what and when. */}
+                <ClassBars codes={[...new Set(classes.map((e) => e.course_code))]} className="mt-1.5 md:hidden" />
+                <span aria-hidden className="mt-1 flex h-1.5 gap-1 md:hidden">{due.slice(0, 3).map((w) => <span key={w.key} className="h-1.5 w-1.5 rounded-full" style={{ background: subjectOf(w)?.color ?? "rgb(var(--muted))" }} />)}</span>
                 <span className="mt-1.5 hidden w-full min-w-0 flex-col gap-0.5 text-[12.5px] leading-snug text-soft md:flex">
                   {classes.slice(0, 2).map((e) => <span key={e.id} className="flex min-w-0 items-center gap-1.5"><Dot color={colorOf(e.course_code)} className="!h-2 !w-2" /><span className="truncate">{formatTime(e.start_time)}</span></span>)}
                   {classes.length > 2 && <span className="text-muted">{t(`+${classes.length - 2} clases`, `+${classes.length - 2} classes`)}</span>}
@@ -84,6 +87,7 @@ export default function Week() {
             );
           })}
         </div>
+        <MarksKey />
       </div>
       <DayPanel key={picked} day={day} timeline className="animate-fade border-t border-line px-4 py-5 sm:px-6" />
     </Card>

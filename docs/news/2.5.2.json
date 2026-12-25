@@ -1,0 +1,12 @@
+{
+  "es": [
+    "El calendario muestra tus próximas clases, con su hora y su salón, en la semana y en el mes.",
+    "Si ya tengo tu próximo horario y falta la fecha, la escribes ahí mismo.",
+    "Sin cuenta, el tablero vuelve a ponerse al día solo después de guardar."
+  ],
+  "en": [
+    "The calendar shows your next classes, with their time and room, in the week and in the month.",
+    "If I already have your next timetable and only the date is missing, you write it right there.",
+    "Without an account, the board refreshes itself again after saving."
+  ]
+}

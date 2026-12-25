@@ -17,6 +17,7 @@ import { DAYS, type DayOfWeek, type ScheduleEntry } from "@/lib/scheduleTypes";
 import { formatDuration, formatTime, timeToMinutes } from "@/lib/scheduleTime";
 import { ago, shortDate, weekday } from "@/lib/when.ts";
 import DayTimeline, { hoursOf } from "./DayTimeline";
+import { StartsOn } from "./NextClasses";
 
 /** The usual week: which classes, when and where. */
 export default function Timetable() {
@@ -139,9 +140,6 @@ function Published({ record }: { record: OfficialRecord }) {
   /** Without Moodle's dates, the student can say when it starts, and change it. */
   const byHand = record.compared && !links.length;
   const loose = standing === "over" ? [] : unlinked(record, books, now);
-  const startOn = (day: string) => {
-    if (!day || parseISODate(day)) void schedule.changeRecord((r) => ({ ...r, from: day || null }));
-  };
   const link = (code: string, to: string) =>
     schedule.changeRecord((r) => {
       if (to === "apart") return { ...r, apart: [...r.apart, code] };
@@ -165,12 +163,7 @@ function Published({ record }: { record: OfficialRecord }) {
       {(standing === "next" || byHand) && (
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2.5 rounded-ctl bg-sunken px-3.5 py-3">
           <p className="min-w-0 flex-1 basis-56 text-[13px] leading-snug text-soft">{standing === "now" ? t("Moodle todavía no abre estas materias, así que salen en la semana desde el día que dijiste.", "Moodle hasn't opened these courses yet, so they show in the week from the day you said.") : starts ? t(`Sus clases empiezan a salir en la semana el ${shortDate(starts, lang)}.`, `Its classes start showing in the week on ${shortDate(starts, lang)}.`) : t("Moodle todavía no abre estas materias, así que no se sabe cuándo empiezan. Cuando las abra, salen solas en la semana.", "Moodle hasn't opened these courses yet, so it isn't known when they start. Once it does, they show up in the week on their own.")}</p>
-          {byHand && (
-            <label className="flex items-center gap-2.5 text-[13px] font-semibold">
-              {t("Empiezan el", "They start on")}
-              <input type="date" value={record.from ?? ""} min={toISODate(addDays(today(), -120))} onChange={(e) => startOn(e.target.value)} className="field !w-auto !py-1.5 text-sm" />
-            </label>
-          )}
+          {byHand && <StartsOn record={record} />}
         </div>
       )}
       {loose.length > 0 && links.length > 0 && (

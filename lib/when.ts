@@ -4,7 +4,7 @@ import type { Lang } from "./grades/describe.ts";
 import { daysBetween, parseISODate } from "./dateRange.ts";
 
 const locale = (lang: Lang) => (lang === "es" ? "es-PA" : "en-US");
-const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+export const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 const NBSP = "\u00a0";
 

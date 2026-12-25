@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { Plus } from "lucide-react";
 import { TopBar } from "@/components/app/Shell";
 import { useApp } from "@/components/app/state";
@@ -12,6 +13,7 @@ import { go } from "@/lib/route";
 import { longDate, monthShort } from "@/lib/when.ts";
 import { useAgenda } from "./agenda";
 import Month from "./Month";
+import NextClasses from "./NextClasses";
 import Timetable from "./Timetable";
 import Week from "./Week";
 
@@ -20,6 +22,8 @@ type Tab = "week" | "month" | "classes";
 export default function Calendar({ tab }: { tab: string | null }) {
   const { t, lang } = usePrefs();
   const { now, create } = useApp();
+  /** A day chosen from the row of classes. Each time is a new one, so the same day can be opened again. */
+  const [open, setOpen] = useState<{ day: string } | null>(null);
   const on: Tab = tab === "month" || tab === "classes" ? tab : "week";
   return (
     <>
@@ -34,8 +38,9 @@ export default function Calendar({ tab }: { tab: string | null }) {
         />
         {on !== "classes" && <Button kind="primary" icon={Plus} onClick={() => create()} aria-label={t("Nueva tarea", "New task")} className="max-sm:w-10 max-sm:!px-0"><span className="max-sm:hidden">{t("Nueva tarea", "New task")}</span></Button>}
       </div>
+      {on !== "classes" && <NextClasses onPick={(day) => setOpen({ day })} />}
       {on !== "classes" && <Upcoming />}
-      {on === "week" ? <Week /> : on === "month" ? <Month /> : <Timetable />}
+      {on === "week" ? <Week open={open} /> : on === "month" ? <Month open={open} /> : <Timetable />}
     </>
   );
 }

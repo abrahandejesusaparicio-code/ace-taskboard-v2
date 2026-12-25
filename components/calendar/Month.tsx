@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { DndContext, DragOverlay, PointerSensor, pointerWithin, TouchSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { Check, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { useApp, type CourseWork } from "@/components/app/state";
@@ -8,13 +8,15 @@ import { Button, Card, cx, IconButton } from "@/components/ui";
 import { useToast } from "@/components/ui/toast";
 import { addMonths, monthWeeks, parseISODate, sameDay, toISODate, today } from "@/lib/dateRange";
 import { usePrefs } from "@/lib/prefs";
+import { formatTime } from "@/lib/scheduleTime";
 import { isSettled } from "@/lib/pulse/work.ts";
 import { monthTitle, shortDate, weekday } from "@/lib/when.ts";
 import { useAgenda } from "./agenda";
 import DayPanel from "./DayPanel";
+import { ClassBars, MarksKey } from "./NextClasses";
 
 /** A whole month. Dragging a task to another day changes its date. */
-export default function Month() {
+export default function Month({ open }: { open: { day: string } | null }) {
   const { t, lang } = usePrefs();
   const { tasks, about } = useApp();
   const toast = useToast();
@@ -23,6 +25,12 @@ export default function Month() {
   const [month, setMonth] = useState(() => new Date(now.getFullYear(), now.getMonth(), 1));
   const [picked, setPicked] = useState(() => toISODate(now));
   const [moving, setMoving] = useState<CourseWork | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    const day = parseISODate(open.day)!;
+    setMonth(new Date(day.getFullYear(), day.getMonth(), 1));
+    setPicked(open.day);
+  }, [open]);
   const weeks = monthWeeks(month.getFullYear(), month.getMonth());
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }));
 
@@ -57,6 +65,7 @@ export default function Month() {
           <div className="grid grid-cols-7 overflow-hidden rounded-[16px] border border-line bg-line [gap:1px]">
             {weeks.flat().map((d) => <Cell key={toISODate(d)} day={d} month={month} list={agenda.on(d)} on={picked === toISODate(d)} isToday={sameDay(d, now)} onPick={() => setPicked(toISODate(d))} />)}
           </div>
+          <MarksKey />
           <p className="mt-3 text-[12.5px] text-muted max-md:hidden">{t("Arrastra una tarea a otro día para cambiar su fecha.", "Drag a task to another day to change its date.")}</p>
         </Card>
         <div className="space-y-5">
@@ -78,17 +87,23 @@ function Cell({ day, month, list, on, isToday, onPick }: { day: Date; month: Dat
   const classes = [...new Map(classesOn(day).map((e) => [e.course_code, e])).values()];
   const open = list.filter((w) => !isSettled(w));
   const max = list.length > 3 ? 2 : 3;
+  // What is due goes first; the classes take the lines that are left, and those that don't fit stay as dots.
+  const lines = Math.max(0, 3 - list.length);
+  const written = classes.length > lines ? classes.slice(0, Math.max(0, lines - 1)) : classes;
+  const rest = classes.slice(written.length);
   return (
     <div ref={setNodeRef} onClick={onPick} className={cx("group relative flex min-h-[58px] min-w-0 cursor-pointer flex-col bg-surface p-1 transition-colors md:min-h-[116px] md:p-1.5", !inside && "bg-canvas", isOver && "!bg-blue", on && "ring-2 ring-inset ring-ink/60")}>
       <div className="flex items-center gap-1 max-md:justify-center">
-        <button type="button" aria-pressed={on} aria-label={`${weekday(day, lang)} ${day.getDate()}: ${t(`${open.length} entregas`, `${open.length} due`)}`} onClick={(e) => (e.stopPropagation(), onPick())} className={cx("grid h-7 w-7 place-items-center rounded-full text-[13px] font-semibold", isToday ? "bg-ink text-canvas" : inside ? "text-ink" : "text-muted")}>{day.getDate()}</button>
-        <span aria-hidden className="flex gap-0.5 max-md:hidden">{classes.slice(0, 4).map((e) => <span key={e.id} title={e.course_name} className="h-1.5 w-1.5 rounded-full" style={{ background: colorOf(e.course_code) }} />)}</span>
+        <button type="button" aria-pressed={on} aria-label={`${weekday(day, lang)} ${day.getDate()}: ${t(`${classes.length} clases, ${open.length} entregas`, `${classes.length} classes, ${open.length} due`)}`} onClick={(e) => (e.stopPropagation(), onPick())} className={cx("grid h-7 w-7 place-items-center rounded-full text-[13px] font-semibold", isToday ? "bg-ink text-canvas" : inside ? "text-ink" : "text-muted")}>{day.getDate()}</button>
+        <span aria-hidden className="flex gap-0.5 max-md:hidden">{rest.slice(0, 4).map((e) => <span key={e.id} title={e.course_name} className="h-1.5 w-1.5 rounded-full" style={{ background: colorOf(e.course_code) }} />)}</span>
         <button type="button" aria-label={t(`Agregar una tarea el ${day.getDate()}`, `Add a task on the ${day.getDate()}`)} onClick={(e) => (e.stopPropagation(), create({ due_date: iso }))} className="ml-auto grid h-7 w-7 place-items-center rounded-full text-muted opacity-0 hover:bg-sunken hover:text-ink focus-visible:opacity-100 group-hover:opacity-100 max-md:hidden"><Plus className="h-4 w-4" /></button>
       </div>
+      <ClassBars codes={classes.map((e) => e.course_code)} className="mt-1 md:hidden" />
       <span aria-hidden className="mt-1 flex justify-center gap-1 md:hidden">{open.slice(0, 3).map((w) => <Mark key={w.key} work={w} />)}</span>
       <ul className="mt-1 hidden space-y-1 md:block">
         {list.slice(0, max).map((w) => <li key={w.key}><Chip work={w} roomy={list.length < 3} /></li>)}
         {list.length > max && <li><button type="button" onClick={(e) => (e.stopPropagation(), onPick())} className="plain px-1.5 text-[12px] font-semibold text-soft hover:underline">{t(`${list.length - max} más`, `${list.length - max} more`)}</button></li>}
+        {written.map((e) => <li key={e.id} title={`${e.course_name}, ${formatTime(e.start_time)}`} className="flex min-w-0 items-center gap-1.5 px-1 text-[12px] leading-[1.35] text-soft"><span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: colorOf(e.course_code) }} /><span className="truncate">{e.course_name}</span></li>)}
       </ul>
     </div>
   );
