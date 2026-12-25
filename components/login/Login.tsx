@@ -145,7 +145,7 @@ export default function Login({ leaving, connects, onConnected, onGone }: { leav
         <div className={s.welcome} inert={over || moment !== "open"}>
           <header className={s.top}>
             <span ref={home} className={s.home}><svg viewBox="0 0 512 512" className={s.a} aria-hidden><path d={LOGO} fill="#fff" /></svg></span>
-            <span className={cx(s.name, s.rise)}>Ace Taskboard</span>
+            <span className={cx(s.name, s.rise, newer && !later && s.brief)}>Ace Taskboard</span>
             {newer && !later && <button type="button" onClick={showUpdate} className={cx(s.quiet, s.fresh)}>{t("Actualizar", "Update")}</button>}
             <button type="button" lang={lang === "es" ? "en" : "es"} onClick={() => set({ lang: lang === "es" ? "en" : "es" })} className={cx(s.quiet, s.rise)}>{lang === "es" ? "English" : "Español"}</button>
           </header>

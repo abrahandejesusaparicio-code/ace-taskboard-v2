@@ -121,6 +121,8 @@
 .top .quiet { margin-right: -10px; }
 /* A new version: here too, in case what is wrong is this page. */
 .top .fresh { height: 34px; margin-right: 2px; background: rgb(255 255 255 / 0.16); color: #fff; }
+/* Next to that button, a narrow phone has no room for the name: the logo is enough. */
+@media (max-width: 380px) { .brief { font-size: 0; } }
 .welcome :focus-visible { outline-color: #fff; }
 
 /* The page behind the form gets dark, and touching it takes the form down. */

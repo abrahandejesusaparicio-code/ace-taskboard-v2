@@ -45,11 +45,11 @@ export function book(
   let id = 1000;
   const push = (it: FakeItem, categoryid: number, equal: number) => {
     id++;
-    const module = it.module ?? "assign";
+    const kind = it.module ?? "assign";
     const graded = it.grade != null;
     raw.push({
-      id, itemname: it.name ?? `Actividad ${id}`, itemtype: module === "manual" ? "manual" : "mod", itemmodule: module === "manual" ? null : module,
-      iteminstance: id, categoryid, cmid: module === "manual" ? null : id,
+      id, itemname: it.name ?? `Actividad ${id}`, itemtype: kind === "manual" ? "manual" : "mod", itemmodule: kind === "manual" ? null : kind,
+      iteminstance: id, categoryid, cmid: kind === "manual" ? null : id,
       weightraw: it.weight ?? (it.status === "dropped" || it.status === "excluded" ? 0 : graded ? equal : opts.hidden && categoryid === 1 ? undefined : 0),
       status: it.status ?? (graded || (opts.hidden && categoryid === 1) ? undefined : it.weight ? undefined : "novalue"),
       graderaw: it.grade ?? null, gradedategraded: graded ? Math.floor(inDays(-10) / 1000) : null,

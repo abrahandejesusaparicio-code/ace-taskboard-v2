@@ -77,7 +77,7 @@ export interface Assignment {
   readAt: number;
 }
 
-type Loose = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Loose = any;
 const ms = (unix?: number | null) => (unix ? unix * 1000 : null);
 const html = (s: unknown) => (typeof s === "string" && s.trim() ? s : null);
 /** A big picture pasted inside the text would fill what the device lets the app keep. It is still in Moodle. */

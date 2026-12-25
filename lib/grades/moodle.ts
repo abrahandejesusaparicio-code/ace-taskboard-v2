@@ -106,13 +106,13 @@ export function toGradebook(course: RawCourse, raw: RawGradeItem[], activities: 
       const max = num(r.grademax) ?? 100;
       const cmid = num(r.cmid);
       const act = cmid == null ? undefined : activities.get(cmid);
-      const module = r.itemtype === "manual" ? "manual" : (r.itemmodule ?? "other");
+      const kind = r.itemtype === "manual" ? "manual" : (r.itemmodule ?? "other");
       const hidden = Boolean(r.gradeishidden || r.gradehiddenbydate);
       const value = num(r.graderaw);
       return {
         id: String(r.id),
         name: prettyTitle(decode(r.itemname ?? "")) || "Sin nombre",
-        module,
+        module: kind,
         instance: num(r.iteminstance),
         cmid,
         categoryId: parent(r.categoryid),
@@ -128,9 +128,9 @@ export function toGradebook(course: RawCourse, raw: RawGradeItem[], activities: 
         dueAt: act?.dueAt ?? null,
         closesAt: act?.closesAt ?? null,
         submitted: act?.submitted ?? null,
-        online: act?.online ?? (module === "assign" || module === "quiz"),
+        online: act?.online ?? (kind === "assign" || kind === "quiz"),
         attempts: act?.attempts ?? null,
-        url: cmid == null ? null : `${SITE}/mod/${module}/view.php?id=${cmid}`,
+        url: cmid == null ? null : `${SITE}/mod/${kind}/view.php?id=${cmid}`,
       };
     });
 

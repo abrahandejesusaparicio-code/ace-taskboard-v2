@@ -53,7 +53,7 @@ const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "obj
 
 const text = (...v: unknown[]) => v.every((x) => typeof x === "string");
 const number = (...v: unknown[]) => v.every((x) => typeof x === "number" && Number.isFinite(x));
-type Loose = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Loose = Record<string, any>;
 const each = (list: unknown, ok: (x: Loose) => boolean) => Array.isArray(list) && list.every((x) => isObject(x) && ok(x));
 
 const file = (f: Loose) => text(f.name, f.url);

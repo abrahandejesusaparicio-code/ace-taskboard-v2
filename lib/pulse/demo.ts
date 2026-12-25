@@ -132,14 +132,14 @@ function toBook(c: CourseSpec, now: number): Gradebook {
     const id = `${c.id}${k}`;
     for (const i of list) {
       n++;
-      const module = i.module ?? "assign";
+      const kind = i.module ?? "assign";
       const due = i.due == null ? null : dueAt(now, i.due);
       items.push({
-        id: `${c.id}-${n}`, name: i.name, module, instance: null, cmid: module === "manual" ? null : c.id * 100 + n, categoryId: id,
+        id: `${c.id}-${n}`, name: i.name, module: kind, instance: null, cmid: kind === "manual" ? null : c.id * 100 + n, categoryId: id,
         min: 0, max: i.max ?? 100, raw: i.g ?? null, score: i.g ?? null,
         weight: null, weightStatus: null, hidden: false,
         gradedAt: i.g != null ? now - (i.ago ?? 1) * DAY : null, opensAt: null, dueAt: due, closesAt: i.closes == null ? null : dueAt(now, i.closes),
-        submitted: i.g != null || i.submitted === true, online: module !== "forum",
+        submitted: i.g != null || i.submitted === true, online: kind !== "forum",
         attempts: i.tries ? { allowed: i.tries[0], used: i.tries[1], method: "highest" } : null, url: null,
       });
     }
