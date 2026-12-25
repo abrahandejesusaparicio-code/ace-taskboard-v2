@@ -41,7 +41,7 @@ export async function askPermission(sample: string): Promise<Permission> {
   return "granted";
 }
 
-/** On Android the watcher needs permission too. It's asked once Moodle is connected, which is when there is something to tell. */
+/** On Android the watcher needs permission too. It's asked once Moodle or the timetable is connected, which is when there is something to tell. */
 export function askOnPhone() {
   if (!DEMO) window.AceNotices?.ask?.();
 }

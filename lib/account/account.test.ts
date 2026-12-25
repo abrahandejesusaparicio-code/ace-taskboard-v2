@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { isOffline } from "../offline.ts";
-import { NO_SESSION, NOT_RENEWED, onlySignedIn, passes } from "./guard.ts";
+import { atHand, NO_SESSION, NOT_RENEWED, onlySignedIn, passes } from "./guard.ts";
 import { authText, isUnreachable, looksLikeEmail, readCode } from "./words.ts";
 
 const es = (a: string) => a;
@@ -119,4 +119,28 @@ test("the email's code or its whole link", () => {
 test("an email with a slip is caught before asking", () => {
   assert.equal(looksLikeEmail(" ana@example.com "), true);
   for (const wrong of ["ana", "ana@", "ana@example", "ana perez@example.com", ""]) assert.equal(looksLikeEmail(wrong), false, wrong);
+});
+
+test("the session is at hand while it's good, and near its end the file is read again", async () => {
+  let now = 1_000_000_000_000;
+  let read = 0;
+  const lasts = (minutes: number, who: string) => JSON.stringify({ who, expires_at: now / 1000 + minutes * 60 });
+  let file: string | null = lasts(60, "first");
+  const disk = atHand({ read: async () => (read++, file), write: async (text) => void (file = text) }, () => now);
+  for (let i = 0; i < 5; i++) assert.match((await disk.read())!, /first/);
+  assert.equal(read, 1);
+  // Another window renewed it: at the end of its hour this one takes that, not its own old one.
+  now += 58.5 * 60_000;
+  file = lasts(60, "renewed elsewhere");
+  assert.match((await disk.read())!, /elsewhere/);
+  assert.equal(read, 2);
+  await disk.write(lasts(60, "mine"));
+  assert.match((await disk.read())!, /mine/);
+  assert.equal(read, 2);
+  await disk.write(null);
+  assert.equal(await disk.read(), null);
+  file = "not a session";
+  assert.equal(await disk.read(), "not a session");
+  assert.equal(await disk.read(), "not a session");
+  assert.equal(read, 5, "what can't be understood is never kept");
 });

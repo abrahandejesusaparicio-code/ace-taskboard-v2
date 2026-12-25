@@ -57,6 +57,7 @@ const ENGLISH: [string, string][] = [
   ["Moodle no aceptó el archivo (respuesta {}).", "Moodle didn't take the file (answer {})."],
   // new versions of the app
   ["No se pudo buscar una versión nueva. Revisa tu conexión.", "Looking for a new version didn't work. Check your connection."],
+  ["Tu horario se leyó, pero no se pudo guardar en tu tablero. Se intenta otra vez en unos minutos.", "Your timetable was read, but it couldn't be saved on your board. It tries again in a few minutes."],
   ["Esta copia de la app no se actualiza sola.", "This copy of the app doesn't update itself."],
   ["No se encontraron las versiones publicadas.", "The published versions weren't found."],
   ["Esa versión no lleva la firma de esta app, así que no se instala.", "That version isn't signed as this app, so it won't be installed."],

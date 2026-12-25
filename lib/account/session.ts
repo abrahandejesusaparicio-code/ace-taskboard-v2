@@ -4,6 +4,7 @@
 // (src-tauri/src/session.rs); on the website, the browser's own storage. The password is never kept.
 
 import { invoke, IS_APP } from "../native";
+import { atHand } from "./guard.ts";
 
 export const SESSION = "pulse.v1.session";
 
@@ -19,7 +20,7 @@ const browser = {
   read: async () => window.localStorage.getItem(SESSION),
   write: async (text: string | null) => (text == null ? window.localStorage.removeItem(SESSION) : window.localStorage.setItem(SESSION, text)),
 };
-const place = IS_APP ? file : browser;
+const place = IS_APP ? atHand(file) : browser;
 
 /** What the library asks for. It has other keys too, for ways of signing in that aren't used here. */
 export const sessionDisk = {

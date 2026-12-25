@@ -223,3 +223,27 @@ test("two devices of one student add the same rows, and two students never do", 
   assert.ok(ids("ana").every((id) => /^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-a[0-9a-f]{3}-[0-9a-f]{12}$/.test(id)));
   assert.equal(new Set([...ids("ana"), ...ids("beto")]).size, 2 * new Set(ids("ana")).size);
 });
+
+test("cut at any point, no class is missing, and the next look ends the same as if it hadn't been", () => {
+  const pdf = mine({ id: "pdf", course_code: "OLD-1", course_name: "Lógica", is_custom: false });
+  const start: Board = { ...empty, whose: "ana", entries: [pdf, mine()] };
+  const autumn = go(start, OLD, at("2026-10-01")).board;
+  const moved = [{ ...OLD[0], classroom: "C-9" }, OLD[1], OLD[2], c("ING-9", "Inglés", "saturday", "08:00", "09:40")];
+  const cases: [string, Board, OfficialClass[], string][] = [["the first time", start, OLD, "2026-10-01"], ["a change", autumn, moved, "2026-10-08"], ["another term", autumn, NEW, "2026-12-28"]];
+  const seen = (b: Board) => ({ entries: b.entries.map(({ created_at: _, updated_at: __, ...e }) => e).sort((x, y) => x.id.localeCompare(y.id)), classes: b.record!.classes.map((x) => x.id), past: b.record!.past.map((p) => p.classes.map((x) => x.code)), told: b.record!.changes.map((x) => x.kind + x.code) });
+  for (const [what, board, classes, day] of cases) {
+    const whole = go(board, classes, at(day));
+    const there = (b: Board) => b.entries.map((e) => e.course_code);
+    for (let step = 0; step <= whole.steps.entries.add.length; step++) {
+      // Only some of the new rows arrived. Then all of them, and the record, but nothing was erased.
+      const some = { ...whole.steps, record: board.record!, entries: { add: whole.steps.entries.add.slice(0, step), change: [], remove: [] }, courses: { add: [], change: [], remove: [] } };
+      const cut = { ...after(board, some), record: board.record };
+      for (const code of there(board)) assert.ok(there(cut).includes(code), `${what}: ${code} is still there`);
+      assert.deepEqual(seen(go(cut, classes, at(day) + 5 * 60_000).board), seen(whole.board), `${what}, cut after ${step}`);
+    }
+    const unerased = after(board, { ...whole.steps, entries: { ...whole.steps.entries, remove: [] } });
+    const stamped = { ...unerased, entries: unerased.entries.map((e) => ({ ...e, created_at: new Date(at(day)).toISOString() })) };
+    assert.equal(go(stamped, classes, at(day) + HOUR / 2).steps.entries.remove.length, 0, "another device may be at it");
+    assert.deepEqual(seen(go(stamped, classes, at(day) + 2 * HOUR).board).entries, seen(whole.board).entries, `${what}, nothing erased`);
+  }
+});

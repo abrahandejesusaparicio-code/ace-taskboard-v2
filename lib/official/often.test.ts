@@ -41,3 +41,8 @@ test("every change can be said in both languages", () => {
   assert.equal(sayChange(change({ kind: "when", from: "monday 08:00-09:40", to: "tuesday 10:00-11:40" }), "es").detail, "Ahora martes, 10:00 AM – 11:40 AM. Antes lunes, 8:00 AM – 9:40 AM");
   assert.equal(sayChange(change({ to: "" }), "es").detail, "sin decir, antes I-04 · jueves, 3:15 PM");
 });
+
+test("when only saving it failed, it's tried again in minutes, but not for ever", () => {
+  const due = (failures: number, minutes: number, kind = "board") => dueToLook({ every: 120, tried: NOW - minutes * 60_000, failures, trouble: { kind, message: "" } }, NOW);
+  assert.deepEqual([due(1, 4), due(1, 5), due(3, 5), due(4, 5), due(1, 5, "down")], [false, true, true, false, false]);
+});

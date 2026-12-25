@@ -38,13 +38,11 @@ flowchart TB
         T1["High, medium, and low priority<br/>Drag-and-drop board plus list view"]
         T2["Subjects, colors, due dates, and times<br/>Color-coding the chaos is still progress"]
         T3["Completion and deletion with undo<br/>A tiny time machine for bad clicks"]
-        T4["PDF task import with Claude<br/>Review extracted tasks before importing"]
-        T5["Enrollment PDF extraction<br/>Student profile, courses, and class meetings"]
+        T5["Official timetable<br/>Classes arrive on their own, and a changed room gets announced"]
         T6["Week, month, and day calendar views<br/>Deadlines now available in several shapes"]
         T7["Timetable and class reminders<br/>Your calendar has entered the group chat"]
         T0 --> T1 --> T2
         T0 --> T3
-        T4 --> T0
         T5 --> T6 --> T7
         T2 --> T6
     end
@@ -230,7 +228,7 @@ flowchart TB
     classDef milestone fill:#ccfbf1,stroke:#0f766e,color:#134e4a,stroke-width:3px;
 
     class ACE,NOW title;
-    class F0,F1,F2,F3,F4,F5,F6,F7,F8,F9,T0,T1,T2,T3,T4,T5,T6,T7,G0,G1,G2,G3,G4,G5,G6,G7,G8,G9,G10,G11,U0,U1,U2,U3,U4,U5,U6,U7,U8,U9,U10,A0,A1,A2,A3,A4,A5,A6,A7,A8,A9,A10,N0,N1,N2,N3,N4,N5,N6,N7,N8 exists;
+    class F0,F1,F2,F3,F4,F5,F6,F7,F8,F9,T0,T1,T2,T3,T5,T6,T7,G0,G1,G2,G3,G4,G5,G6,G7,G8,G9,G10,G11,U0,U1,U2,U3,U4,U5,U6,U7,U8,U9,U10,A0,A1,A2,A3,A4,A5,A6,A7,A8,A9,A10,N0,N1,N2,N3,N4,N5,N6,N7,N8 exists;
     class R0,R1,R2,R4,R5,R6,R7,R8,M0,M1,M2,M3,M4,M5,M6,M8,V0,V1,V2,V3,V4 next;
     class I0,I1,I2,I3,I4,I5,I6,I7 idea;
     class R3,M7,V5,I8 gate;

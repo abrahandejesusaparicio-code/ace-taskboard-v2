@@ -158,8 +158,8 @@ export function useSchedule(onFail: (message: string) => void) {
 
   /**
    * Puts on the board what the university answered. It compares with what is stored now, because another
-   * device may have done it already. The record goes last: if something fails halfway, the next look
-   * finds the same differences and finishes. null: the answer says nothing to go by.
+   * device may have done it already. What is new goes first and what is over is erased last, with the
+   * record in between: cut at any point, no class is missing and the next look finishes. null: the answer says nothing to go by.
    */
   const applyOfficial = useCallback(
     (reading: OfficialReading, books: Gradebook[]): Promise<ClassChange[] | null> =>
@@ -177,20 +177,20 @@ export function useSchedule(onFail: (message: string) => void) {
             if (bad) throw new Error(bad.message);
           };
           await does([
-            ...entries.remove.map((id) => supabase.from("schedule_entries").delete().eq("id", id)),
-            ...entries.change.map(({ id, patch }) => supabase.from("schedule_entries").update(patch).eq("id", id)),
-            ...courses.remove.map((code) => supabase.from("courses").delete().eq("code", code)),
-            ...courses.change.map(({ code, patch }) => supabase.from("courses").update(patch).eq("code", code)),
-          ]);
-          await does([
             ...entries.add.map((row) => supabase.from("schedule_entries").insert(row)),
             ...courses.add.map((row) => supabase.from("courses").insert(row)),
+            ...entries.change.map(({ id, patch }) => supabase.from("schedule_entries").update(patch).eq("id", id)),
+            ...courses.change.map(({ code, patch }) => supabase.from("courses").update(patch).eq("code", code)),
           ]);
           const said = (r: OfficialRecord | null) => JSON.stringify({ ...r, readAt: 0 });
           if (!was || said(was) !== said(steps.record) || steps.record.readAt - was.readAt > SAID_AGAIN) {
             const error = await keepRecord(now.profile, steps.record);
             if (error) throw new Error(error.message);
           }
+          await does([
+            ...entries.remove.map((id) => supabase.from("schedule_entries").delete().eq("id", id)),
+            ...courses.remove.map((code) => supabase.from("courses").delete().eq("code", code)),
+          ]);
           return steps.news;
         } finally {
           suppressUntil.current = 0;

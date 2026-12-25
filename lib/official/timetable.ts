@@ -190,6 +190,19 @@ export interface Board {
   whose: string;
 }
 
+/** Rows to put on the board. One that is already there with that id is this very class, from a time that was cut halfway or from another device: it's only brought up to date. */
+function rows(wanted: EntryRow[], entries: ScheduleEntry[]): Pick<Steps["entries"], "add" | "change"> {
+  const there = new Map(entries.map((e) => [e.id, e]));
+  return {
+    add: wanted.filter((row) => !there.has(row.id)),
+    change: wanted.flatMap((row) => {
+      const old = there.get(row.id);
+      const patch = old ? Object.fromEntries(Object.entries(row).filter(([k, v]) => old[k as keyof EntryRow] !== v)) : {};
+      return Object.keys(patch).length ? [{ id: row.id, patch }] : [];
+    }),
+  };
+}
+
 const rowOf = (c: OfficialClass, id: string, position: number): EntryRow => ({
   id, course_code: c.code, course_name: c.name, professor: c.professor, classroom: c.classroom || NO_ROOM, day: c.day, start_time: c.start, end_time: c.end,
   course_group: c.group, modality: c.modality, position, is_custom: false,
@@ -210,12 +223,14 @@ export function take(board: Board, reading: OfficialReading, books: Book[], now:
 /** The first timetable, or another term's. What was there is put away. */
 function begin({ record: was, entries, courses, whose }: Board, fresh: OfficialClass[], books: Book[], now: number): Steps {
   const old = entries.filter((e) => !e.is_custom);
-  const before: OfficialClass[] = was ? was.classes : old.map((e) => ({ code: e.course_code, name: e.course_name, group: e.course_group, day: e.day, start: e.start_time, end: e.end_time, classroom: e.classroom === NO_ROOM ? "" : e.classroom, professor: e.professor, modality: e.modality, status: "" }));
+  const taken = new Set(entries.filter((e) => e.is_custom).map((e) => e.id));
+  const kept: Kept[] = order(fresh).map((c) => ({ ...c, id: idFor(whose, c, taken) }));
+  const again = new Set(kept.map((c) => c.id));
+  const left = old.filter((e) => !again.has(e.id));
+  const before: OfficialClass[] = was ? was.classes : left.map((e) => ({ code: e.course_code, name: e.course_name, group: e.course_group, day: e.day, start: e.start_time, end: e.end_time, classroom: e.classroom === NO_ROOM ? "" : e.classroom, professor: e.professor, modality: e.modality, status: "" }));
   const of = Object.values(was?.links ?? (before.length ? linkCourses(before, books, { now }).links : {}));
   const last = of.sort((a, b) => (b.endsAt ?? 0) - (a.endsAt ?? 0))[0];
   const past = before.length ? [{ term: last?.term ?? null, startsAt: last?.startsAt ?? null, endsAt: last?.endsAt ?? null, until: now, classes: before.map(bare) }, ...(was?.past ?? [])].slice(0, TERMS) : (was?.past ?? []);
-  const taken = new Set(entries.map((e) => e.id));
-  const kept: Kept[] = order(fresh).map((c) => ({ ...c, id: idFor(whose, c, taken) }));
   const rev = (was?.rev ?? 0) + 1;
   const news: ClassChange[] = was ? [{ id: hex(`${rev}|term`), at: now, kind: "term", code: "", name: "", entry: null, day: null, start: null, from: last?.term ?? "", to: String(codesOf(kept).length) }] : [];
   const record = relink({ kind: "official", version: 1, rev, readAt: now, classes: kept, links: {}, apart: [], compared: false, from: null, changes: [...news, ...(was?.changes ?? [])].slice(0, CHANGES), past }, books, now);
@@ -225,7 +240,7 @@ function begin({ record: was, entries, courses, whose }: Board, fresh: OfficialC
   const there = new Map(courses.map((c) => [c.code, c]));
   return {
     record, news,
-    entries: { add: kept.map((c, i) => rowOf(c, c.id, i)), change: [], remove: old.map((e) => e.id) },
+    entries: { ...rows(kept.map((c, i) => rowOf(c, c.id, i)), old), remove: left.map((e) => e.id) },
     courses: {
       add: codes.filter((c) => !there.has(c.code)).map((c) => ({ id: uuid(`${whose}|course|${c.code}`), ...courseRowOf(c, codes.indexOf(c)) })),
       change: codes.filter((c) => there.has(c.code)).map((c) => ({ code: c.code, patch: courseRowOf(c, codes.indexOf(c)) })),
@@ -290,8 +305,8 @@ function compare({ entries, courses, whose }: Board, was: OfficialRecord, fresh:
       }
     } else kept.push(whole ? { ...a, missing: a.missing ?? now } : a);
   }
-  const taken = new Set([...here, ...was.classes.map((c) => c.id)]);
-  const add = added.map((c) => {
+  const taken = new Set([...entries.filter((e) => e.is_custom), ...was.classes].map((e) => e.id));
+  const arrived = added.map((c) => {
     const id = idFor(whose, c, taken);
     kept.push({ ...c, id });
     told("added", c, id, "", whenText(c));
@@ -299,7 +314,11 @@ function compare({ entries, courses, whose }: Board, was: OfficialRecord, fresh:
   });
 
   const classes = order(kept);
-  add.forEach((row) => (row.position = classes.findIndex((c) => c.id === row.id)));
+  arrived.forEach((row) => (row.position = classes.findIndex((c) => c.id === row.id)));
+  const { add, change: finished } = rows(arrived, entries);
+  // Rows put away or taken out by a look that didn't get to erase them. A recent one may be another device's, still at it.
+  const known = new Set([...was.classes, ...classes].map((c) => c.id));
+  for (const e of entries) if (!e.is_custom && !known.has(e.id) && now - Date.parse(e.created_at) > SURE) remove.push(e.id);
   // The list of subjects follows, but only in what the university changed.
   const [oldCourses, newCourses] = [codesOf(was.classes), codesOf(classes)];
   const own = new Set(entries.filter((e) => e.is_custom).map((e) => e.course_code));
@@ -313,7 +332,7 @@ function compare({ entries, courses, whose }: Board, was: OfficialRecord, fresh:
   const next = relink({ ...was, readAt: now, classes, rev: news.length ? rev : was.rev, changes: [...news, ...was.changes].slice(0, CHANGES) }, books, now);
   return {
     record: next, news,
-    entries: { add, change: [...change].map(([id, patch]) => ({ id, patch })), remove },
+    entries: { add, change: [...[...change].map(([id, patch]) => ({ id, patch })), ...finished], remove },
     courses: {
       add: newCourses.filter((c) => !oldCourses.some((x) => x.code === c.code) && !courses.some((x) => x.code === c.code)).map((c) => ({ id: uuid(`${whose}|course|${c.code}`), ...courseRowOf(c, courses.length + newCourses.indexOf(c)) })),
       change: courseChanges,

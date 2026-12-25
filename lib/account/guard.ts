@@ -20,6 +20,32 @@ export function onlySignedIn(publicKey: string, hasSession: () => boolean, send:
   };
 }
 
+/** The library renews a session in its last minute and a half. */
+const LAST = 120_000;
+
+/**
+ * The session at hand while it's good for a while. Each request to the board asks for it, and in the apps
+ * the file is read by the native side, whose answers wait behind whatever is moving on the screen: seconds,
+ * at times. Near its end the file is read again, because another window of the app may have renewed it.
+ */
+export function atHand(place: { read: () => Promise<string | null>; write: (text: string | null) => Promise<void> }, now = Date.now) {
+  let last: string | null = null;
+  const good = (text: string | null) => {
+    try {
+      return text != null && (JSON.parse(text) as { expires_at: number }).expires_at * 1000 - now() > LAST;
+    } catch {
+      return false;
+    }
+  };
+  return {
+    read: async () => (good(last) ? last : (last = await place.read())),
+    write: async (text: string | null) => {
+      last = text;
+      await place.write(text);
+    },
+  };
+}
+
 /** The sign-in server's own no. A Wi-Fi portal's page, or a server in trouble, isn't one. */
 const refused = (answer: Response) => [400, 401, 403].includes(answer.status) && /json/.test(answer.headers.get("content-type") ?? "");
 

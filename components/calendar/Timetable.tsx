@@ -11,6 +11,7 @@ import { dayName } from "@/lib/official/often.ts";
 import { standingOf, unlinked, type Standing } from "@/lib/official/timetable.ts";
 import type { OfficialRecord, PastTerm } from "@/lib/official/types.ts";
 import { usePrefs } from "@/lib/prefs";
+import { inEnglish } from "@/lib/said.ts";
 import { href } from "@/lib/route";
 import { DAYS, type DayOfWeek, type ScheduleEntry } from "@/lib/scheduleTypes";
 import { formatDuration, formatTime, timeToMinutes } from "@/lib/scheduleTime";
@@ -48,7 +49,7 @@ export default function Timetable() {
             </>
           }
         >
-          {official.state?.on ? emptyText(official.looks.trouble?.kind, t) : connect ? t("Tu horario puede llegar solo desde el portal del estudiante, con sus salones y sus cambios. También puedes escribirlo a mano.", "Your timetable can come in on its own from the student portal, with its rooms and its changes. You can also write it by hand.") : t("Agrega tus clases y saldrán en tu semana.", "Add your classes and they'll show up in your week.")}
+          {official.state?.on ? emptyText(official.looks.trouble, t) : connect ? t("Tu horario puede llegar solo desde el portal del estudiante, con sus salones y sus cambios. También puedes escribirlo a mano.", "Your timetable can come in on its own from the student portal, with its rooms and its changes. You can also write it by hand.") : t("Agrega tus clases y saldrán en tu semana.", "Add your classes and they'll show up in your week.")}
         </Empty>
       </Card>
     );
@@ -111,8 +112,9 @@ export default function Timetable() {
 
 type T = (es: string, en: string) => string;
 const pastName = (p: PastTerm, lang: "es" | "en", t: T) => (p.term ? termLabel(p.term, lang) : t(`Hasta el ${shortDate(p.until, lang)}`, `Until ${shortDate(p.until, lang)}`));
-const emptyText = (trouble: string | undefined, t: T) =>
-  trouble === "empty" ? t("El portal todavía no muestra clases. Cuando las publique, llegan solas.", "The portal shows no classes yet. When it publishes them, they come in on their own.")
+const emptyText = (trouble: { kind: string; message: string } | null, t: T) =>
+  trouble?.kind === "empty" ? t("El portal todavía no muestra clases. Cuando las publique, llegan solas.", "The portal shows no classes yet. When it publishes them, they come in on their own.")
+  : trouble?.kind === "board" ? t(trouble.message, inEnglish(trouble.message))
   : trouble ? t("No se pudo leer el portal. Se intenta otra vez solo.", "The portal couldn't be read. It tries again on its own.")
   : t("Todavía no se ha leído el portal.", "The portal hasn't been read yet.");
 
@@ -157,7 +159,7 @@ function Published({ record }: { record: OfficialRecord }) {
         {official.state?.on && <Button kind="outline" icon={RefreshCw} busy={official.looking} onClick={official.look}>{t("Revisar ahora", "Look now")}</Button>}
         {official.source && official.state && !official.state.on && <LinkButton kind="outline" icon={PlugZap} href={href("settings")}>{official.state.ended ? t("Entrar otra vez", "Sign in again") : t("Conectar el portal", "Connect the portal")}</LinkButton>}
       </div>
-      {trouble && trouble.kind !== "empty" && <p className="mt-3 flex items-start gap-2 rounded-ctl bg-peach px-3.5 py-2.5 text-[13px] leading-snug text-peach-ink"><CircleAlert className="mt-px h-4 w-4 shrink-0" />{trouble.kind === "ended" ? t("El portal pide entrar otra vez. Tu horario sigue aquí, con la fecha de su última lectura.", "The portal wants you to sign in again. Your timetable is still here, with the date it was last read.") : t("La última revisión falló. Tu horario sigue aquí, con la fecha de su última lectura.", "The last look failed. Your timetable is still here, with the date it was last read.")}</p>}
+      {trouble && trouble.kind !== "empty" && <p className="mt-3 flex items-start gap-2 rounded-ctl bg-peach px-3.5 py-2.5 text-[13px] leading-snug text-peach-ink"><CircleAlert className="mt-px h-4 w-4 shrink-0" />{trouble.kind === "ended" ? t("El portal pide entrar otra vez. Tu horario sigue aquí, con la fecha de su última lectura.", "The portal wants you to sign in again. Your timetable is still here, with the date it was last read.") : trouble.kind === "board" ? t(trouble.message, inEnglish(trouble.message)) : t("La última revisión falló. Tu horario sigue aquí, con la fecha de su última lectura.", "The last look failed. Your timetable is still here, with the date it was last read.")}</p>}
       {trouble?.kind === "empty" && <p className="mt-3 text-[13px] text-soft">{t("Ahora mismo el portal no muestra clases. Se conserva lo último que publicó.", "The portal shows no classes right now. The last ones it published are kept.")}</p>}
       {standing === "over" && <p className="mt-3 text-[13px] leading-snug text-soft">{t("Ese cuatrimestre ya terminó, así que sus clases no salen en la semana. Cuando el portal publique el próximo, aparece aquí solo.", "That term is over, so its classes aren't shown in the week. When the portal publishes the next one, it shows up here on its own.")}</p>}
       {(standing === "next" || byHand) && (

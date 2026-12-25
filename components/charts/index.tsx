@@ -206,7 +206,7 @@ export function PointsMeter({ a, tall, legend, className }: { a: Analysis; tall?
       className={className}
       parts={[
         { key: "earned", value: a.earned, label: a.final ? t("Nota final", "Final grade") : t("Ganados", "Earned"), className: "bg-earned" },
-        { key: "awaiting", value: a.awaiting ?? 0, label: t("Entregados, sin nota", "Handed in, no grade"), className: "stripes bg-awaiting/15", stripe: "var(--awaiting)" },
+        { key: "awaiting", value: a.awaiting ?? 0, label: t("Esperando la nota", "Waiting for the grade"), className: "stripes bg-awaiting/15", stripe: "var(--awaiting)" },
         { key: "remaining", value: a.remaining ?? 0, label: t("Por ganar", "Still to win"), className: "stripes bg-earned/15" },
         { key: "lost", value: a.lost ?? 0, label: t("Perdidos", "Lost"), className: "bg-sunken", outline: true },
       ]}

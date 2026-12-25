@@ -24,10 +24,11 @@ export interface Looks {
 }
 export const NO_LOOKS: Looks = { every: USUAL, tell: true, tried: null, at: null, failures: 0, trouble: null, told: [] };
 
-/** Each failure doubles the wait, up to half a day. */
-export function dueToLook({ every, tried, failures }: Pick<Looks, "every" | "tried" | "failures">, now: number): boolean {
+/** Each failure doubles the wait, up to half a day. When only saving it failed, it's tried again soon, a few times. */
+export function dueToLook({ every, tried, failures, trouble }: Pick<Looks, "every" | "tried" | "failures"> & Partial<Pick<Looks, "trouble">>, now: number): boolean {
   if (!every) return false;
   if (tried == null || tried > now) return true;
+  if (trouble?.kind === "board" && failures <= 3) return now - tried >= 5 * MINUTE;
   return now - tried >= Math.min(Math.max(every, 720), every * 2 ** Math.min(failures, 6)) * MINUTE;
 }
 

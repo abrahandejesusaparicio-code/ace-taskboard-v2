@@ -16,6 +16,7 @@ import type { ClassChange } from "./types.ts";
 
 const KEY = "pulse.v1.official";
 const DAY = 86_400_000;
+const UNSAVED = "Tu horario se leyó, pero no se pudo guardar en tu tablero. Se intenta otra vez en unos minutos.";
 const OFF: SourceState = { on: false, ended: false, keeps: false };
 
 function kept(): Looks {
@@ -70,7 +71,8 @@ export function useOfficial({ schedule, books, ready, onNews, onEnded }: { sched
           keep({ tried, at: news ? tried : latest.current.at, failures: 0, trouble: news ? null : { kind: "empty", message: "" } });
         } catch (e) {
           const kind = e instanceof SourceError ? e.kind : "board";
-          keep({ tried, failures: latest.current.failures + 1, trouble: { kind, message: String((e as Error).message ?? e) } });
+          if (kind === "board") console.warn("The timetable couldn't be saved:", e);
+          keep({ tried, failures: latest.current.failures + 1, trouble: { kind, message: kind === "board" ? UNSAVED : String((e as Error).message ?? e) } });
           if (kind === "ended") {
             await refresh();
             told.current.onEnded();

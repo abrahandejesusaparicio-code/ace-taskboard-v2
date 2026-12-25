@@ -335,11 +335,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => hold(sending), [sending]);
 
   // Android's question about notifications, with the entry animation over.
+  const watched = pulse.connected || !!official.state?.on;
   useEffect(() => {
-    if (!pulse.connected) return;
+    if (!watched) return;
     const timer = setTimeout(askOnPhone, 2500);
     return () => clearTimeout(timer);
-  }, [pulse.connected]);
+  }, [watched]);
   const { waiting } = handin;
   const unfinished = useCallback(
     (w: CourseWork): Halfway | null => {
