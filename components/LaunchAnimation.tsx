@@ -27,7 +27,9 @@ export default function LaunchAnimation({ ready }: { ready: boolean }) {
     // The landing may never be announced, for example if the window is suspended.
     timer = window.setTimeout(leave, 2000);
     const moving = splash.current.getAnimations?.({ subtree: true }) ?? [];
-    Promise.all(moving.map((a) => a.finished)).then(leave, () => {});
+    // One frame more, so that the app is already painted behind the logo and the fade is smooth.
+    const painted = () => requestAnimationFrame(() => requestAnimationFrame(leave));
+    Promise.all(moving.map((a) => a.finished)).then(painted, () => {});
   }, [ready]);
 
   return (

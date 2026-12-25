@@ -84,7 +84,7 @@ export default function SeriesView() {
         <Segmented<"all" | Category> className="mb-5" label={t("Mostrar", "Show")} value={filter} onChange={setFilter} options={[{ value: "all", label: t(`Todo (${list.length})`, `All (${list.length})`) }, { value: "live-action", label: "Series" }, { value: "anime", label: "Anime" }]} />
       )}
       {shown.length ? (
-        <ul className="grid gap-5 lg:grid-cols-2">{shown.map((s) => <li key={s.id}><SeriesCard series={s} kind={name[s.category]} onChange={change} onEdit={() => setEditing(s.id)} /></li>)}</ul>
+        <ul className="cascade grid gap-5 lg:grid-cols-2">{shown.map((s) => <li key={s.id}><SeriesCard series={s} kind={name[s.category]} onChange={change} onEdit={() => setEditing(s.id)} /></li>)}</ul>
       ) : (
         <Card className="!p-0">
           <Empty icon={Clapperboard} title={list.length ? t("Nada de este tipo", "None of this type") : t("Aún no sigues ninguna", "You aren't following any yet")} action={<Button icon={Plus} onClick={() => box.current?.focus()}>{t("Agregar la primera", "Add the first one")}</Button>}>

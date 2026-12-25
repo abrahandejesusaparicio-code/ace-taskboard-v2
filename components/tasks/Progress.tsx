@@ -17,7 +17,7 @@ function Bar({ label, color, tasks }: { label: string; color: string; tasks: Tas
         <span className="flex min-w-0 items-center gap-2 font-semibold"><Dot color={color} /><span className="truncate">{label}</span></span>
         <span className="whitespace-nowrap tabular-nums text-muted">{done} / {tasks.length}</span>
       </div>
-      <div className="h-2.5 overflow-hidden rounded-full bg-sunken"><div className="h-full rounded-full transition-[width] duration-500 ease-calm" style={{ width: `${(done / tasks.length) * 100}%`, background: color }} /></div>
+      <div className="h-2.5 overflow-hidden rounded-full bg-sunken"><div className="h-full animate-fill rounded-full transition-[width] duration-500 ease-calm" style={{ width: `${(done / tasks.length) * 100}%`, background: color }} /></div>
     </li>
   );
 }
@@ -69,7 +69,7 @@ export default function Progress() {
             {week.map(({ x, at, s }) => {
               return (
                 <li key={x.id}>
-                  <button type="button" onClick={() => show(about(x))} className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-4 rounded-ctl px-2 py-3 text-left hover:bg-sunken">
+                  <button type="button" onClick={() => show(about(x))} className="tap -mx-2 flex w-[calc(100%+1rem)] items-center gap-4 rounded-ctl px-2 py-3 text-left">
                     <span className="w-10 shrink-0 text-center"><span className="block text-xs text-muted">{weekday(at!, lang, "short")}</span><span className="block text-xl font-semibold leading-tight tabular-nums">{new Date(at!).getDate()}</span></span>
                     <span className="h-9 w-[3px] shrink-0 rounded-full" style={{ background: s?.color ?? "rgb(var(--line))" }} />
                     <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{x.title}</span><span className="block truncate text-[13px] text-muted">{s?.name ?? t("Sin materia", "No subject")}, {clock(at!)}</span></span>

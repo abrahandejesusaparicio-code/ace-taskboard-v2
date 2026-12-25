@@ -93,19 +93,12 @@
 .name { --wait: 660ms; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17px; font-weight: 700; letter-spacing: -0.015em; }
 
 .ways { --wait: 760ms; display: flex; flex-direction: column; gap: 10px; }
+/* This page is green in both themes, so a touch lights things up in both; the white button, the other way. */
+.welcome { --tint: 255 255 255; --hover: 0.1; --down: 0.22; }
 .main,
-.other {
-  height: 52px;
-  border-radius: 99px;
-  font-weight: 700;
-  transition: background 150ms, transform 150ms;
-}
-.main { background: #fff; color: var(--green); }
-.main:hover { background: rgb(255 255 255 / 0.88); }
+.other { height: 52px; border-radius: 99px; font-weight: 700; }
+.main { --tint: 21 54 38; background-color: #fff; color: var(--green); }
 .other { box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.32); }
-.other:hover { background: rgb(255 255 255 / 0.08); }
-.main:active,
-.other:active { transform: scale(0.985); }
 .without { display: flex; justify-content: center; gap: 6px; }
 
 .quiet {
@@ -117,10 +110,12 @@
   font-weight: 600;
   white-space: nowrap;
 }
-.quiet:hover { background: rgb(255 255 255 / 0.1); color: #fff; }
+.quiet:hover { color: #fff; }
+.theme { width: 40px; padding: 0; }
+.top .theme { margin-right: 0; }
 .top .quiet { margin-right: -10px; }
 /* A new version: here too, in case what is wrong is this page. */
-.top .fresh { height: 34px; margin-right: 2px; background: rgb(255 255 255 / 0.16); color: #fff; }
+.top .fresh { height: 34px; margin-right: 2px; background-color: rgb(255 255 255 / 0.16); color: #fff; }
 /* Next to that button, a narrow phone has no room for the name: the logo is enough. */
 @media (max-width: 380px) { .brief { font-size: 0; } }
 .welcome :focus-visible { outline-color: #fff; }
@@ -184,6 +179,10 @@
   color: rgb(var(--sage-ink));
 }
 
+/* What the home screen will say, while they choose their name. */
+.greeting { display: flex; align-items: center; gap: 14px; border-radius: 20px; padding: 14px 16px; background: rgb(var(--canvas)); }
+.greeting p { min-width: 0; font-size: 18px; font-weight: 650; line-height: 1.25; letter-spacing: -0.015em; overflow-wrap: anywhere; }
+
 /* What the board is filled from, one box each. */
 .source { border: 1px solid rgb(var(--line)); border-radius: 18px; padding: 14px 16px; background: rgb(var(--canvas)); }
 .source header { display: flex; align-items: center; gap: 12px; }
@@ -197,7 +196,6 @@
 
 .apart { display: grid; gap: 4px; margin-top: 2px; padding-top: 12px; border-top: 1px solid rgb(var(--line)); }
 .apart button { display: flex; align-items: center; gap: 12px; margin: 0 -10px; padding: 8px 10px; border-radius: 12px; text-align: left; font-size: 12.5px; line-height: 1.35; color: rgb(var(--muted)); }
-.apart button:hover { background: rgb(var(--sunken)); }
 .apart b { display: block; font-size: 14px; font-weight: 600; color: rgb(var(--ink)); }
 
 /* On a phone these two are already on the first page. */

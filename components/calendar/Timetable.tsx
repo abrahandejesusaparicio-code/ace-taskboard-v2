@@ -43,7 +43,7 @@ export default function Timetable() {
           title={t("Aún no hay horario", "No schedule yet")}
           action={
             <>
-              {connect && <LinkButton kind="primary" icon={PlugZap} href={href("settings")}>{t("Conectar el portal", "Connect the portal")}</LinkButton>}
+              {connect && <LinkButton kind="primary" icon={PlugZap} href={href("settings", "connections")}>{t("Conectar el portal", "Connect the portal")}</LinkButton>}
               {official.state?.on && <Button kind="primary" icon={RefreshCw} busy={official.looking} onClick={official.look}>{t("Leer mi horario", "Read my timetable")}</Button>}
               <Button onClick={() => (setEditing(true), setAdding("monday"))} icon={Plus}>{t("Agregar una clase", "Add a class")}</Button>
             </>
@@ -157,7 +157,7 @@ function Published({ record }: { record: OfficialRecord }) {
           <p className="text-[13px] text-muted">{[term && termLabel(term, lang), t(`Leído ${ago(at, lang, now)}`, `Read ${ago(at, lang, now)}`)].filter(Boolean).join(" · ")}</p>
         </div>
         {official.state?.on && <Button kind="outline" icon={RefreshCw} busy={official.looking} onClick={official.look}>{t("Revisar ahora", "Look now")}</Button>}
-        {official.source && official.state && !official.state.on && <LinkButton kind="outline" icon={PlugZap} href={href("settings")}>{official.state.ended ? t("Entrar otra vez", "Sign in again") : t("Conectar el portal", "Connect the portal")}</LinkButton>}
+        {official.source && official.state && !official.state.on && <LinkButton kind="outline" icon={PlugZap} href={href("settings", "connections")}>{official.state.ended ? t("Entrar otra vez", "Sign in again") : t("Conectar el portal", "Connect the portal")}</LinkButton>}
       </div>
       {trouble && trouble.kind !== "empty" && <p className="mt-3 flex items-start gap-2 rounded-ctl bg-peach px-3.5 py-2.5 text-[13px] leading-snug text-peach-ink"><CircleAlert className="mt-px h-4 w-4 shrink-0" />{trouble.kind === "ended" ? t("El portal pide entrar otra vez. Tu horario sigue aquí, con la fecha de su última lectura.", "The portal wants you to sign in again. Your timetable is still here, with the date it was last read.") : trouble.kind === "board" ? t(trouble.message, inEnglish(trouble.message)) : t("La última revisión falló. Tu horario sigue aquí, con la fecha de su última lectura.", "The last look failed. Your timetable is still here, with the date it was last read.")}</p>}
       {trouble?.kind === "empty" && <p className="mt-3 text-[13px] text-soft">{t("Ahora mismo el portal no muestra clases. Se conserva lo último que publicó.", "The portal shows no classes right now. The last ones it published are kept.")}</p>}

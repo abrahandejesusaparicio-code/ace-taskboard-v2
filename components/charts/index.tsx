@@ -92,7 +92,7 @@ export function ScaleBar({ value, passing, retakeFrom, beads = [], label }: { va
     <figure aria-label={label} className="w-full">
       <div ref={ref} className="relative pt-2">
         <div className="relative h-[68px] overflow-hidden rounded-[18px] bg-sunken">
-          {value != null && <div className="grade-scale absolute inset-0 transition-[clip-path] duration-500 ease-calm" style={{ clipPath: `inset(0 ${pct(100 - at(value))} 0 0)` }} />}
+          {value != null && <div className="h-full animate-fill"><div className="grade-scale absolute inset-0 transition-[clip-path] duration-500 ease-calm" style={{ clipPath: `inset(0 ${pct(100 - at(value))} 0 0)` }} /></div>}
         </div>
         {value != null && <span aria-hidden className="absolute top-0 h-[84px] w-[3px] -translate-x-1/2 rounded-full bg-ink transition-[left] duration-500 ease-calm" style={{ left: pct(at(value)) }} />}
         {placed.map((b) => (
@@ -104,10 +104,10 @@ export function ScaleBar({ value, passing, retakeFrom, beads = [], label }: { va
             onMouseLeave={() => setActive(null)}
             onFocus={() => setActive(b.id)}
             onBlur={() => setActive(null)}
-            className="absolute grid h-7 w-7 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full"
+            className="tap absolute grid h-7 w-7 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full"
             style={{ left: pct(at(b.value)), top: 42 + b.row * 18 }}
           >
-            <span className={cx("h-3.5 w-3.5 rounded-full ring-2 ring-surface transition-transform duration-150", active === b.id && "scale-125")} style={{ background: b.color }} />
+            <span className={cx("h-3.5 w-3.5 animate-pop rounded-full ring-2 ring-surface transition-transform duration-200", active === b.id && "scale-150")} style={{ background: b.color }} />
           </a>
         ))}
         {shown && (
@@ -159,7 +159,7 @@ function Meter({ parts: all, target, tall, legend, className }: { parts: Part[];
   return (
     <div className={className}>
       <div className="relative py-1.5">
-        <div className={cx("flex w-full gap-0.5", tall ? "h-5" : "h-2.5")} role="img" aria-label={`${said}. ${t("Meta", "Target")}: ${grade(target)}`}>
+        <div className={cx("flex w-full animate-fill gap-0.5", tall ? "h-5" : "h-2.5")} role="img" aria-label={`${said}. ${t("Meta", "Target")}: ${grade(target)}`}>
           {spans.map((p) => (
             <div
               key={p.key}
@@ -241,7 +241,7 @@ export function Ring({ score, passing, retakeFrom, size = 34 }: { score: number 
   return (
     <svg aria-hidden viewBox="0 0 36 36" width={size} height={size} className="shrink-0">
       <circle cx="18" cy="18" r={r} fill="none" stroke="rgb(var(--sunken))" strokeWidth="5" />
-      {score != null && <circle cx="18" cy="18" r={r} fill="none" stroke={bandColor(score, passing, retakeFrom)} strokeWidth="5" strokeLinecap="round" strokeDasharray={`${(Math.min(100, Math.max(0, score)) / 100) * around} ${around}`} transform="rotate(-90 18 18)" className="transition-[stroke-dasharray] duration-500 ease-calm" />}
+      {score != null && <circle cx="18" cy="18" r={r} fill="none" stroke={bandColor(score, passing, retakeFrom)} strokeWidth="5" strokeLinecap="round" strokeDasharray={`${(Math.min(100, Math.max(0, score)) / 100) * around} ${around}`} transform="rotate(-90 18 18)" className="animate-draw transition-[stroke-dasharray] duration-500 ease-calm" />}
     </svg>
   );
 }
@@ -357,7 +357,7 @@ export function Cone({ line, target, until }: { line: TimelinePoint[]; target: n
           <li className="flex items-center gap-2"><span aria-hidden className="h-3 w-3 rounded-[4px] bg-earned/25 ring-1 ring-inset ring-earned" />{t("Final posible", "Possible final")}</li>
           <li className="flex items-center gap-2"><span aria-hidden className="h-0.5 w-4 rounded-full bg-ink" />{t("Promedio hasta ese día", "Average up to that day")}</li>
         </ul>
-        <button type="button" onClick={() => setTable((v) => !v)} className="text-[13px] font-semibold text-soft underline-offset-4 hover:underline">{table ? t("Ver gráfica", "Show chart") : t("Ver tabla", "Show table")}</button>
+        <button type="button" onClick={() => setTable((v) => !v)} className="plain text-[13px] font-semibold text-soft underline-offset-4 hover:underline">{table ? t("Ver gráfica", "Show chart") : t("Ver tabla", "Show table")}</button>
       </div>
       {table ? (
         <div className="max-h-[260px] overflow-auto">

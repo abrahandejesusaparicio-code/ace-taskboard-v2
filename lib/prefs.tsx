@@ -1,7 +1,9 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { disk } from "./disk";
+import { reveal } from "./motion";
 import { tellTheme } from "./native";
 import type { Lang } from "./grades/describe.ts";
 
@@ -11,6 +13,7 @@ export type Theme = "light" | "dark" | "system";
 
 interface Saved {
   lang?: Lang;
+  /** What the app calls them. "" when they were asked and didn't want one; missing if nobody has asked. */
   name?: string;
   /** How the board is ordered. */
   sort?: string;
@@ -21,7 +24,12 @@ interface Saved {
 interface Prefs extends Saved {
   lang: Lang;
   theme: Theme;
-  setTheme: (t: Theme) => void;
+  /** What is on screen now, whoever chose it. */
+  dark: boolean;
+  /** `from`: where it was asked for, and where the new one opens from. */
+  setTheme: (t: Theme, from?: { x: number; y: number }) => void;
+  /** From light to dark or back, whichever was asked for last. */
+  flipTheme: (from?: { x: number; y: number }) => void;
   set: (patch: Saved) => void;
   /** Spanish or English, whichever is on. */
   t: (es: string, en: string) => string;
@@ -43,6 +51,8 @@ const read = (): Saved => {
     return {};
   }
 };
+const DARK = "(prefers-color-scheme: dark)";
+const isDark = (theme: Theme) => (theme === "system" ? matchMedia(DARK).matches : theme === "dark");
 const keep = (key: string, value: string) => {
   try {
     disk.setItem(key, value);
@@ -55,6 +65,7 @@ const keep = (key: string, value: string) => {
 export function PrefsProvider({ children }: { children: ReactNode }) {
   const [saved, setSaved] = useState(read);
   const [theme, setThemeState] = useState<Theme>(() => (["light", "dark", "system"].includes(disk.getItem("ace-theme") ?? "") ? (disk.getItem("ace-theme") as Theme) : "light"));
+  const [dark, setDark] = useState(() => isDark(theme));
   const lang: Lang = saved.lang ?? (navigator.language.startsWith("es") ? "es" : "en");
 
   useEffect(() => {
@@ -62,15 +73,16 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
   }, [lang]);
 
   useEffect(() => {
-    const dark = matchMedia("(prefers-color-scheme: dark)");
+    const system = matchMedia(DARK);
     const apply = () => {
-      const now = theme === "system" ? (dark.matches ? "dark" : "light") : theme;
-      document.documentElement.dataset.theme = now;
-      tellTheme(now === "dark");
+      const now = isDark(theme);
+      document.documentElement.dataset.theme = now ? "dark" : "light";
+      setDark(now);
+      tellTheme(now);
     };
     apply();
-    dark.addEventListener("change", apply);
-    return () => dark.removeEventListener("change", apply);
+    system.addEventListener("change", apply);
+    return () => system.removeEventListener("change", apply);
   }, [theme]);
 
   const set = useCallback((patch: Saved) => {
@@ -80,11 +92,22 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
       return next;
     });
   }, []);
-  const setTheme = useCallback((next: Theme) => {
+  // The page takes a moment to change, and a second touch may come before: what counts is the last one.
+  const wanted = useRef(theme);
+  const setTheme = useCallback((next: Theme, from?: { x: number; y: number }) => {
+    wanted.current = next;
     keep("ace-theme", next);
-    setThemeState(next);
+    const change = () => {
+      const now = isDark(wanted.current);
+      flushSync(() => (setThemeState(wanted.current), setDark(now)));
+      document.documentElement.dataset.theme = now ? "dark" : "light";
+    };
+    // With the same color as before there is nothing to open.
+    if ((document.documentElement.dataset.theme === "dark") === isDark(next)) change();
+    else reveal(change, from);
   }, []);
+  const flipTheme = useCallback((from?: { x: number; y: number }) => setTheme(isDark(wanted.current) ? "light" : "dark", from), [setTheme]);
 
-  const value = useMemo<Prefs>(() => ({ ...saved, lang, theme, setTheme, set, t: (es, en) => (lang === "es" ? es : en) }), [saved, lang, theme, setTheme, set]);
+  const value = useMemo<Prefs>(() => ({ ...saved, lang, theme, dark, setTheme, flipTheme, set, t: (es, en) => (lang === "es" ? es : en) }), [saved, lang, theme, dark, setTheme, flipTheme, set]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

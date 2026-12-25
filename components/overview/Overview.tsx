@@ -7,6 +7,7 @@ import { TopBar } from "@/components/app/Shell";
 import { useApp, type Course } from "@/components/app/state";
 import { useUi } from "@/components/app/ui-state";
 import { UpdateNotice } from "@/components/app/Update";
+import { AskName, useGreeting } from "@/components/app/You";
 import { StatusPill } from "@/components/app/words";
 import { Count, PointsMeter, Ring, ScaleBar } from "@/components/charts";
 import { Button, Card, cx, Empty, LinkButton, Stat, TONE, type Tone } from "@/components/ui";
@@ -16,6 +17,7 @@ import { grade, headline, STATUS, termLabel } from "@/lib/grades/describe.ts";
 import { termWeek } from "@/lib/grades/term.ts";
 import type { CourseStatus } from "@/lib/grades/types.ts";
 import { takesChanges } from "@/lib/moodle/assignments.ts";
+import { useSlide } from "@/lib/motion";
 import { MOODLE_ACCESS } from "@/lib/moodle/transport.ts";
 import { usePrefs } from "@/lib/prefs";
 import { setDemo } from "@/lib/pulse/demoFlag.ts";
@@ -30,16 +32,15 @@ export default function Overview() {
   const { t, lang, name } = usePrefs();
   const { now, courses, current, term, work, tasks, classesOn } = useApp();
   const { state } = useAccount();
-  const hour = new Date(now).getHours();
-  const hello = hour < 12 ? t("Buenos días", "Good morning") : hour < 19 ? t("Buenas tardes", "Good afternoon") : t("Buenas noches", "Good evening");
-  const title = `${hello}${name ? `, ${name}` : ""}`;
+  const title = useGreeting(name, now);
 
   if (!courses.length) {
     // Without grades (the website, or before connecting) the board and the classes still matter.
     const some = tasks.loading || work.length > 0 || classesOn(new Date(now)).length > 0;
     return (
       <>
-        <TopBar title={title} sub={longDate(now, lang)} />
+        <TopBar title={<Hello text={title} />} sub={longDate(now, lang)} />
+        <AskName />
         <UpdateNotice />
         {(some || state === "ended") && <Attention />}
         {some ? (
@@ -55,7 +56,8 @@ export default function Overview() {
   const week = running ? termWeek(current.map((c) => c.book), now) : null;
   return (
     <>
-      <TopBar title={title} sub={`${longDate(now, lang)}${week ? t(`, semana\u00a0${week.week}\u00a0de\u00a0${week.of}`, `, week\u00a0${week.week}\u00a0of\u00a0${week.of}`) : ""}`} />
+      <TopBar title={<Hello text={title} />} sub={`${longDate(now, lang)}${week ? t(`, semana\u00a0${week.week}\u00a0de\u00a0${week.of}`, `, week\u00a0${week.week}\u00a0of\u00a0${week.of}`) : ""}`} />
+      <AskName />
       <UpdateNotice />
       <Attention />
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px] xl:items-start">
@@ -66,7 +68,7 @@ export default function Overview() {
               <h2 className="text-lg">{t("Materias", "Subjects")}</h2>
               <a href={href("subjects")} className="text-[13px] font-semibold text-soft underline-offset-4 hover:underline">{t("Ver todas", "See all")}</a>
             </div>
-            <ul className="divide-y divide-line">{[...current].sort(byUrgency).map((c) => <CourseRow key={c.id} course={c} />)}</ul>
+            <ul className="cascade divide-y divide-line">{[...current].sort(byUrgency).map((c) => <CourseRow key={c.id} course={c} />)}</ul>
           </div>
         </Card>
         <aside className="min-w-0 space-y-4">
@@ -79,10 +81,14 @@ export default function Overview() {
   );
 }
 
+/** Said again, with a little jump, when the name changes. */
+const Hello = ({ text }: { text: string }) => <span key={text} className="inline-block animate-rise [overflow-wrap:anywhere]">{text}</span>;
+
 /** The most worthwhile open work, on top. */
 function Todo({ limit, running }: { limit: number; running: boolean }) {
   const { t } = usePrefs();
   const { work, tasks } = useApp();
+  const list = useSlide<HTMLDivElement>();
   return (
     <>
       <div className="flex items-baseline justify-between gap-3 px-1">
@@ -90,7 +96,7 @@ function Todo({ limit, running }: { limit: number; running: boolean }) {
         {work.length > limit && <a href={href("tasks")} className="text-[13px] font-semibold text-soft underline-offset-4 hover:underline">{t(`Ver las ${work.length}`, `See all ${work.length}`)}</a>}
       </div>
       {work.length ? (
-        <div className={cx("grid gap-4", limit > 3 ? "md:grid-cols-2" : "md:max-xl:grid-cols-2")}>{work.slice(0, limit).map((w) => <WorkCard key={w.key} work={w} />)}</div>
+        <div ref={list} className={cx("cascade grid gap-4", limit > 3 ? "md:grid-cols-2" : "md:max-xl:grid-cols-2")}>{work.slice(0, limit).map((w) => <WorkCard key={w.key} work={w} />)}</div>
       ) : (
         <Card className="!p-2">
           <Empty icon={Leaf} title={tasks.loading ? t("Cargando tareas…", "Loading tasks…") : t("Nada pendiente", "Nothing pending")}>
@@ -107,7 +113,7 @@ function SurveysLink() {
   const n = useApp().pulse.data.surveys.length;
   if (!n) return null;
   return (
-    <a href={href("tasks", "surveys")} className="flex items-center gap-4 rounded-card bg-lavender px-5 py-4 text-lavender-ink transition hover:brightness-[0.98]">
+    <a href={href("tasks", "surveys")} className="tap flex items-center gap-4 rounded-card bg-lavender px-5 py-4 text-lavender-ink">
       <MessageSquareHeart className="h-6 w-6 shrink-0" strokeWidth={1.8} />
       <span className="min-w-0 flex-1 font-semibold leading-snug">{n === 1 ? t("1 encuesta de opinión pendiente", "1 pending opinion survey") : t(`${n} encuestas de opinión pendientes`, `${n} pending opinion surveys`)}</span>
       <ArrowRight className="h-4 w-4 shrink-0" />
@@ -172,7 +178,7 @@ function CourseRow({ course: c }: { course: Course }) {
   const out = outcomeLabel(c, t);
   return (
     <li>
-      <a href={href("subjects", c.id)} className="group -mx-3 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 rounded-2xl px-3 py-3.5 sm:py-4 transition-colors hover:bg-canvas lg:grid-cols-[auto_minmax(0,1fr)_128px_150px_112px_16px]">
+      <a href={href("subjects", c.id)} className="tap group -mx-3 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 rounded-2xl px-3 py-3.5 sm:py-4 lg:grid-cols-[auto_minmax(0,1fr)_128px_150px_112px_16px]">
         <CourseTile course={c} />
         <span className="min-w-0">
           <span className="block truncate font-semibold max-sm:whitespace-normal max-sm:leading-snug">{c.name}</span>
@@ -188,7 +194,7 @@ function CourseRow({ course: c }: { course: Course }) {
             <span className="mt-1 block whitespace-nowrap text-[11.5px] leading-none text-muted">{c.a.final ? t("final", "final") : t("promedio", "average")}</span>
           </span>
         </span>
-        <ChevronRight className="h-4 w-4 text-muted transition-transform group-hover:translate-x-0.5 max-lg:hidden" />
+        <ChevronRight className="h-4 w-4 text-muted transition-transform duration-200 group-hover:translate-x-1 max-lg:hidden" />
       </a>
     </li>
   );
@@ -226,7 +232,7 @@ function Attention() {
   const a = pick();
   if (!a) return null;
   return (
-    <div className={cx("mb-5 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-card px-5 py-3.5", TONE[a.tone])}>
+    <div className={cx("mb-5 flex animate-rise flex-wrap items-center gap-x-4 gap-y-2 rounded-card px-5 py-3.5", TONE[a.tone])}>
       <a.icon className="h-5 w-5 shrink-0" />
       <p className="min-w-0 flex-1 basis-60 text-sm leading-snug"><b className="font-semibold">{a.text}</b> {a.detail}</p>
       {a.href ? <LinkButton size="sm" kind="primary" href={a.href}>{a.action}</LinkButton> : <Button size="sm" kind="primary" onClick={a.run}>{a.action}</Button>}
@@ -257,7 +263,7 @@ function NoTimetable() {
     <Card>
       <h2 className="text-base">{t("Tu horario puede llegar solo", "Your timetable can come in on its own")}</h2>
       <p className="mb-3.5 mt-1 text-[13px] leading-snug text-muted">{t("Conecta el portal del estudiante y te aviso si cambia un salón, un día o una hora.", "Connect the student portal and I'll tell you if a room, a day or a time changes.")}</p>
-      <LinkButton size="sm" kind="outline" icon={PlugZap} href={href("settings")}>{t("Conectar el portal", "Connect the portal")}</LinkButton>
+      <LinkButton size="sm" kind="outline" icon={PlugZap} href={href("settings", "connections")}>{t("Conectar el portal", "Connect the portal")}</LinkButton>
     </Card>
   );
 }

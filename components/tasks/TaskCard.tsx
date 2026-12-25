@@ -26,7 +26,7 @@ export function CardBody({ work: w, grip }: { work: CourseWork; grip?: React.Rea
     <div className="flex items-start gap-3">
       <CheckBox on={task.completed} onChange={(on) => complete(task, on)} label={task.completed ? t(`Marcar pendiente: ${task.title}`, `Mark as not done: ${task.title}`) : t(`Marcar hecha: ${task.title}`, `Mark as done: ${task.title}`)} />
       <div className="min-w-0 flex-1 pt-0.5">
-        <button type="button" onClick={() => show(w)} className={cx("block w-full text-left text-[15px] font-semibold leading-snug underline-offset-4 [overflow-wrap:anywhere] hover:underline", task.completed && "font-medium text-muted line-through")}>
+        <button type="button" onClick={() => show(w)} className={cx("plain block w-full text-left text-[15px] font-semibold leading-snug underline-offset-4 [overflow-wrap:anywhere] hover:underline", task.completed && "font-medium text-muted line-through")}>
           {task.title}
         </button>
         <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-muted">
@@ -60,7 +60,7 @@ export function TaskCard({ work, movable }: { work: CourseWork; movable: boolean
   // title still opens the task.
   const { onKeyDown, ...pointer } = (listeners ?? {}) as Record<string, React.EventHandler<React.SyntheticEvent>>;
   return (
-    <li ref={setNodeRef} style={{ transform: movable ? CSS.Transform.toString(transform) : undefined, transition }} {...pointer} className={cx(SHELL, "group touch-manipulation select-none transition-[border-color,opacity] hover:border-muted/40", isDragging && "opacity-35")}>
+    <li ref={setNodeRef} data-slide={task.id} style={{ transform: movable ? CSS.Transform.toString(transform) : undefined, transition }} {...pointer} className={cx(SHELL, "group touch-manipulation select-none transition-[border-color,opacity,box-shadow] duration-200 hover:border-muted/40 hover:shadow-lift", isDragging && "opacity-35")}>
       <CardBody
         work={work}
         grip={<IconButton ref={setActivatorNodeRef} icon={GripVertical} label={t("Mover (espacio para agarrar, flechas para mover)", "Move (space to pick up, arrows to move)")} {...attributes} onKeyDown={onKeyDown} className="-mr-2 -mt-1.5 h-8 w-8 cursor-grab opacity-0 focus-visible:opacity-100 group-hover:opacity-60 max-md:hidden" />}
@@ -69,4 +69,4 @@ export function TaskCard({ work, movable }: { work: CourseWork; movable: boolean
   );
 }
 
-export const FloatingCard = ({ work }: { work: CourseWork }) => <div className={cx(SHELL, "rotate-1 cursor-grabbing !shadow-lift")}><CardBody work={work} /></div>;
+export const FloatingCard = ({ work }: { work: CourseWork }) => <div className={cx(SHELL, "rotate-2 scale-[1.03] animate-grow cursor-grabbing !shadow-lift")}><CardBody work={work} /></div>;

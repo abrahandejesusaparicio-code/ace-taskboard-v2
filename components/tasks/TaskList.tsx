@@ -6,6 +6,7 @@ import { useApp, type CourseWork } from "@/components/app/state";
 import { Card, cx, Dot, Empty, Pill } from "@/components/ui";
 import { BUCKETS, bucketOf, type Bucket, type Sort } from "@/lib/board.ts";
 import { points } from "@/lib/grades/describe.ts";
+import { useSlide } from "@/lib/motion";
 import { useT } from "@/lib/prefs";
 import { href } from "@/lib/route";
 
@@ -13,6 +14,7 @@ import { href } from "@/lib/route";
 export default function TaskList({ work, sort }: { work: CourseWork[]; sort: Sort }) {
   const { t } = useT();
   const { now } = useApp();
+  const list = useSlide<HTMLDivElement>();
   if (!work.length) return <Card className="!p-0"><Empty icon={CheckCircle2} title={t("Nada pendiente", "Nothing pending")} /></Card>;
   const NAME: Record<Bucket, string> = { late: t("Vencidas", "Overdue"), soon: t("Hoy y mañana", "Today and tomorrow"), week: t("Esta semana", "This week"), later: t("Más adelante", "Later"), undated: t("Sin fecha", "No date") };
   // Moodle's own work arrives separately, so the chosen order is applied to both together.
@@ -22,6 +24,7 @@ export default function TaskList({ work, sort }: { work: CourseWork[]; sort: Sor
   const groups = sort === "due" ? BUCKETS.map((b) => ({ name: NAME[b], list: ordered.filter((w) => bucketOf(w.dueAt, now) === b) })) : [{ name: null, list: ordered }];
   return (
     <Card className="!py-3 sm:!px-6">
+      <div ref={list}>
       <div aria-hidden className="hidden grid-cols-[36px_minmax(0,1fr)_170px_70px_110px_40px] gap-4 px-1 pb-2 pt-1 text-[12.5px] text-muted lg:grid">
         <span /><span>{t("Tarea", "Task")}</span><span>{t("Entrega", "Due")}</span><span className="text-right">{t("Vale", "Worth")}</span><span className="text-right">{t("Necesitas", "You need")}</span><span />
       </div>
@@ -31,6 +34,7 @@ export default function TaskList({ work, sort }: { work: CourseWork[]; sort: Sor
           <ul className="divide-y divide-line">{g.list.map((w) => <Row key={w.key} work={w} />)}</ul>
         </section>
       ))}
+      </div>
     </Card>
   );
 }
@@ -43,7 +47,7 @@ function Row({ work: w }: { work: CourseWork }) {
   const url = w.item?.item?.url;
   const subject = subjectOf(w);
   return (
-    <li className="grid grid-cols-[36px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-1 py-3 lg:grid-cols-[36px_minmax(0,1fr)_170px_70px_110px_40px] lg:gap-x-4">
+    <li data-slide={w.key} className="grid grid-cols-[36px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-1 py-3 lg:grid-cols-[36px_minmax(0,1fr)_170px_70px_110px_40px] lg:gap-x-4">
       {w.task ? (
         <CheckBox on={w.task.completed} onChange={(on) => complete(w.task!, on)} label={t(`Marcar hecha: ${w.title}`, `Mark as done: ${w.title}`)} color={PRIORITY[w.task.priority].color} className="self-start lg:self-center" />
       ) : (
@@ -51,7 +55,7 @@ function Row({ work: w }: { work: CourseWork }) {
       )}
       <div className="min-w-0">
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          {w.task || assignmentOf(w) ? <button type="button" onClick={() => show(w)} className="text-left font-semibold leading-snug underline-offset-4 [overflow-wrap:anywhere] hover:underline">{w.title}</button> : <span className="font-semibold leading-snug">{w.title}</span>}
+          {w.task || assignmentOf(w) ? <button type="button" onClick={() => show(w)} className="plain text-left font-semibold leading-snug underline-offset-4 [overflow-wrap:anywhere] hover:underline">{w.title}</button> : <span className="font-semibold leading-snug">{w.title}</span>}
           {why && <Pill tone={why.tone} icon={why.icon}>{why.label}</Pill>}
         </p>
         <p className="mt-0.5 flex flex-wrap items-center gap-x-2.5 text-[13px] text-muted">
@@ -65,9 +69,9 @@ function Row({ work: w }: { work: CourseWork }) {
       <span title={need.hint} className={cx("text-right font-semibold tabular-nums max-lg:hidden", w.needed == null && "text-muted")}>{need.value}</span>
       <span className="flex justify-end">
         {w.course && w.points != null ? (
-          <a href={href("simulator", w.course.id, w.item?.id)} aria-label={t(`Simular ${w.course.name}`, `Simulate ${w.course.name}`)} title={t("Simular", "Simulate")} className="grid h-9 w-9 place-items-center rounded-full text-muted hover:bg-lavender hover:text-lavender-ink"><SlidersHorizontal className="h-4 w-4" /></a>
+          <a href={href("simulator", w.course.id, w.item?.id)} aria-label={t(`Simular ${w.course.name}`, `Simulate ${w.course.name}`)} title={t("Simular", "Simulate")} className="tap grid h-9 w-9 place-items-center rounded-full text-muted hover:bg-lavender hover:text-lavender-ink"><SlidersHorizontal className="h-4 w-4" /></a>
         ) : url ? (
-          <a href={url} target="_blank" rel="noopener noreferrer" aria-label={t("Abrir en Moodle", "Open in Moodle")} title="Moodle" className="grid h-9 w-9 place-items-center rounded-full text-muted hover:bg-sunken hover:text-ink"><ArrowUpRight className="h-4 w-4" /></a>
+          <a href={url} target="_blank" rel="noopener noreferrer" aria-label={t("Abrir en Moodle", "Open in Moodle")} title="Moodle" className="tap grid h-9 w-9 place-items-center rounded-full text-muted hover:bg-sunken hover:text-ink"><ArrowUpRight className="h-4 w-4" /></a>
         ) : null}
       </span>
     </li>

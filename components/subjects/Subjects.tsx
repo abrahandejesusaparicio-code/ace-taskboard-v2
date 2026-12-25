@@ -39,7 +39,7 @@ export default function Subjects() {
         {manage}
       </div>
       {list.length ? (
-        <div className="grid gap-5 md:grid-cols-2 2xl:grid-cols-3">{list.map((c) => <CourseCard key={c.id} course={c} />)}</div>
+        <div className="cascade grid gap-5 md:grid-cols-2 2xl:grid-cols-3">{list.map((c) => <CourseCard key={c.id} course={c} />)}</div>
       ) : (
         <Card className="!p-0">
           <Empty icon={BookOpen} title={t("Aún no hay cursos de Moodle", "No Moodle courses yet")} action={pulse.access !== "none" && <Button kind="primary" onClick={() => setPanel("sync")}>{t("Conectar o sincronizar", "Connect or sync")}</Button>}>
@@ -96,14 +96,14 @@ function CourseCard({ course: c }: { course: Course }) {
   const open = tasks.tasks.filter((x) => !x.completed && x.subject_id && x.subject_id === c.subject?.id).length;
   const meet = useNextClass(c);
   return (
-    <a href={href("subjects", c.id)} className="group flex flex-col rounded-card border border-line bg-surface p-5 shadow-card transition duration-150 hover:-translate-y-0.5 hover:shadow-lift sm:p-6">
+    <a href={href("subjects", c.id)} className="tap rises group flex flex-col rounded-card border border-line bg-surface p-5 shadow-card sm:p-6">
       <div className="flex items-start gap-3.5">
         <CourseTile course={c} size={46} />
         <div className="min-w-0 flex-1">
           <h2 className="text-[17px] leading-snug">{c.name}</h2>
           <p className="text-[13px] text-muted">{c.book.code}</p>
         </div>
-        <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-muted transition-transform group-hover:translate-x-0.5" />
+        <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-muted transition-transform duration-200 group-hover:translate-x-1" />
       </div>
       <div className="mt-5 flex items-end justify-between gap-3">
         <div>

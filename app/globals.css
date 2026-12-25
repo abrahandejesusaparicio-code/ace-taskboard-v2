@@ -34,6 +34,10 @@
   --scale-high: 143 196 158;
   --shadow: 41 56 49;
   --glow: 243 227 210;
+  /* What a touch adds: in the light theme things get darker, and in the dark one brighter. */
+  --tint: 0 0 0;
+  --hover: 0.055;
+  --down: 0.13;
 }
 
 [data-theme="dark"] {
@@ -63,6 +67,9 @@
   --scale-high: 98 163 118;
   --shadow: 0 0 0;
   --glow: 44 40 34;
+  --tint: 255 255 255;
+  --hover: 0.07;
+  --down: 0.16;
 }
 
 :root {
@@ -113,9 +120,74 @@
 
 /* Sheets: the browser's own <dialog>, which already traps focus and closes with Esc. */
 dialog { color: inherit; }
-dialog::backdrop { background: rgb(var(--shadow) / 0.28); animation: fade 160ms ease-out; }
-[data-theme="dark"] dialog::backdrop { background: rgb(0 0 0 / 0.55); }
+dialog::backdrop { background: rgb(var(--shadow) / 0.28); animation: fade 200ms ease-out; }
+/* The same veil, for the moment after the panel is gone (leaveBehind, lib/motion.ts). */
+.veil { position: fixed; inset: 0; z-index: 70; pointer-events: none; background: rgb(var(--shadow) / 0.28); }
+[data-theme="dark"] dialog::backdrop,
+[data-theme="dark"] .veil { background: rgb(0 0 0 / 0.55); }
 @keyframes fade { from { opacity: 0; } }
+
+/* ─────────────────────────────────────────── what can be touched
+
+   Buttons on their own, and anything with .tap. Under the pointer they take a little of --tint, more
+   when pressed, with a wave from the finger (lib/motion.ts), and they give way like something soft.
+   --hover, --down and --give say how much. Words that are only words (.plain) just fade. */
+
+@property --lit { syntax: "<number>"; inherits: false; initial-value: 0; }
+@property --wave { syntax: "<number>"; inherits: false; initial-value: 0; }
+@property --wave-lit { syntax: "<number>"; inherits: false; initial-value: 0; }
+
+:root :where(button, summary, .tap) {
+  --give: 0.96;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition-property: color, background-color, border-color, text-decoration-color, box-shadow, opacity, transform, translate, scale, filter, --lit;
+  transition-duration: 180ms;
+  transition-timing-function: cubic-bezier(0.22, 0.8, 0.3, 1);
+}
+/* Letting go, they come back with a little bounce. */
+:root :where(button, summary, .tap):where(:not(:active)) { transition-duration: 180ms, 180ms, 180ms, 180ms, 220ms, 180ms, 220ms, 220ms, 380ms, 180ms, 260ms; transition-timing-function: ease, ease, ease, ease, ease, ease, ease, ease, cubic-bezier(0.3, 1.9, 0.5, 1), ease, ease; }
+:root :where(button, summary, .tap):where(:not(.plain)) {
+  background-image:
+    radial-gradient(circle at var(--rx, 50%) var(--ry, 50%), rgb(var(--tint) / calc(var(--wave-lit) * var(--down))) calc(var(--wave) * 1%), transparent calc(var(--wave) * 1% + 0.5%)),
+    linear-gradient(rgb(var(--tint) / var(--lit)), rgb(var(--tint) / var(--lit)));
+}
+:root :where(.tap:not(button)), :root :where(button.tap) { --give: 0.985; }
+@media (hover: hover) {
+  :root :where(button, summary, .tap):where(:hover:not(:disabled, .plain)) { --lit: var(--hover); }
+  :root .rises:hover { translate: 0 -3px; box-shadow: 0 2px 6px rgb(var(--shadow) / 0.06), 0 22px 48px -20px rgb(var(--shadow) / 0.32); }
+}
+:root :where(button, summary, .tap):where(:active:not(:disabled)) { --lit: var(--down); scale: var(--give); transition-duration: 90ms; }
+:root :where(.plain):where(:active:not(:disabled)), :root :where(a:not(.tap)):where(:active) { opacity: 0.6; scale: none; }
+/* Something inside was touched, not the whole. */
+:root .tap:has(button:active, a:active) { --lit: 0; scale: none; }
+
+/* With a finger, words that are links answer a little beyond their letters. */
+@media (pointer: coarse) {
+  :root :where(main, dialog) :where(.plain, a[class*="hover:underline"]) { position: relative; }
+  :root :where(main, dialog) :where(.plain, a[class*="hover:underline"])::after { content: ""; position: absolute; inset: -10px -4px; }
+}
+
+/* A card that stands up a little under the pointer. */
+.rises { transition: translate 260ms cubic-bezier(0.22, 0.8, 0.3, 1), box-shadow 260ms ease, scale 380ms cubic-bezier(0.3, 1.9, 0.5, 1), border-color 180ms ease, --lit 180ms ease; }
+
+/* What comes in does it one after another, from top to bottom. */
+.cascade > :not([aria-hidden]) { animation: rise 380ms cubic-bezier(0.22, 0.8, 0.3, 1) backwards; }
+.cascade > :nth-child(2) { animation-delay: 45ms; }
+.cascade > :nth-child(3) { animation-delay: 90ms; }
+.cascade > :nth-child(4) { animation-delay: 130ms; }
+.cascade > :nth-child(5) { animation-delay: 165ms; }
+.cascade > :nth-child(6) { animation-delay: 195ms; }
+.cascade > :nth-child(7) { animation-delay: 220ms; }
+.cascade > :nth-child(n + 8) { animation-delay: 240ms; }
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+
+/* The other theme opens from where it was asked for (reveal, lib/motion.ts). */
+[data-turning] :where(button, summary, .tap, .rises) { transition: none !important; }
+[data-turning]::view-transition-group(root) { animation-duration: 560ms; }
+[data-turning]::view-transition-old(root) { animation: none; mix-blend-mode: normal; }
+[data-turning]::view-transition-new(root) { animation: reveal 560ms cubic-bezier(0.5, 0, 0.2, 1); mix-blend-mode: normal; }
+@keyframes reveal { from { clip-path: circle(0 at var(--from, 50% 50%)); } to { clip-path: circle(150vmax at var(--from, 50% 50%)); } }
 
 /* What-if sliders */
 .what-if { appearance: none; height: 28px; background: transparent; width: 100%; cursor: pointer; touch-action: pan-y; }
@@ -128,5 +200,5 @@ dialog::backdrop { background: rgb(var(--shadow) / 0.28); animation: fade 160ms 
 .what-if:disabled { cursor: not-allowed; opacity: 0.6; }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; scroll-behavior: auto !important; }
+  *, *::before, *::after { animation-duration: 0.001ms !important; animation-delay: 0s !important; transition-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; scroll-behavior: auto !important; scale: none !important; }
 }

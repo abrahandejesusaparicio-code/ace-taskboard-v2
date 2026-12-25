@@ -8,7 +8,7 @@ import { HardDrive, MailCheck, Sparkles } from "lucide-react";
 import { Button, cx } from "@/components/ui";
 import { askToSignIn, choose, forgot, join, recover, sendAgain, signIn, useAccount } from "@/lib/account/account";
 import { authText, looksLikeEmail, readCode, type AuthTrouble } from "@/lib/account/words.ts";
-import { useT } from "@/lib/prefs";
+import { usePrefs } from "@/lib/prefs";
 import { Secret } from "./Secret";
 import s from "./Login.module.css";
 
@@ -19,7 +19,7 @@ export type Step = "in" | "new" | "confirm" | "forgot" | "code" | "choose";
 const LEAST = 8;
 
 export default function Form({ step, onStep, takes, onAlone, onExample }: { step: Step; onStep: (s: Step) => void; takes: boolean; onAlone: () => void; onExample: () => void }) {
-  const { t } = useT();
+  const { t, name } = usePrefs();
   const account = useAccount();
   const [email, setEmail] = useState(account.email ?? "");
   const [password, setPassword] = useState("");
@@ -96,7 +96,7 @@ export default function Form({ step, onStep, takes, onAlone, onExample }: { step
     </div>
   );
   const go = (words: string) => <Button kind="primary" type="submit" busy={busy} className={s.go}>{words}</Button>;
-  const link = (words: string, run: () => void) => <button type="button" onClick={run} className={s.link}>{words}</button>;
+  const link = (words: string, run: () => void) => <button type="button" onClick={run} className={cx("plain", s.link)}>{words}</button>;
 
   const again = account.state === "ended";
   const [title, note, body]: [string, ReactNode, ReactNode] =
@@ -140,7 +140,7 @@ export default function Form({ step, onStep, takes, onAlone, onExample }: { step
       <>{pass(true)}{go(t("Guardar y entrar", "Save and sign in"))}</>,
     ]
     : [
-      again ? t("Entra otra vez", "Sign in again") : t("Entra a tu tablero", "Sign in to your board"),
+      again ? t("Entra otra vez", "Sign in again") : name ? t(`Hola otra vez, ${name}`, `Hello again, ${name}`) : t("Entra a tu tablero", "Sign in to your board"),
       again ? t("La sesión terminó. Tu tablero sigue en este equipo.", "The session ended. Your board is still on this device.") : t("Es la cuenta de Ace Taskboard, no la de Moodle.", "It's your Ace Taskboard account, not the Moodle one."),
       <>
         {mail}
@@ -160,8 +160,8 @@ export default function Form({ step, onStep, takes, onAlone, onExample }: { step
       {body}
       {(step === "in" || step === "new") && !again && (
         <div className={s.apart}>
-          <button type="button" onClick={onAlone}><HardDrive className="h-[18px] w-[18px]" strokeWidth={1.8} /><span><b>{t("Usar sin cuenta", "Use without an account")}</b>{t("Todo queda en este equipo", "Everything stays on this device")}</span></button>
-          <button type="button" onClick={onExample}><Sparkles className="h-[18px] w-[18px]" strokeWidth={1.8} /><span><b>{t("Ver un ejemplo", "See an example")}</b>{t("Un cuatrimestre inventado", "A made-up term")}</span></button>
+          <button type="button" className="tap" onClick={onAlone}><HardDrive className="h-[18px] w-[18px]" strokeWidth={1.8} /><span><b>{t("Usar sin cuenta", "Use without an account")}</b>{t("Todo queda en este equipo", "Everything stays on this device")}</span></button>
+          <button type="button" className="tap" onClick={onExample}><Sparkles className="h-[18px] w-[18px]" strokeWidth={1.8} /><span><b>{t("Ver un ejemplo", "See an example")}</b>{t("Un cuatrimestre inventado", "A made-up term")}</span></button>
         </div>
       )}
     </form>

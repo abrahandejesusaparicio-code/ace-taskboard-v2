@@ -5,6 +5,7 @@
 // which of its three moments the page is in, and where the disk goes in each one.
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { ThemeButton } from "@/components/app/ThemeButton";
 import { cx, useBackCloses } from "@/components/ui";
 import { setAlone } from "@/lib/account/alone.ts";
 import { askToSignIn, takesAccounts, useAccount } from "@/lib/account/account";
@@ -17,6 +18,7 @@ import { showUpdate, useUpdate } from "@/lib/update";
 import Connect from "./Connect";
 import Form, { type Step } from "./Form";
 import Intro from "./Intro";
+import Name from "./Name";
 import s from "./Login.module.css";
 
 const WIDE = "(min-width: 860px) and (min-height: 480px)";
@@ -50,8 +52,8 @@ function useLanded() {
   return landed;
 }
 
-/** `connects`: Moodle is the next step after the account, and `onConnected` ends it. */
-export default function Login({ leaving, connects, onConnected, onGone }: { leaving: boolean; connects: boolean; onConnected: () => void; onGone: () => void }) {
+/** After the account, `asks`: what to call them. Then `connects`: Moodle, and `onConnected` ends it. */
+export default function Login({ leaving, connects, asks, onConnected, onGone }: { leaving: boolean; connects: boolean; asks: boolean; onConnected: () => void; onGone: () => void }) {
   const { t, lang, set } = usePrefs();
   const account = useAccount();
   const { newer, later } = useUpdate();
@@ -61,7 +63,7 @@ export default function Login({ leaving, connects, onConnected, onGone }: { leav
   const [then, setThen] = useState<(() => void) | null>(null);
   const [takes, setTakes] = useState<boolean | null>(null);
   const [step, setStep] = useState<Step>(account.state === "choose" ? "choose" : "in");
-  /** Connecting Moodle: for whoever has just signed in, or for whoever goes on without an account. */
+  /** The steps after the account: for whoever has just signed in, or for whoever goes on without an account. */
   const [connecting, setConnecting] = useState<"signed" | "alone" | null>(null);
   /** On a phone the form waits below, unless they have been here before. */
   const [raised, setRaised] = useState(account.email != null || account.trouble != null);
@@ -79,17 +81,22 @@ export default function Login({ leaving, connects, onConnected, onGone }: { leav
     if (connecting === "alone") alone();
     else onConnected();
   };
+  /** An empty name is an answer too: nobody asks again. Without Moodle to connect it was the last step. */
+  const named = (name: string) => {
+    set({ name });
+    if (!connects) connected();
+  };
   const down = () => {
     if (asked) askToSignIn(false);
-    else if (connecting === "signed") connected();
+    else if (connecting === "signed") (asks && set({ name: "" }), connected());
     else (setRaised(false), setConnecting(null));
   };
   useBackCloses(over && moment === "open", useId(), down);
   useEffect(() => void takesAccounts().then(setTakes), []);
   useEffect(() => {
     if (account.state === "choose") (setStep("choose"), setRaised(true));
-    if (account.state === "in" && connects) (setConnecting("signed"), setRaised(true));
-  }, [account.state, connects]);
+    if (account.state === "in" && (connects || asks)) (setConnecting("signed"), setRaised(true));
+  }, [account.state, connects, asks]);
 
   // Where the logo is while the page is shut: in the middle, the size it rolled in at. Over the app, it
   // comes from its place in the menu and goes back to it, or to the middle if there is no menu.
@@ -130,7 +137,7 @@ export default function Login({ leaving, connects, onConnected, onGone }: { leav
   }, [open, wide, step, connecting]);
 
   const start = (at: Step) => (setStep(at), setRaised(true));
-  const without = () => (connects ? (setConnecting("alone"), setRaised(true)) : alone());
+  const without = () => (connects || asks ? (setConnecting("alone"), setRaised(true)) : alone());
   const example = () => setThen(() => () => setDemo(true));
 
   return (
@@ -145,6 +152,7 @@ export default function Login({ leaving, connects, onConnected, onGone }: { leav
             <span ref={home} className={s.home}><svg viewBox="0 0 512 512" className={s.a} aria-hidden><path d={LOGO} fill="#fff" /></svg></span>
             <span className={cx(s.name, s.rise, newer && !later && s.brief)}>Ace Taskboard</span>
             {newer && !later && <button type="button" onClick={showUpdate} className={cx(s.quiet, s.fresh)}>{t("Actualizar", "Update")}</button>}
+            <ThemeButton className={cx(s.quiet, s.rise, s.theme)} />
             <button type="button" lang={lang === "es" ? "en" : "es"} onClick={() => set({ lang: lang === "es" ? "en" : "es" })} className={cx(s.quiet, s.rise)}>{lang === "es" ? "English" : "Español"}</button>
           </header>
           <Intro open={open} hold={typing || over} connecting={connecting != null} />
@@ -157,9 +165,9 @@ export default function Login({ leaving, connects, onConnected, onGone }: { leav
             </div>
           </div>
         </div>
-        <button type="button" tabIndex={-1} aria-label={t("Volver", "Back")} className={s.veil} onClick={down} />
+        <button type="button" tabIndex={-1} aria-label={t("Volver", "Back")} className={cx("plain", s.veil)} onClick={down} />
         <section ref={sheet} aria-label={t("Tu cuenta", "Your account")} inert={moment !== "open" || (!wide && !raised)} onInput={() => setTyping(true)} onBlur={() => setTyping(false)} className={s.card}>
-          {connecting ? <Connect onDone={connected} /> : <Form step={step} onStep={setStep} takes={takes !== false} onAlone={without} onExample={example} />}
+          {connecting && asks ? <Name onDone={named} /> : connecting && connects ? <Connect onDone={connected} /> : <Form step={step} onStep={setStep} takes={takes !== false} onAlone={without} onExample={example} />}
         </section>
       </div>
     </div>

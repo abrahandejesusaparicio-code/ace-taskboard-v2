@@ -146,7 +146,7 @@ function Tab({ course: c, run: r, on, target }: { course: Course; run: Run | nul
   }, [on]);
   const value = r?.final ?? outcomeOf(c.a);
   return (
-    <a ref={ref} href={href("simulator", c.id)} aria-current={on ? "page" : undefined} className={cx("flex h-10 shrink-0 items-center gap-2 rounded-full border px-4 text-[13.5px] font-semibold transition duration-150", on ? "border-ink bg-ink text-canvas" : "border-line bg-surface text-soft hover:border-muted/50 hover:text-ink")}>
+    <a ref={ref} href={href("simulator", c.id)} aria-current={on ? "page" : undefined} className={cx("tap flex h-10 shrink-0 items-center gap-2 rounded-full border px-4 text-[13.5px] font-semibold", on ? "border-ink bg-ink text-canvas" : "border-line bg-surface text-soft hover:border-muted/50 hover:text-ink")}>
       <Dot color={c.color} />
       {c.name}
       <span title={r?.touched ? t("Con lo que pusiste", "With what you set") : c.a.final ? t("Nota final", "Final grade") : t("Como vas", "At this pace")} className={cx("tabular-nums", r?.touched ? "rounded-full bg-lavender px-2 py-0.5 text-lavender-ink" : on ? "text-canvas/75" : "text-muted")}>{value == null ? "–" : grade(value, 1, target)}</span>
@@ -195,7 +195,7 @@ function Fill({ run: { course, sim }, target, onFill }: { run: Run; target: numb
       <p className="mb-2 text-[13px] font-semibold text-soft">{t("Llenar lo que falta con", "Fill what's left with")}</p>
       <div className="grid grid-cols-3 gap-2">
         {options.map((o) => (
-          <button key={o.key} type="button" disabled={o.off} onClick={() => onFill(o.key)} className="rounded-[14px] bg-lavender px-3 py-2 text-left text-lavender-ink transition duration-150 hover:brightness-95 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-55">
+          <button key={o.key} type="button" disabled={o.off} onClick={() => onFill(o.key)} className="tap rounded-[14px] bg-lavender px-3 py-2 text-left text-lavender-ink disabled:pointer-events-none disabled:opacity-55">
             <span className="block text-[13.5px] font-semibold leading-snug">{o.label}</span>
             <span className="block text-[12.5px] leading-snug">{o.note}</span>
           </button>

@@ -65,7 +65,7 @@ export default function Week() {
                   setPicked(toISODate(addDays(d, step)));
                   (e.currentTarget.parentElement?.children[(i + step + 7) % 7] as HTMLElement | undefined)?.focus();
                 }}
-                className={cx("flex min-w-0 flex-col rounded-[14px] border px-1 py-2 text-left transition duration-150 max-md:items-center md:min-h-[132px] md:px-3 md:py-2.5", on ? "border-ink/70 bg-surface shadow-card" : isToday ? "border-transparent bg-blue/70 hover:bg-blue" : "border-transparent bg-sunken/60 hover:bg-sunken")}
+                className={cx("flex min-w-0 flex-col rounded-[14px] border px-1 py-2 text-left max-md:items-center [--give:0.96] md:min-h-[132px] md:px-3 md:py-2.5", on ? "border-ink/70 bg-surface shadow-card" : isToday ? "border-transparent bg-blue/70 hover:bg-blue" : "border-transparent bg-sunken/60 hover:bg-sunken")}
               >
                 <span className="flex w-full items-center gap-1.5 text-[12px] text-muted max-md:justify-center">
                   <span className="md:hidden">{weekday(d, lang).slice(0, 1)}</span><span className="max-md:hidden">{weekday(d, lang, "short")}</span>

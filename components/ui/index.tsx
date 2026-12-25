@@ -2,8 +2,9 @@
 
 // The shared parts every screen is built from.
 
-import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ComponentPropsWithRef, type ComponentType, type HTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type ComponentPropsWithRef, type ComponentType, type HTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
 import { ChevronDown, Loader2, X } from "lucide-react";
+import { leaveBehind, pullDown, useGlide, type Place } from "@/lib/motion";
 import { useT } from "@/lib/prefs";
 
 export const cx = (...xs: (string | false | null | undefined)[]) => xs.filter(Boolean).join(" ");
@@ -24,12 +25,13 @@ export function Card({ className, pad = true, ...rest }: HTMLAttributes<HTMLElem
 }
 
 const KIND = {
-  primary: "bg-ink text-canvas hover:bg-ink/85",
-  soft: "bg-sunken text-ink hover:bg-line",
-  outline: "border border-line bg-surface text-ink hover:bg-sunken",
-  ghost: "text-soft hover:bg-sunken hover:text-ink",
-  danger: "bg-terracotta text-terracotta-ink hover:brightness-95",
-  sim: "bg-lavender text-lavender-ink hover:brightness-95",
+  // On the darkest and the brightest of each theme, a touch has to say more to be seen.
+  primary: "bg-ink text-canvas [--down:0.6] [--hover:0.32]",
+  soft: "bg-sunken text-ink",
+  outline: "border border-line bg-surface text-ink hover:border-muted/50",
+  ghost: "text-soft hover:text-ink",
+  danger: "bg-terracotta text-terracotta-ink",
+  sim: "bg-lavender text-lavender-ink",
 };
 const SIZE = { sm: "h-8 gap-1.5 px-3 text-[13px]", md: "h-10 gap-2 px-4 text-sm" };
 
@@ -40,7 +42,7 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   busy?: boolean;
 }
 const buttonClass = (kind: keyof typeof KIND, size: keyof typeof SIZE, className?: string) =>
-  cx("inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-full font-semibold transition duration-150 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-45", KIND[kind], SIZE[size], className);
+  cx("inline-flex shrink-0 items-center justify-center whitespace-nowrap tap rounded-full font-semibold [--give:0.95] disabled:pointer-events-none disabled:opacity-45", KIND[kind], SIZE[size], className);
 
 export function Button({ kind = "soft", size = "md", icon: I, busy, className, children, ...rest }: ButtonProps) {
   return (
@@ -63,7 +65,7 @@ export function LinkButton({ kind = "soft", size = "md", icon: I, className, chi
 
 export function IconButton({ icon: I, label, active, className, ...rest }: ComponentPropsWithRef<"button"> & { icon: Icon; label: string; active?: boolean }) {
   return (
-    <button type="button" title={label} aria-label={label} {...rest} className={cx("grid h-9 w-9 shrink-0 place-items-center rounded-full transition duration-150 disabled:opacity-40", active ? "bg-ink text-canvas" : "text-muted hover:bg-sunken hover:text-ink", className)}>
+    <button type="button" title={label} aria-label={label} {...rest} className={cx("grid h-9 w-9 shrink-0 place-items-center rounded-full [--give:0.88] disabled:opacity-40", active ? "bg-ink text-canvas [--down:0.6] [--hover:0.32]" : "text-muted hover:text-ink", className)}>
       <I className="h-[18px] w-[18px]" strokeWidth={1.9} />
     </button>
   );
@@ -78,13 +80,29 @@ export function Pill({ tone = "neutral", icon: I, children, className, title }: 
   );
 }
 
+/** The one mark behind whatever is chosen: it slides from the last one to the next (useGlide). Without a place there is none. */
+export function Mark({ place, className }: { place: Place | null; className?: string }) {
+  const [moves, setMoves] = useState(false);
+  // It appears where it belongs, and only from then on does it slide.
+  useEffect(() => {
+    if (!place) return setMoves(false);
+    const frame = requestAnimationFrame(() => setMoves(true));
+    return () => cancelAnimationFrame(frame);
+  }, [place]);
+  if (!place) return null;
+  return <span aria-hidden className={cx("pointer-events-none absolute left-0 top-0", moves && "transition-[transform,width,height] duration-300 ease-calm", className)} style={{ width: place.w, height: place.h, transform: `translate(${place.x}px, ${place.y}px)` }} />;
+}
+
 /** A small set of exclusive choices. */
 export function Segmented<T extends string | number>({ value, options, onChange, label, className, wrap }: { value: T; options: { value: T; label: ReactNode; title?: string }[]; onChange: (v: T) => void; label: string; className?: string; wrap?: boolean }) {
+  const [box, place] = useGlide<HTMLDivElement>(value);
   return (
-    <div role="radiogroup" aria-label={label} className={cx("inline-flex max-w-full gap-0.5 rounded-full bg-sunken p-1", wrap ? "flex-wrap rounded-[22px]" : "overflow-x-auto [scrollbar-width:none]", className)}>
+    <div ref={box} role="radiogroup" aria-label={label} className={cx("relative inline-flex max-w-full gap-0.5 rounded-full bg-sunken p-1", wrap ? "flex-wrap rounded-[22px]" : "overflow-x-auto [scrollbar-width:none]", className)}>
+      <Mark place={place} className="rounded-full bg-ink" />
       {options.map((o) => (
         <button
           key={o.value}
+          data-on={o.value === value || undefined}
           type="button"
           role="radio"
           aria-checked={o.value === value}
@@ -98,9 +116,9 @@ export function Segmented<T extends string | number>({ value, options, onChange,
             const at = options.findIndex((x) => x.value === value);
             const next = (at + step + options.length) % options.length;
             onChange(options[next].value);
-            (e.currentTarget.parentElement?.children[next] as HTMLElement | undefined)?.focus();
+            e.currentTarget.parentElement?.querySelectorAll<HTMLElement>("[role=radio]")[next]?.focus();
           }}
-          className={cx("h-8 whitespace-nowrap rounded-full px-3.5 text-[13px] font-semibold transition duration-150", o.value === value ? "bg-ink text-canvas" : "text-soft hover:text-ink")}
+          className={cx("relative h-8 whitespace-nowrap rounded-full px-3.5 text-[13px] font-semibold", o.value === value ? "text-canvas" : "text-soft hover:text-ink")}
         >
           {o.label}
         </button>
@@ -111,8 +129,9 @@ export function Segmented<T extends string | number>({ value, options, onChange,
 
 export function Toggle({ on, onChange, label }: { on: boolean; onChange: (on: boolean) => void; label: string }) {
   return (
-    <button type="button" role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)} className={cx("relative h-7 w-12 shrink-0 rounded-full transition duration-150", on ? "bg-ink" : "bg-line")}>
-      <span className={cx("absolute left-1 top-1 h-5 w-5 rounded-full bg-surface shadow transition-transform duration-150", on && "translate-x-5")} />
+    <button type="button" role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)} className={cx("group relative h-8 w-[52px] shrink-0 rounded-full", on ? "bg-earned [--hover:0.1]" : "bg-muted/35")}>
+      {/* Pressed, the knob stretches towards where it is going. */}
+      <span className={cx("absolute top-1 h-6 w-6 rounded-full bg-[#fff] shadow transition-all duration-300 ease-[cubic-bezier(0.3,1.4,0.5,1)] group-active:w-7", on ? "left-6 group-active:left-5" : "left-1")} />
     </button>
   );
 }
@@ -250,12 +269,31 @@ export function useBackCloses(open: boolean, id: string, onClose: () => void) {
 }
 
 /** A dialog: from the side on a computer, from the bottom on a phone. It starts in the field marked `data-first`. */
-export function Sheet({ open, onClose, title, subtitle, children, footer, wide, center }: { open: boolean; onClose: () => void; title: ReactNode; subtitle?: ReactNode; children: ReactNode; footer?: ReactNode; wide?: boolean; center?: boolean }) {
+export function Sheet({ open, ...rest }: SheetProps & { open: boolean }) {
+  return open ? <Panel {...rest} /> : null;
+}
+
+interface SheetProps {
+  onClose: () => void;
+  title: ReactNode;
+  subtitle?: ReactNode;
+  children: ReactNode;
+  footer?: ReactNode;
+  wide?: boolean;
+  center?: boolean;
+}
+
+function Panel({ onClose, title, subtitle, children, footer, wide, center }: SheetProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const opener = useRef<Element | null>(null);
   const id = useId();
   const { t } = useT();
-  useBackCloses(open, id, onClose);
+  useBackCloses(true, id, onClose);
+  // It leaves the way it came. Here, because later it's no longer on the page.
+  useLayoutEffect(() => {
+    const d = ref.current!;
+    return () => leaveBehind(d);
+  }, []);
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
@@ -271,8 +309,7 @@ export function Sheet({ open, onClose, title, subtitle, children, footer, wide, 
       // The sheet is already off the page, so the browser no longer gives the focus back by itself.
       if (document.activeElement === document.body && opener.current instanceof HTMLElement) opener.current.focus({ preventScroll: true });
     };
-  }, [open]);
-  if (!open) return null;
+  }, []);
   return (
     <dialog
       ref={ref}
@@ -282,12 +319,13 @@ export function Sheet({ open, onClose, title, subtitle, children, footer, wide, 
       onCancel={(e) => (e.preventDefault(), onClose())}
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
       className={cx(
-        "m-0 max-h-[min(92dvh,calc(100dvh-var(--safe-top)-0.5rem))] w-full max-w-full animate-rise flex-col overflow-hidden rounded-t-[26px] open:flex border border-line bg-surface p-0 text-ink shadow-lift outline-none max-sm:mt-auto",
-        center ? "sm:m-auto sm:rounded-card" : "sm:mb-3 sm:ml-auto sm:mr-[calc(0.75rem+var(--safe-right))] sm:mt-[max(0.75rem,var(--safe-top))] sm:h-[calc(100dvh-0.75rem-max(0.75rem,var(--safe-top)))] sm:max-h-none sm:animate-slide sm:rounded-card",
+        "m-0 max-h-[min(92dvh,calc(100dvh-var(--safe-top)-0.5rem))] w-full max-w-full animate-up flex-col overflow-hidden rounded-t-[26px] open:flex border border-line bg-surface p-0 text-ink shadow-lift outline-none max-sm:mt-auto",
+        center ? "sm:m-auto sm:animate-grow sm:rounded-card" : "sm:mb-3 sm:ml-auto sm:mr-[calc(0.75rem+var(--safe-right))] sm:mt-[max(0.75rem,var(--safe-top))] sm:h-[calc(100dvh-0.75rem-max(0.75rem,var(--safe-top)))] sm:max-h-none sm:animate-slide sm:rounded-card",
         wide ? "sm:w-[720px]" : "sm:w-[460px]",
       )}
     >
-      <header className="flex items-start gap-3 border-b border-line px-5 py-4 sm:px-6">
+      <header onPointerDown={(e) => pullDown(ref.current!, e.nativeEvent, onClose)} className="relative flex items-start gap-3 border-b border-line px-5 pb-4 pt-5 max-sm:touch-none sm:px-6 sm:pt-4">
+        <span aria-hidden className="absolute left-1/2 top-2 h-1 w-10 -translate-x-1/2 rounded-full bg-muted/35 sm:hidden" />
         <div className="min-w-0 flex-1">
           <h2 id={id} className="text-lg leading-snug">{title}</h2>
           {subtitle && <p className="mt-0.5 text-[13px] text-muted">{subtitle}</p>}
@@ -327,13 +365,13 @@ export function Disclosure({ title, aside, children, open: initial = false, clas
   const id = useId();
   return (
     <div className={className}>
-      <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen((v) => !v)} className="flex w-full items-center gap-3 rounded-ctl py-2 text-left">
+      <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen((v) => !v)} className="tap -mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-ctl px-2 py-2 text-left">
         <span className="min-w-0 flex-1">{title}</span>
         {aside}
-        <ChevronDown className={cx("h-4 w-4 shrink-0 text-muted transition-transform duration-200", open && "rotate-180")} />
+        <ChevronDown className={cx("h-4 w-4 shrink-0 text-muted transition-transform duration-300 ease-calm", open && "rotate-180")} />
       </button>
       {/* Grid rows animate the height without measuring it. */}
-      <div id={id} className={cx("grid transition-[grid-template-rows] duration-200 ease-calm", open ? "grid-rows-[1fr]" : "grid-rows-[0fr]")}>
+      <div id={id} className={cx("grid transition-[grid-template-rows] duration-300 ease-calm", open ? "grid-rows-[1fr]" : "grid-rows-[0fr]")}>
         <div className={cx("min-h-0", open ? "overflow-visible" : "invisible overflow-hidden")}>{open && <div className="animate-fade pb-2 pt-1">{children}</div>}</div>
       </div>
     </div>
@@ -343,7 +381,7 @@ export function Disclosure({ title, aside, children, open: initial = false, clas
 export function Empty({ icon: I, title, children, action }: { icon: Icon; title: string; children?: ReactNode; action?: ReactNode }) {
   return (
     <div className="flex flex-col items-center px-4 py-10 text-center">
-      <span className="mb-4 grid h-12 w-12 place-items-center rounded-2xl bg-sunken text-soft"><I className="h-6 w-6" strokeWidth={1.7} /></span>
+      <span className="mb-4 grid h-14 w-14 animate-grow place-items-center rounded-[20px] bg-sunken text-soft"><I className="h-6 w-6" strokeWidth={1.7} /></span>
       <h3 className="text-base">{title}</h3>
       {children && <p className="mt-1 max-w-sm text-sm text-muted">{children}</p>}
       {action && <div className="mt-5 flex flex-wrap justify-center gap-2">{action}</div>}

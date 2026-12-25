@@ -24,7 +24,7 @@ export default function SubjectDetail({ id }: { id: string }) {
   const { course, schedule } = useApp();
   const [planning, setPlanning] = useState(false);
   const c = course(id);
-  const back = <a href={href("subjects")} aria-label={t("Volver a Materias", "Back to Subjects")} className="mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-full border border-line bg-surface text-soft hover:bg-sunken"><ArrowLeft className="h-5 w-5" /></a>;
+  const back = <a href={href("subjects")} aria-label={t("Volver a Materias", "Back to Subjects")} className="tap mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-full border border-line bg-surface text-soft hover:bg-sunken"><ArrowLeft className="h-5 w-5" /></a>;
   if (!c) {
     return (
       <>
@@ -38,7 +38,7 @@ export default function SubjectDetail({ id }: { id: string }) {
     <>
       <TopBar back={back} title={c.name} sub={[c.book.code, termLabel(c.term, lang), teacher].filter(Boolean).join(", ")} />
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_390px] xl:items-start">
-        <div className="min-w-0 space-y-6">
+        <div className="cascade min-w-0 space-y-6">
           <Hero course={c} onPlan={() => setPlanning(true)} />
           <PlanNotice course={c} onPlan={() => setPlanning(true)} />
           {!c.a.final && <RecoveryPlan course={c} />}
@@ -192,7 +192,7 @@ function Side({ course: c }: { course: Course }) {
   const notes = [...a.issues.filter((i) => !i.blocking).map((i) => issueText(i, lang, name)), ...(a.final ? [] : a.assumptions.map((x) => assumptionText(x, lang, name)))];
   const scored = petals.filter((p) => p.score != null).length;
   return (
-    <aside className="min-w-0 space-y-6">
+    <aside className="cascade min-w-0 space-y-6">
       {petals.length >= 3 && petals.length <= 9 && scored > 1 && (
         <Card>
           <h2 className="text-base">{t("Cómo vas en cada parte", "How each part is going")}</h2>

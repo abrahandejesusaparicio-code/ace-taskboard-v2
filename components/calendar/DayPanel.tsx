@@ -58,7 +58,7 @@ function DueRow({ work: w }: { work: CourseWork }) {
         <button type="button" onClick={() => toBoard(w)} aria-label={t(`Agregar al tablero: ${w.title}`, `Add to the board: ${w.title}`)} title={t("Agregar al tablero", "Add to the board")} className="-m-1 grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted hover:bg-sunken hover:text-ink"><span className="grid h-[22px] w-[22px] place-items-center rounded-full border border-dashed border-muted/60"><Plus className="h-3.5 w-3.5" /></span></button>
       )}
       <div className="min-w-0 flex-1 pt-0.5">
-        <button type="button" onClick={() => show(w)} className={cx("text-left font-semibold leading-snug underline-offset-4 [overflow-wrap:anywhere] hover:underline", w.task?.completed && "font-medium text-muted line-through")}>{w.title}</button>
+        <button type="button" onClick={() => show(w)} className={cx("plain text-left font-semibold leading-snug underline-offset-4 [overflow-wrap:anywhere] hover:underline", w.task?.completed && "font-medium text-muted line-through")}>{w.title}</button>
         <p className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] text-muted">
           {subject && <span className="inline-flex items-center gap-1.5"><Dot color={subject.color} className="h-2 w-2" />{subject.name}</span>}
           <span>{clock(w.dueAt!)}</span>

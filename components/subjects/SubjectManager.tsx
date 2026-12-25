@@ -68,7 +68,7 @@ function Swatches({ value, onChange, className }: { value: string; onChange: (c:
   const { t } = useT();
   return (
     <div className={cx("flex flex-wrap items-center gap-2", className)}>
-      {SUBJECT_SWATCHES.map((c) => <button key={c} type="button" aria-label={`${t("Color", "Color")} ${c}`} aria-pressed={value === c} onClick={() => onChange(c)} className={cx("h-7 w-7 rounded-full transition hover:scale-110", value === c && "ring-2 ring-ink ring-offset-2 ring-offset-surface")} style={{ background: c }} />)}
+      {SUBJECT_SWATCHES.map((c) => <button key={c} type="button" aria-label={`${t("Color", "Color")} ${c}`} aria-pressed={value === c} onClick={() => onChange(c)} className={cx("h-7 w-7 rounded-full transition-transform hover:scale-110 [--give:0.85]", value === c && "ring-2 ring-ink ring-offset-2 ring-offset-surface")} style={{ background: c }} />)}
       <label className="relative grid h-7 w-7 cursor-pointer place-items-center rounded-full border border-dashed border-muted text-xs text-muted" title={t("Otro color", "Another color")}>
         +<input type="color" value={value} onChange={(e) => onChange(e.target.value)} aria-label={t("Otro color", "Another color")} className="absolute inset-0 cursor-pointer opacity-0" />
       </label>

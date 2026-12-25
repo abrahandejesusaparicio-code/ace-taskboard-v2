@@ -98,7 +98,7 @@ export function Preparing({ assignment: a, hand: h }: { assignment: Assignment; 
     return (
       <>
         <FromFolder assignment={a} hand={h} />
-        <button type="button" onClick={choose} className={cx(zone, "flex w-full flex-col items-center gap-2.5 px-5 py-6 text-center hover:border-muted/60 max-sm:hidden")}>
+        <button type="button" onClick={choose} className={cx(zone, "tap flex w-full flex-col items-center gap-2.5 px-5 py-6 text-center hover:border-muted/60 max-sm:hidden")}>
           <span className="grid h-11 w-11 place-items-center rounded-2xl bg-sunken text-soft"><FileUp className="h-[22px] w-[22px]" strokeWidth={1.8} /></span>
           <span className="text-sm text-soft">{over ? (max === 1 ? t("Suéltalo aquí", "Drop it here") : t("Suéltalos aquí", "Drop them here")) : max === 1 ? t("Arrastra tu archivo a esta ventana", "Drag your file into this window") : t("Arrastra tus archivos a esta ventana", "Drag your files into this window")}</span>
         </button>

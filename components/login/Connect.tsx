@@ -43,7 +43,7 @@ export default function Connect({ onDone }: { onDone: () => void }) {
           <source.Form onDone={() => done("timetable")} />
         </Part>
       )}
-      {on.length ? <Button kind={both ? "primary" : "outline"} onClick={onDone} className={s.go}>{t("Abrir mi tablero", "Open my board")}</Button> : <p className={s.foot}><button type="button" onClick={onDone} className={s.link}>{t("Ahora no", "Not now")}</button></p>}
+      {on.length ? <Button kind={both ? "primary" : "outline"} onClick={onDone} className={s.go}>{t("Abrir mi tablero", "Open my board")}</Button> : <p className={s.foot}><button type="button" onClick={onDone} className={cx("plain", s.link)}>{t("Ahora no", "Not now")}</button></p>}
     </div>
   );
 }

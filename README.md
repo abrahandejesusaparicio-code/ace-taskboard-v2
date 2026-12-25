@@ -36,7 +36,7 @@ necesita. Y cuando terminas una tarea, la entregas desde la misma app.
 </div>
 
 > [!NOTE]
-> Las capturas usan un cuatrimestre inventado. Puedes abrirlo en la app: **Ajustes → Datos de ejemplo**.
+> Las capturas usan un cuatrimestre inventado. Puedes abrirlo en la app: **Ajustes → Esta app → Ver el ejemplo**.
 
 ## 🚀 Características
 
@@ -55,7 +55,7 @@ necesita. Y cuando terminas una tarea, la entregas desde la misma app.
 | 🧮 **No inventa** | Si Moodle oculta los pesos, te lo dice y te pide copiarlos del programa. Un 70.99 nunca se muestra como 71. |
 | 🔑 **Tu cuenta** | El mismo tablero en el teléfono y en la computadora, y solo lo ves tú. También puedes usar la app sin cuenta. |
 | 🔄 **Se actualiza desde la app** | Cuando sale una versión nueva, te dice qué trae y la instala con un toque. |
-| 🌗 **A tu gusto** | Claro u oscuro, en español o en inglés. |
+| 🌗 **A tu gusto** | Te saluda por tu apodo. Claro u oscuro con un toque desde cualquier pantalla, en español o en inglés. |
 
 <div align="center">
 <img src="docs/entrar.png" alt="La página para entrar: la presentación en la computadora y la conexión con Moodle en el teléfono" width="100%">
@@ -114,9 +114,10 @@ Para llegar a la 2.2.0, instálala a mano encima de la que tienes. Tus notas, pl
 <img src="docs/computadora-materia.png" alt="Una materia en la computadora: puntos, plan de recuperación y evolución de la nota" width="56%" align="right">
 
 1. Crea tu cuenta con tu correo, o toca **Usar sin cuenta**: así todo se queda en ese equipo.
+   La app te pregunta cómo quieres que te llame y si la prefieres clara u oscura.
 2. Conecta tu Moodle con tu ID y contraseña de ULatina. En la computadora, si ya usas
    [Burden Over](https://github.com/abrahandejesusaparicio-code/burden-over), la app aprovecha su sesión.
-   Después, si quieres, el **portal del estudiante**: también está en **Ajustes**.
+   Después, si quieres, el **portal del estudiante**: también está en **Ajustes → Moodle y tu horario**.
 3. **Inicio** te dice cómo va el cuatrimestre y qué hacer primero.
 4. En cada **materia**, abre **Plan del curso** y confirma cuánto vale cada parte según el programa.
    Hasta entonces, la app no da ninguna materia por asegurada.
@@ -159,7 +160,7 @@ conexión a mitad de una entrega, la app le pregunta a Moodle qué recibió ante
 
 | Dónde | Qué |
 |---|---|
-| **Solo en tu equipo** | Tus notas, planes de curso, simulaciones, series, carpetas y archivos por entregar. Para pasar las notas y los planes a otro equipo: **Ajustes → Respaldo**. |
+| **Solo en tu equipo** | Tus notas, planes de curso, simulaciones, series, carpetas y archivos por entregar. Para pasar las notas y los planes a otro equipo: **Ajustes → Guardar y borrar**. |
 | **Supabase** | Tareas, materias, horario y los datos de tu matrícula (nombre, cédula o carné, carrera), para que el teléfono y la computadora muestren lo mismo. Cada cuenta ve solo lo suyo. Sin cuenta, esto también se queda en tu equipo. |
 | **Archivos que solo tu usuario puede leer** | El token de Moodle y la sesión de tu cuenta, y la del portal del estudiante. |
 | **Cifrada en tu equipo, solo si lo pides** | La contraseña del portal, para volver a entrar cuando se cierre la sesión. Las de Moodle y de tu cuenta nunca se guardan. |

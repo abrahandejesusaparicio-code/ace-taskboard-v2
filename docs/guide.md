@@ -9,7 +9,7 @@ How Ace Taskboard is used, built and kept running. The [README](../README.md) is
 | **Subjects** | Each course: weights, points earned, points left, what you need, the way back |
 | **Simulator** | "What if I get 80 on the final?" Nothing is ever sent to Moodle |
 | **Calendar** | Due dates and classes by week and month, and the official timetable with its changes |
-| **Settings** | Account, Moodle, grading rules, notifications, assignment folders, theme, language, backup, updates |
+| **Settings** | A few places in plain words: you and the app (nickname, theme, language), Moodle and your timetable, notifications, assignment folders, what it takes to pass, your account, saving and deleting, and this app |
 | **An assignment** | Its instructions, attachments, rules and state in Moodle, and handing it in. Opens from any task or subject |
 
 The survey helper from Burden Over is here too: pending "Envíanos tu opinión" surveys are listed, and each one is answered only when you press a rating.
@@ -24,7 +24,7 @@ npm test             # every rule about grades, sync and dates
 
 `npm run dev` keeps the board in `.ace-local/db.json` and never touches the real one. It reads Moodle with the session Burden Over saved (`~/.config/moodle-opinion-bot/token`).
 
-No Moodle at hand? **Settings → Sample data** opens a made-up term, apart from your own data.
+No Moodle at hand? **Settings → This app → Open the sample** opens a made-up term, apart from your own data.
 
 ### Phone and desktop apps
 
@@ -97,7 +97,7 @@ It is drawn once, in `lib/logo.ts`. After changing it, `npm run icons` redraws t
 | Data | Place |
 | --- | --- |
 | Tasks, subjects, classes, and the student profile if an older version read one | Supabase, shared by phone and computer |
-| Grades, plans, what-ifs, series | Only this device (`lib/disk.ts`). Move them with **Settings → Backup** |
+| Grades, plans, what-ifs, series | Only this device (`lib/disk.ts`). Move them with **Settings → Save and delete** |
 | Sessions of the account and of Moodle | Files only you can read, on this device. The passwords are never saved |
 | Session of the student portal, in an app that has it | A private file on the computer, encrypted on the phone. Its password is saved only if you ask, in the computer's keyring or encrypted with a key that never leaves the phone |
 | Files waiting to be handed in | Only this device, until Moodle confirms them |
@@ -157,7 +157,7 @@ supabase/            database changes. pending/ holds what has not been applied
 
 Once, for the board that already exists. Until then, anyone with the app's public key can read and change it.
 
-1. Install this version on the phone and the computer, and save a backup of each one in **Settings → Backup**.
+1. Install this version on the phone and the computer, and save a backup of each one in **Settings → Save and delete**.
 2. In one of them, create your account and open the link of the confirmation email. It opens the old website, which is fine. The app signs in by itself when you go back to it.
 3. In Supabase, open **SQL Editor**, paste [supabase/pending/login.sql](../supabase/pending/login.sql), write your email where it says `mine`, and run it. If something isn't as expected, it says so and changes nothing.
 4. The table that appears must say `no` in every row. Reload the app: the board is there.
@@ -186,7 +186,7 @@ What is left, in order: [schedule.md](schedule.md).
 
 Only when you are happy with this one:
 
-1. Save a backup in **Settings → Backup**, on the phone and on the computer.
+1. Save a backup in **Settings → Save and delete**, on the phone and on the computer.
 2. Run `scripts/build-apps.sh --replace` and load the backup.
 3. Point the timer at this folder: change `WorkingDirectory` in `~/.config/systemd/user/ace-sorter.service`, then `systemctl --user daemon-reload`.
 4. [Turn the sign-in on](#turning-the-sign-in-on) and publish the website from this folder.

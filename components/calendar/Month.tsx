@@ -88,7 +88,7 @@ function Cell({ day, month, list, on, isToday, onPick }: { day: Date; month: Dat
       <span aria-hidden className="mt-1 flex justify-center gap-1 md:hidden">{open.slice(0, 3).map((w) => <Mark key={w.key} work={w} />)}</span>
       <ul className="mt-1 hidden space-y-1 md:block">
         {list.slice(0, max).map((w) => <li key={w.key}><Chip work={w} roomy={list.length < 3} /></li>)}
-        {list.length > max && <li><button type="button" onClick={(e) => (e.stopPropagation(), onPick())} className="px-1.5 text-[12px] font-semibold text-soft hover:underline">{t(`${list.length - max} más`, `${list.length - max} more`)}</button></li>}
+        {list.length > max && <li><button type="button" onClick={(e) => (e.stopPropagation(), onPick())} className="plain px-1.5 text-[12px] font-semibold text-soft hover:underline">{t(`${list.length - max} más`, `${list.length - max} more`)}</button></li>}
       </ul>
     </div>
   );

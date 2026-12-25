@@ -74,7 +74,7 @@ function Row({ step: s, course: c, most, task }: { step: Step; course: Course; m
       <span className="grid h-10 w-10 place-items-center rounded-ctl bg-sunken text-soft"><I className="h-5 w-5" strokeWidth={1.8} /></span>
       <div className="min-w-0">
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          {task || assignmentOf(work) ? <button type="button" onClick={() => show(work)} className="text-left font-semibold leading-snug underline-offset-4 hover:underline">{s.item.name}</button> : <span className="font-semibold leading-snug">{s.item.name}</span>}
+          {task || assignmentOf(work) ? <button type="button" onClick={() => show(work)} className="plain text-left font-semibold leading-snug underline-offset-4 hover:underline">{s.item.name}</button> : <span className="font-semibold leading-snug">{s.item.name}</span>}
           {why && <Pill tone={why.tone} icon={why.icon}>{why.label}</Pill>}
           {s.bestReturn && <Pill tone="sage" icon={Zap} title={t(`${points(s.perHour!)} puntos por hora`, `${points(s.perHour!)} points per hour`)}>{t("Rinde más", "Best return")}</Pill>}
         </p>
@@ -83,7 +83,7 @@ function Row({ step: s, course: c, most, task }: { step: Step; course: Course; m
           <label className="inline-flex items-center gap-1.5">
             {t("Me toma", "Takes me")} <NumberField value={pulse.data.effort[s.item.id] ?? null} onValue={(v) => pulse.setEffort(s.item.id, v)} max={200} digits={1} placeholder="–" aria-label={t(`Horas que te toma ${s.item.name}`, `Hours ${s.item.name} takes you`)} className="!w-14 !rounded-lg !px-2 !py-1 text-[13px]" /> {t("horas", "hours")}
           </label>
-          {!task && s.item.item && <button type="button" onClick={() => toBoard(work)} className="inline-flex items-center gap-1 font-semibold text-soft underline-offset-4 hover:underline"><Plus className="h-3.5 w-3.5" />{t("Al tablero", "To the board")}</button>}
+          {!task && s.item.item && <button type="button" onClick={() => toBoard(work)} className="plain inline-flex items-center gap-1 font-semibold text-soft underline-offset-4 hover:underline"><Plus className="h-3.5 w-3.5" />{t("Al tablero", "To the board")}</button>}
           {url && <a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold text-soft underline-offset-4 hover:underline"><ArrowUpRight className="h-3.5 w-3.5" />Moodle</a>}
         </div>
       </div>

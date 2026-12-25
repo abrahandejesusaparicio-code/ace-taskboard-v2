@@ -63,7 +63,7 @@ function Upcoming() {
           const why = reason(w, unfinished(w), t);
           return (
             <li key={w.key} className="shrink-0">
-              <button type="button" onClick={() => show(w)} title={why?.label} className="flex h-full max-w-[250px] items-stretch overflow-hidden rounded-[14px] border border-line bg-surface text-left transition duration-150 hover:border-muted/50">
+              <button type="button" onClick={() => show(w)} title={why?.label} className="tap flex h-full max-w-[250px] items-stretch overflow-hidden rounded-[14px] border border-line bg-surface text-left hover:border-muted/50">
                 <span className={cx("flex w-[52px] shrink-0 flex-col items-center justify-center py-1.5", TONE[tone])}><b className="text-[17px] font-semibold leading-none">{d.getDate()}</b><span className="mt-0.5 text-[11.5px] leading-none">{monthShort(d, lang)}</span></span>
                 <span className="min-w-0 px-3 py-2"><span className="block truncate text-[13.5px] font-semibold leading-snug">{w.title}</span><span className="block truncate text-[12.5px] leading-snug text-muted">{[w.course?.name, w.points != null && `${points(w.points)} pts`].filter(Boolean).join(", ") || t("Tarea propia", "Your own task")}</span></span>
               </button>

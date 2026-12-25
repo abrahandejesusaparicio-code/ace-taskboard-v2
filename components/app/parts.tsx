@@ -6,6 +6,7 @@ import { ChangeMark } from "@/components/calendar/changes";
 import { ArrowUpRight, Check, CircleAlert, Clock, Paperclip, PenLine, RotateCcw, Scale, SlidersHorizontal } from "lucide-react";
 import { Button, cx, Dot, LinkButton, Pill, type Icon, type Tone } from "@/components/ui";
 import { grade, needed, points } from "@/lib/grades/describe.ts";
+import { burst } from "@/lib/motion";
 import { useT } from "@/lib/prefs";
 import { href } from "@/lib/route";
 import { dueText } from "@/lib/when.ts";
@@ -42,7 +43,7 @@ export const PRIORITY: Record<Priority, { es: string; en: string; color: string 
 
 export function CheckBox({ on, onChange, label, color, className }: { on: boolean; onChange: (on: boolean) => void; label: string; color?: string; className?: string }) {
   return (
-    <button type="button" role="checkbox" aria-checked={on} aria-label={label} onPointerDown={(e) => e.stopPropagation()} onClick={(e) => (e.stopPropagation(), onChange(!on))} className={cx("group/check -m-1.5 grid h-9 w-9 shrink-0 place-items-center rounded-full", className)}>
+    <button type="button" role="checkbox" aria-checked={on} aria-label={label} onPointerDown={(e) => e.stopPropagation()} onClick={(e) => (e.stopPropagation(), !on && burst(e.currentTarget), onChange(!on))} className={cx("group/check -m-1.5 grid h-9 w-9 shrink-0 place-items-center rounded-full [--give:0.82]", className)}>
       <span className={cx("grid h-[22px] w-[22px] place-items-center rounded-[7px] border-2 transition duration-150", on ? "border-earned bg-earned text-surface" : "border-muted/45 text-transparent group-hover/check:border-ink/60 group-hover/check:text-muted")} style={!on && color ? { borderColor: color } : undefined}>
         <Check className="h-3.5 w-3.5" strokeWidth={3.2} />
       </span>
@@ -121,14 +122,14 @@ export function WorkCard({ work: w, className }: { work: CourseWork; className?:
   const url = w.item?.item?.url;
   const need = neededText(w, t);
   return (
-    <article className={cx("rounded-card border border-line bg-surface p-5 shadow-card", className)}>
+    <article data-slide={w.key} className={cx("rises rounded-card border border-line bg-surface p-5 shadow-card", className)}>
       <div className="flex items-center gap-2">
         {subject && <Dot color={subject.color} />}
         <p className="min-w-0 flex-1 truncate text-[13px] text-muted">{subject?.name ?? t("Sin materia", "No subject")}</p>
         {why && <Pill tone={why.tone} icon={why.icon}>{why.label}</Pill>}
       </div>
       <h3 className="mt-2 text-base leading-snug">
-        {w.task || assignmentOf(w) ? <button type="button" onClick={() => show(w)} className="text-left underline-offset-4 hover:underline">{w.title}</button> : w.title}
+        {w.task || assignmentOf(w) ? <button type="button" onClick={() => show(w)} className="plain text-left underline-offset-4 hover:underline">{w.title}</button> : w.title}
       </h3>
       <dl className={cx("mt-3 grid gap-3 border-t border-line pt-3 text-sm", w.points != null && "grid-cols-[1.4fr_1fr_1fr]")}>
         <div className="min-w-0"><dt className="text-[12.5px] text-muted">{t("Entrega", "Due")}</dt><dd className="font-semibold leading-snug first-letter:uppercase">{w.dueAt ? dueText(w.dueAt, lang, now) : t("Sin fecha", "No date")}</dd></div>
@@ -136,7 +137,7 @@ export function WorkCard({ work: w, className }: { work: CourseWork; className?:
         <div title={need.hint}><dt className="text-[12.5px] text-muted">{t("Necesitas", "You need")}</dt><dd className="font-semibold leading-snug">{need.value}</dd></div></>}
       </dl>
       <div className="mt-4 flex items-center gap-2">
-        {w.task && <Button size="sm" icon={Check} onClick={() => complete(w.task!, true)}>{t("Hecha", "Done")}</Button>}
+        {w.task && <Button size="sm" icon={Check} onClick={(e) => (burst(e.currentTarget), complete(w.task!, true))}>{t("Hecha", "Done")}</Button>}
         {url && <LinkButton size="sm" kind="ghost" icon={ArrowUpRight} href={url} target="_blank">Moodle</LinkButton>}
         {w.course && w.points != null && <LinkButton size="sm" kind="primary" icon={SlidersHorizontal} href={href("simulator", w.course.id, w.item?.id)} className="ml-auto">{t("Simular", "Simulate")}</LinkButton>}
       </div>

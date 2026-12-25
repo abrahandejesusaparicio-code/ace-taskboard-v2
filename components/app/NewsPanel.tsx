@@ -27,7 +27,7 @@ export function ChangeRow({ change, onOpen, showCourse = true, isNew }: { change
   const c = changeText(change, t, lang);
   const of = course(change.courseId);
   const { cmid } = change;
-  const look = "-mx-2 flex w-[calc(100%+1rem)] gap-3 rounded-ctl px-2 py-2.5 text-left transition-colors hover:bg-sunken";
+  const look = "tap -mx-2 flex w-[calc(100%+1rem)] gap-3 rounded-ctl px-2 py-2.5 text-left transition-colors hover:bg-sunken";
   const inside = (
     <>
       <span className={cx("grid h-9 w-9 shrink-0 place-items-center rounded-full", TONE[c.tone])}><c.icon className="h-4 w-4" strokeWidth={2} /></span>
@@ -99,7 +99,7 @@ export function NewsPanel({ open, onClose }: { open: boolean; onClose: () => voi
         <section className="mb-6">
           <h3 className="mb-1 text-[13px] font-semibold text-muted">{t("Tareas nuevas en tu tablero", "New on your board")}</h3>
           {homework.unseen.map((task) => (
-            <button key={task.id} type="button" onClick={() => (onClose(), show(about(task)))} className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-ctl px-2 py-2.5 text-left hover:bg-sunken">
+            <button key={task.id} type="button" onClick={() => (onClose(), show(about(task)))} className="tap -mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-ctl px-2 py-2.5 text-left">
               <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-sage text-sage-ink"><KanbanSquare className="h-4 w-4" /></span>
               <span className="min-w-0 flex-1">
                 <span className="block font-semibold leading-snug">{task.title}</span>

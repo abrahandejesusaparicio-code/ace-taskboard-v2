@@ -71,7 +71,7 @@ function Item({ item: i, course: c }: { item: ResolvedItem; course: Course }) {
     <li className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 py-2.5">
       <span className={cx("grid h-7 w-7 place-items-center rounded-full", TONE[look.tone])} title={STATE[i.state][lang]}><look.icon className="h-4 w-4" strokeWidth={2} /></span>
       <span className="min-w-0">
-        <span className={cx("block leading-snug [overflow-wrap:anywhere]", i.state === "excluded" && "text-muted line-through decoration-muted/50")}>{assignmentOf({ cmid }) ? <button type="button" onClick={() => view(cmid)} className="text-left underline-offset-4 hover:underline">{i.name}</button> : i.item?.url ? <a href={i.item.url} target="_blank" rel="noopener noreferrer" className="underline-offset-4 hover:underline">{i.name}</a> : i.name}</span>
+        <span className={cx("block leading-snug [overflow-wrap:anywhere]", i.state === "excluded" && "text-muted line-through decoration-muted/50")}>{assignmentOf({ cmid }) ? <button type="button" onClick={() => view(cmid)} className="plain text-left underline-offset-4 hover:underline">{i.name}</button> : i.item?.url ? <a href={i.item.url} target="_blank" rel="noopener noreferrer" className="underline-offset-4 hover:underline">{i.name}</a> : i.name}</span>
         <span className="block text-[12.5px] text-muted">{[i.state === "graded" ? null : STATE[i.state][lang], when, i.dropped ? t("la más baja, no cuenta", "lowest, not counted") : i.extra ? t("puntaje extra", "extra credit") : null].filter(Boolean).join(", ")}</span>
       </span>
       <span className="text-right">

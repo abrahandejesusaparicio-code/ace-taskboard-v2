@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { closestCorners, DndContext, DragOverlay, KeyboardSensor, PointerSensor, TouchSensor, useDroppable, useSensor, useSensors, type DragEndEvent, type DragOverEvent } from "@dnd-kit/core";
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { ArrowDownWideNarrow, CheckCheck, Columns3, List, ListFilter, Plus, SearchX, Sparkles } from "lucide-react";
@@ -11,6 +11,7 @@ import { Button, Card, ConfirmButton, cx, Disclosure, Dot, Empty, IconButton, Se
 import { askToSignIn } from "@/lib/account/account";
 import { NO_SESSION } from "@/lib/account/guard.ts";
 import { sorter, SORTS, type Sort } from "@/lib/board.ts";
+import { useSlide } from "@/lib/motion";
 import { usePrefs } from "@/lib/prefs";
 import { fold } from "@/lib/pulse/link.ts";
 import { isAt, isSettled, STAGES, type Stage } from "@/lib/pulse/work.ts";
@@ -57,7 +58,7 @@ export default function Board() {
   }
   return (
     <>
-      {tasks.error && <p role="alert" className="mb-4 rounded-ctl bg-peach px-4 py-2.5 text-[13px] text-peach-ink">{tasks.error === NO_SESSION ? t("Tu sesión terminó; esta es la última copia del tablero.", "Your session ended; this is the last copy of the board.") : t("No se pudo leer el tablero; esta es la última copia.", "The board couldn't be read; this is the last copy.")} <button type="button" onClick={() => (tasks.error === NO_SESSION ? askToSignIn() : tasks.refresh())} className="font-semibold underline underline-offset-4">{tasks.error === NO_SESSION ? t("Entrar", "Sign in") : t("Reintentar", "Try again")}</button></p>}
+      {tasks.error && <p role="alert" className="mb-4 rounded-ctl bg-peach px-4 py-2.5 text-[13px] text-peach-ink">{tasks.error === NO_SESSION ? t("Tu sesión terminó; esta es la última copia del tablero.", "Your session ended; this is the last copy of the board.") : t("No se pudo leer el tablero; esta es la última copia.", "The board couldn't be read; this is the last copy.")} <button type="button" onClick={() => (tasks.error === NO_SESSION ? askToSignIn() : tasks.refresh())} className="plain font-semibold underline underline-offset-4">{tasks.error === NO_SESSION ? t("Entrar", "Sign in") : t("Reintentar", "Try again")}</button></p>}
       <div className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-2.5">
         <Segmented<Priority | "all">
           className="max-sm:w-full max-sm:[&>*]:flex-1 max-sm:[&>*]:px-2"
@@ -70,7 +71,7 @@ export default function Board() {
         <Choice icon={ListFilter} label={t("Filtrar por estado en Moodle", "Filter by status in Moodle")} value={stage} on={stage !== "any"} onChange={(v) => setStage(v as Stage | "any")} options={["any", ...STAGES].map((s) => [s, STAGE[s as Stage]])} />
         <div className="flex items-center gap-2 sm:ml-auto">
           <Choice icon={ArrowDownWideNarrow} label={t("Ordenar por", "Sort by")} value={sort} on={sort !== "mine"} onChange={(v) => set({ sort: v })} options={SORTS.map((s) => [s, SORT[s]])} />
-          <IconButton icon={view === "list" ? Columns3 : List} label={view === "list" ? t("Ver en columnas", "Show as columns") : t("Ver en lista", "Show as a list")} onClick={() => set({ boardView: view === "list" ? "columns" : "list" })} className="h-10 w-10 border border-line bg-surface sm:hidden" />
+          <IconButton icon={view === "list" ? Columns3 : List} label={view === "list" ? t("Ver en columnas", "Show as columns") : t("Ver en lista", "Show as a list")} onClick={() => set({ boardView: view === "list" ? "columns" : "list" })} className="!h-10 !w-10 border border-line bg-surface sm:hidden" />
           <div className="flex shrink-0 gap-1 rounded-full bg-sunken p-1 max-sm:hidden">
             <IconButton icon={Columns3} label={t("Ver en columnas", "Show as columns")} aria-pressed={view === "columns"} active={view === "columns"} onClick={() => set({ boardView: "columns" })} className="!h-8 !w-8" />
             <IconButton icon={List} label={t("Ver en lista", "Show as a list")} aria-pressed={view === "list"} active={view === "list"} onClick={() => set({ boardView: "list" })} className="!h-8 !w-8" />
@@ -121,6 +122,9 @@ function ColumnsView({ open, items, manual, only, subject, onMove }: { open: Cou
   useEffect(() => {
     if (!active) setCols(fromTasks);
   }, [fromTasks, active]);
+  // The cards close the gap one leaves. Not around a drag, which moves them itself.
+  const dropped = useRef(0);
+  const list = useSlide<HTMLDivElement>(!!active || Date.now() - dropped.current < 400);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -142,6 +146,7 @@ function ColumnsView({ open, items, manual, only, subject, onMove }: { open: Cou
   };
   const end = ({ active: a, over: o }: DragEndEvent) => {
     setActive(null);
+    dropped.current = Date.now();
     const id = String(a.id);
     const to = o && holding(cols, id);
     const was = holding(fromTasks, id);
@@ -160,8 +165,8 @@ function ColumnsView({ open, items, manual, only, subject, onMove }: { open: Cou
   };
 
   return (
-    <DndContext sensors={sensors} collisionDetection={closestCorners} onDragStart={(e) => setActive(String(e.active.id))} onDragOver={over} onDragEnd={end} onDragCancel={() => (setActive(null), setCols(fromTasks))}>
-      <div className={cx("grid items-start gap-5", !only && "md:grid-cols-3")}>
+    <DndContext sensors={sensors} collisionDetection={closestCorners} onDragStart={(e) => setActive(String(e.active.id))} onDragOver={over} onDragEnd={end} onDragCancel={() => ((dropped.current = Date.now()), setActive(null), setCols(fromTasks))}>
+      <div ref={list} className={cx("cascade grid items-start gap-5", !only && "md:grid-cols-3")}>
         {(only ? [only] : PRIORITIES).map((p) => <Column key={p} priority={p} ids={cols[p]} items={items} manual={manual} subject={subject} wide={!!only} />)}
       </div>
       <DragOverlay>{active && items.get(active) ? <FloatingCard work={items.get(active)!} /> : null}</DragOverlay>

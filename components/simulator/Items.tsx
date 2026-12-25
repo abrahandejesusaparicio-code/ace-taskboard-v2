@@ -111,7 +111,7 @@ function Row({ item: i, run, target, change, focused }: { item: ResolvedItem; ru
           need <= 0 ? <span>{t(`Llegas a ${goal} aun con 0 aquí`, `You reach ${goal} even with 0 here`)}</span>
           : need > 100 + 1e-9 ? <span>{t(`Ni con 100 aquí llegas a ${goal}`, `Not even 100 here reaches ${goal}`)}</span>
           : origin === "set" && Math.abs(v - exact!) < 0.05 ? <span className="font-semibold text-lavender-ink">{t(`Justo lo que necesitas para ${goal}`, `Exactly what you need for ${goal}`)}</span>
-          : <button type="button" onClick={() => set(exact)} className="font-semibold text-lavender-ink underline decoration-lavender-ink/30 underline-offset-4 hover:decoration-lavender-ink">{t(`Para ${goal} necesitas ${needed(need)} aquí`, `${goal} takes ${needed(need)} here`)}</button>
+          : <button type="button" onClick={() => set(exact)} className="plain font-semibold text-lavender-ink underline decoration-lavender-ink/30 underline-offset-4 hover:decoration-lavender-ink">{t(`Para ${goal} necesitas ${needed(need)} aquí`, `${goal} takes ${needed(need)} here`)}</button>
         )}
       </div>
     </li>
