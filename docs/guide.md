@@ -115,6 +115,7 @@ Everything is in `lib/grades`, with no interface code inside.
 - **What you type wins.** If Moodle changes its weights later, the app keeps yours and asks you to review them.
 - **The term average is a plain average** of your courses, and says so. It is not a GPA.
 - **A miss is never rounded into a pass.** 70.99 is shown as 70.99.
+- **An exam waits for its grade.** Once its date passes it isn't late, and having nothing handed in is never a zero (`lib/grades/exam.ts`). While Moodle still takes files, it stays pending two more days, in case it had to be uploaded.
 
 The rules start at 71 to pass and reválida from 61, without rounding. Change them in Settings if your faculty does it differently.
 

@@ -3,6 +3,7 @@
 
 import type { Analysis } from "../grades/analyze.ts";
 import { prioritize, type Priority as Rank } from "../grades/priority.ts";
+import { isExam } from "../grades/exam.ts";
 import type { ItemState, ResolvedItem } from "../grades/types.ts";
 import { assignmentState, deadlines, type Assignment, type AssignmentState } from "../moodle/assignments.ts";
 import type { Task } from "../types.ts";
@@ -39,8 +40,11 @@ export interface Work<C extends CourseLike = CourseLike> {
 /** Nothing left to do about it: done on the board, already in Moodle, or its course is over. */
 export const isSettled = (w: Work) => !!w.task?.completed || w.over || w.state === "submitted" || w.state === "graded" || w.state === "excluded";
 
+/** An exam already taken: nothing was handed in here, and only the grade is missing. */
+export const onlyGrade = (w: Work) => w.state === "submitted" && (w.handin ? w.handin === "taken" : isExam(w.title));
+
 /** An assignment says how it stands even when it isn't in the gradebook. */
-const STANDS: Partial<Record<AssignmentState, ItemState>> = { soon: "upcoming", open: "open", draft: "open", reopened: "open", late: "late", submitted: "submitted", graded: "graded", closed: "closed" };
+const STANDS: Partial<Record<AssignmentState, ItemState>> = { soon: "upcoming", open: "open", draft: "open", reopened: "open", late: "late", submitted: "submitted", taken: "submitted", graded: "graded", closed: "closed" };
 type Assignments = Record<string, Assignment>;
 const handin = (cmid: number | null | undefined, item: ResolvedItem | null, assignments: Assignments, now: number) => {
   const a = cmid == null ? null : assignments[cmid];

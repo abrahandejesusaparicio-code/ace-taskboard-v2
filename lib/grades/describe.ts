@@ -38,7 +38,7 @@ export const STATUS: Record<CourseStatus, Text & { hint: Text }> = {
 
 export const STATE: Record<ItemState, Text> = {
   graded: { es: "Calificada", en: "Graded" },
-  submitted: { es: "Entregada, sin nota", en: "Submitted, no grade yet" },
+  submitted: { es: "Esperando la nota", en: "Waiting for its grade" },
   open: { es: "Por entregar", en: "To do" },
   upcoming: { es: "Más adelante", en: "Upcoming" },
   planned: { es: "Sin publicar", en: "Not published yet" },

@@ -71,10 +71,30 @@ test("pending work becomes a task with subject, exact due date and priority", as
 });
 
 test("overdue and not submitted: high priority with the overdue note", async () => {
-  const { tasks } = await run(fake([pend(2, "PRCIAL II", FIS, "2026-10-10", "00:00", true)]));
-  const t = tasks.find((x) => x.external_id === "moodle:FIS-014A:prcial ii")!;
+  const { tasks } = await run(fake([pend(2, "TALLER II", FIS, "2026-10-10", "00:00", true)]));
+  const t = tasks.find((x) => x.external_id === "moodle:FIS-014A:taller ii")!;
   assert.equal(t.priority, "high");
   assert.equal(t.status_note, NOTES.overdue);
+});
+
+test("an exam taken in class waits for its grade, and its grade finishes it", async () => {
+  const key = "moodle:FIS-014A:prcial ii";
+  const exam = pend(2, "PRCIAL II", FIS, "2026-10-10", "00:00", true);
+  const act: Activity = { cmid: 2, instance: 2, module: "assign", title: "PRCIAL II", courseId: 1, course: FIS, due: exam.due, url: exam.url };
+  const { tasks: none } = await run(fake([exam]));
+  assert.ok(!none.some((x) => x.external_id === key), "it is over: nothing to add to the board");
+
+  const store = new MemoryStore(seed);
+  const ops = createOps(store);
+  const see = async () => (await ops.listTasks({ status: "todas" })).find((x) => x.external_id === key)!;
+  await syncMoodle(ops, fake([{ ...exam, overdue: false }], [act]), Date.parse("2026-10-05T15:00:00Z"));
+  const before = (await see()).priority;
+  await syncMoodle(ops, fake([exam], [act]), NOW);
+  assert.deepEqual([(await see()).status_note, (await see()).priority, (await see()).completed], [NOTES.waiting, before, false], "Moodle still lists it");
+  await syncMoodle(ops, fake([], [act]), NOW);
+  assert.deepEqual([(await see()).status_note, (await see()).completed], [NOTES.waiting, false], "Moodle closed it");
+  await syncMoodle(ops, fake([], [act], [2]), NOW);
+  assert.equal((await see()).completed, true, "it was graded");
 });
 
 test("running twice doesn't duplicate", async () => {

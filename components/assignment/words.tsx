@@ -2,7 +2,7 @@
 
 // How an assignment stands and what it accepts, in words.
 
-import { CalendarClock, Circle, CircleCheck, CircleHelp, Clock, Lock, PenLine, Presentation, RotateCcw, Star } from "lucide-react";
+import { CalendarClock, Circle, CircleCheck, CircleHelp, Clock, Hourglass, Lock, PenLine, Presentation, RotateCcw, Star } from "lucide-react";
 import type { Icon, Tone } from "@/components/ui";
 import { isOffline } from "@/lib/offline.ts";
 import type { Lang } from "@/lib/grades/describe.ts";
@@ -19,6 +19,7 @@ import { dueText } from "@/lib/when.ts";
 export const STANDS: Record<AssignmentState, { tone: Tone; icon: Icon; name: [string, string] }> = {
   unknown: { tone: "neutral", icon: CircleHelp, name: ["Sin leer todavía", "Not read yet"] },
   paper: { tone: "neutral", icon: Presentation, name: ["No se entrega en Moodle", "Not handed in through Moodle"] },
+  taken: { tone: "blue", icon: Hourglass, name: ["Esperando la nota", "Waiting for its grade"] },
   soon: { tone: "neutral", icon: CalendarClock, name: ["Aún no abre", "Not open yet"] },
   open: { tone: "blue", icon: Circle, name: ["Por entregar", "To hand in"] },
   late: { tone: "terracotta", icon: Clock, name: ["Vencida, Moodle aún la acepta", "Overdue, Moodle still takes it"] },

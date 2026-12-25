@@ -57,6 +57,19 @@ describe("how an assignment stands", () => {
     assert.equal(assignmentState(toAssignment(raw(), 50, NOW), NOW), "unknown");
   });
 
+  test("an exam that already happened only waits for its grade", () => {
+    const exam = (def: object = {}, last: object = {}) => state({ name: "PARCIAL 2", ...def }, last);
+    assert.equal(exam({ duedate: at(1) }), "open");
+    assert.equal(exam({ duedate: at(-1) }), "late", "Moodle takes files: it could be one to upload");
+    assert.equal(exam({ duedate: at(-3) }), "taken");
+    assert.equal(exam({ duedate: at(-3), cutoffdate: at(-1) }, { canedit: false }), "taken");
+    assert.equal(exam({ nosubmissions: 1, duedate: at(-1) }), "taken");
+    assert.equal(exam({ duedate: at(-3) }, { submission: own({ status: "draft" }) }), "draft", "something was left halfway");
+    assert.equal(exam({ duedate: at(-3) }, { submission: own() }), "submitted");
+    assert.equal(exam({ duedate: at(-3) }, { graded: true }), "graded");
+    assert.equal(assignmentState(toAssignment(raw({ name: "PARCIAL 2", duedate: at(-3) }), 50, NOW), NOW), "unknown", "not read yet");
+  });
+
   test("a draft is never a submission", () => {
     const draft = make({ submissiondrafts: 1 }, { submission: own({ status: "draft" }) });
     assert.equal(assignmentState(draft, NOW), "draft");

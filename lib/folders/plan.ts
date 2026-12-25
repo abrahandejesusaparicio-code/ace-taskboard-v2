@@ -93,7 +93,7 @@ export function isWanted(a: Assignment, options: Options, has: boolean, now: num
   if (options.all || has) return true;
   const state = assignmentState(a, now, graded);
   const { dueAt } = deadlines(a);
-  return !isDone(state) && state !== "closed" && !(state === "paper" && dueAt != null && dueAt < now);
+  return !isDone(state) && state !== "closed" && state !== "taken" && !(state === "paper" && dueAt != null && dueAt < now);
 }
 
 /** What is due first goes first. Then what has no date, and then what already passed, the latest first. */

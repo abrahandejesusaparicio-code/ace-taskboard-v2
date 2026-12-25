@@ -2,13 +2,13 @@
 
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { CircleCheck, GripVertical, Lock, Paperclip, Scale } from "lucide-react";
+import { CircleCheck, GripVertical, Hourglass, Lock, Paperclip, Scale } from "lucide-react";
 import { CheckBox, DueText, halfway, neededText } from "@/components/app/parts";
 import { useApp, type CourseWork } from "@/components/app/state";
 import { cx, Dot, IconButton, Pill } from "@/components/ui";
 import { points } from "@/lib/grades/describe.ts";
 import { useT } from "@/lib/prefs";
-import { isSettled } from "@/lib/pulse/work.ts";
+import { isSettled, onlyGrade } from "@/lib/pulse/work.ts";
 
 /** What a card says. Shared by the board, the card being dragged and the list of done ones. */
 export function CardBody({ work: w, grip }: { work: CourseWork; grip?: React.ReactNode }) {
@@ -37,7 +37,7 @@ export function CardBody({ work: w, grip }: { work: CourseWork; grip?: React.Rea
         {!task.completed && (fresh || w.points != null || handed || w.over || pending) && (
           <p className="mt-2 flex flex-wrap gap-1.5">
             {fresh && <Pill tone="lavender">{t("Nueva", "New")}</Pill>}
-            {handed && <Pill tone="sage" icon={CircleCheck}>{w.state === "graded" ? t("Ya tiene nota", "Already graded") : t("Ya la entregaste", "Already handed in")}</Pill>}
+            {handed && (onlyGrade(w) ? <Pill tone="blue" icon={Hourglass}>{t("Esperando la nota", "Waiting for its grade")}</Pill> : <Pill tone="sage" icon={CircleCheck}>{w.state === "graded" ? t("Ya tiene nota", "Already graded") : t("Ya la entregaste", "Already handed in")}</Pill>)}
             {pending && <Pill tone={pending.tone} icon={pending.icon}>{pending.label}</Pill>}
             {w.over && !handed && <Pill icon={Lock}>{t("La materia ya cerró", "The course is over")}</Pill>}
             {w.points != null && <Pill icon={Scale} title={need.hint}>{points(w.points)} pts{w.needed != null && w.needed > 0 && w.needed <= 100 ? ` · ${t("necesitas", "need")} ${need.value}` : ""}</Pill>}

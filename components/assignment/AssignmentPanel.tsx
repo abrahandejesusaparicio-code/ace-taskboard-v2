@@ -138,7 +138,7 @@ function Facts({ work: w, assignment: a, state, onLeave }: { work: CourseWork; a
   const need = neededText(w, t);
   const worth = w.points ?? (w.item?.weight ? w.item.weight * 100 : null);
   const score = w.item?.state === "graded" ? w.item.score : null;
-  const still = !isDone(state) && state !== "closed";
+  const still = !isDone(state) && state !== "closed" && state !== "taken";
   return (
     <div className="rounded-[18px] border border-line bg-canvas p-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -149,7 +149,7 @@ function Facts({ work: w, assignment: a, state, onLeave }: { work: CourseWork; a
       <dl className="mt-3.5 grid grid-cols-[1.5fr_1fr_1fr] gap-3 text-sm">
         <Fact name={state === "soon" ? t("Abre", "Opens") : t("Entrega", "Due")}><span className={cx("block first-letter:uppercase", still && dueAt != null && dueAt < now && "text-terracotta-ink")}>{state === "soon" ? dueText(a.opensAt!, lang, now) : dueAt ? dueText(dueAt, lang, now) : t("Sin fecha", "No date")}</span></Fact>
         <Fact name={t("Vale", "Worth")}>{worth == null ? "–" : `${points(worth)} pts`}</Fact>
-        {still ? <Fact name={t("Necesitas", "You need")}>{need.value}</Fact> : <Fact name={t("Nota", "Grade")}>{score != null ? grade(score) : state === "submitted" ? t("Pendiente", "Pending") : "–"}</Fact>}
+        {still ? <Fact name={t("Necesitas", "You need")}>{need.value}</Fact> : <Fact name={t("Nota", "Grade")}>{score != null ? grade(score) : state === "submitted" || state === "taken" ? t("Pendiente", "Pending") : "–"}</Fact>}
       </dl>
       {still && closesAt != null && closesAt !== dueAt && <p className="mt-2.5 text-[13px] leading-snug text-muted">{t("Moodle la recibe hasta", "Moodle takes it until")}: {dueText(closesAt, lang, now)}.</p>}
       {a.submission?.extendedTo != null && <p className="mt-2.5 text-[13px] leading-snug text-muted">{t("Es la prórroga que te dio el profesor.", "This is the extension your teacher gave you.")}</p>}
@@ -176,6 +176,7 @@ function Mine({ assignment: a, state, hand, course, ref }: { assignment: Assignm
   const says: Partial<Record<AssignmentState, string>> = {
     unknown: t("Todavía no se ha leído si la entregaste.", "Whether you handed it in hasn't been read yet."),
     paper: t("Se entrega en clase o por otro medio, no aquí.", "It is handed in at class or some other way, not here."),
+    taken: t("En Moodle no hay nada entregado. Si lo hiciste en clase, solo falta que pongan la nota.", "Nothing is handed in on Moodle. If you took it in class, only the grade is missing."),
     soon: t("Todavía no se puede entregar.", "It can't be handed in yet."),
     open: t("Todavía no has entregado nada.", "You haven't handed anything in yet."),
     late: t("No la has entregado. Quedará marcada como tardía.", "You haven't handed it in. It will be marked as late."),
@@ -187,7 +188,7 @@ function Mine({ assignment: a, state, hand, course, ref }: { assignment: Assignm
   const connect = () => (view(null), setPanel("sync"));
   // Nobody hands in again what they don't remember changing.
   const later = hand.can && !hand.editing && !hand.running ? (hand.work ?? []).filter((f) => against(f, a, handin.went[a.cmid]) === "later").map((f) => nameOf(f.path)) : [];
-  const rules = hand.editing || (!isDone(state) && state !== "closed" && state !== "paper") ? rulesText(a.rules, t, hand.why) : [];
+  const rules = hand.editing || (!isDone(state) && state !== "closed" && state !== "paper" && state !== "taken") ? rulesText(a.rules, t, hand.why) : [];
   return (
     <Section ref={ref} title={t("Tu entrega", "Your submission")}>
       {hand.end && !hand.end.error ? null : <p>{line}{isDone(state) && takesChanges(a, now) && <span className="text-muted"> {closesAt ? t(`Puedes cambiarla hasta: ${dueText(closesAt, lang, now)}.`, `You can change it until: ${dueText(closesAt, lang, now)}.`) : t("Moodle todavía deja cambiarla.", "Moodle still lets you change it.")}</span>}</p>}

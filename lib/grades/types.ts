@@ -15,7 +15,7 @@ export type WeightSource =
 
 export type ItemState =
   | "graded" // final value known (a confirmed zero is a graded item with score 0)
-  | "submitted" // handed in, waiting for a grade: an uncertain result, not an opportunity
+  | "submitted" // handed in, or an exam already taken (exam.ts), waiting for a grade: an uncertain result, not an opportunity
   | "open" // can be done right now
   | "upcoming" // exists, but opens or happens later
   | "planned" // announced by the student or by the syllabus, not published in Moodle yet

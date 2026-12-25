@@ -135,7 +135,8 @@ export function moodleSourceWith(call: Caller, opts: { now?: number; lookbackDay
         if (a.module === "assign") {
           const s = await call("mod_assign_get_submission_status", { assignid: a.instance });
           const st = s.lastattempt?.submission?.status ?? s.lastattempt?.teamsubmission?.status;
-          return st === "submitted";
+          // A graded one is finished too: an exam taken in class has a score and nothing handed in.
+          return st === "submitted" || s.lastattempt?.graded === true || s.feedback?.grade?.grade != null;
         }
         const r = await call("mod_quiz_get_user_attempts", { quizid: a.instance, status: "finished" });
         return (r.attempts ?? []).length > 0;

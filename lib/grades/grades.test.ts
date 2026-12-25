@@ -224,6 +224,16 @@ describe("states", () => {
     assert.equal(one({ due: inDays(-2), submitted: null }).leaf.state, "unknown", "a failed check is not a missed hand-in");
   });
 
+  test("an exam that closed with nothing handed in waits for its grade: it isn't a zero", () => {
+    const exam = one({ name: "Parcial 2", due: inDays(-9), cutoff: inDays(-8) });
+    assert.equal(exam.leaf.state, "submitted");
+    assert.equal(exam.leaf.zeroAssumed, false);
+    close(exam.a.best, 90);
+    assert.equal(exam.a.opportunities.length, 0, "nothing to do about it");
+    assert.equal(one({ name: "Parcial 2", due: inDays(-1) }).leaf.state, "late", "Moodle still takes files");
+    assert.equal(one({ name: "Parcial 2", due: inDays(-9), grade: 55 }).leaf.state, "graded");
+  });
+
   test("a blank is never a zero: it stays possible", () => {
     const { a } = one({ due: inDays(3) });
     close(a.worst, 40);

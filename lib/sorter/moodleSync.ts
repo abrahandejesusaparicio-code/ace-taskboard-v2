@@ -3,9 +3,11 @@
 // 1. Everything Moodle says still needs action becomes a task (or updates its
 //    task): exact due date/time, subject from the schedule, "Vencida" if late.
 // 2. Open Moodle tasks that Moodle no longer lists as pending are checked one by
-//    one: only a positive "submitted / attempted" from Moodle completes them.
+//    one: only a positive "submitted / attempted / graded" from Moodle completes them.
+// 3. An exam whose date passed is never overdue: it waits for its grade (lib/grades/exam.ts).
 
 import { dueAt, priorityFor, type Ops, type Task } from "../ace-ops/ops.ts";
+import { awaitsGrade, isExam } from "../grades/exam.ts";
 import { cmidOf, exactId, externalIds, normalizeTitle, prettyTitle, type Course } from "./moodle.ts";
 import type { Activity, MoodleSource, Pending } from "./moodleApi.ts";
 import { NOTES, type LogLine } from "./plan.ts";
@@ -81,7 +83,14 @@ export async function syncMoodle(ops: Ops, src: MoodleSource, now = Date.now()):
       continue;
     }
     const due = p.due ?? { date: null, time: null };
-    const priority = p.overdue ? "high" : priorityFor({ due_date: due.date, due_time: due.time }, now);
+    // Moodle goes on listing an exam taken in class until its score is there.
+    const at = due.date ? dueAt({ due_date: due.date, due_time: due.time } as Task) : null;
+    const waits = p.overdue && awaitsGrade(p.title, { dueAt: at, closesAt: null, takes: true }, now);
+    if (waits && (!task || task.completed)) {
+      say("sin cambios", `"${title}" ya pasó y espera su nota`, task?.id);
+      continue;
+    }
+    const priority = waits ? task!.priority : p.overdue ? "high" : priorityFor({ due_date: due.date, due_time: due.time }, now);
     if (!task) {
       const { task: t } = await ops.createTask({
         title,
@@ -107,10 +116,11 @@ export async function syncMoodle(ops: Ops, src: MoodleSource, now = Date.now()):
     if (!task.external_id) patch.external_id = id;
     if (!task.subject_id && subject) patch.subject_id = subject.id;
     if (task.source === "moodle" && task.priority !== priority) patch.priority = priority;
-    if (p.overdue && task.status_note !== NOTES.overdue) patch.status_note = NOTES.overdue;
+    const note = waits ? NOTES.waiting : p.overdue ? NOTES.overdue : null;
+    if (note && task.status_note !== note) patch.status_note = note;
     if (Object.keys(patch).length) {
       await ops.updateTask(task.id, patch);
-      const bits = [patch.due_date && `vence ${patch.due_date} ${patch.due_time}`, patch.status_note && "vencida → prioridad alta"].filter(Boolean);
+      const bits = [patch.due_date && `vence ${patch.due_date} ${patch.due_time}`, patch.status_note && (waits ? "espera su nota" : "vencida → prioridad alta")].filter(Boolean);
       say("actualizada", `"${task.title}"${bits.length ? ` → ${bits.join(", ")}` : ""}`, task.id);
     } else say("sin cambios", `"${task.title}" ya estaba al día`, task.id);
   }
@@ -140,7 +150,10 @@ export async function syncMoodle(ops: Ops, src: MoodleSource, now = Date.now()):
       else {
         // not submitted and Moodle doesn't list it as actionable: usually it closed long ago
         const at = dueAt(t);
-        if (at != null && at < now && t.status_note !== NOTES.overdue) {
+        if (at != null && at < now && isExam(t.title)) {
+          if (t.status_note !== NOTES.waiting) await ops.updateTask(t.id, { status_note: NOTES.waiting });
+          say(t.status_note === NOTES.waiting ? "sin cambios" : "actualizada", `"${t.title}" ya pasó y espera su nota`, t.id);
+        } else if (at != null && at < now && t.status_note !== NOTES.overdue) {
           await ops.updateTask(t.id, { priority: "high", status_note: NOTES.overdue });
           say("actualizada", `"${t.title}" venció sin entrega → prioridad alta`, t.id);
         } else say("sin cambios", `"${t.title}" sigue pendiente`, t.id);

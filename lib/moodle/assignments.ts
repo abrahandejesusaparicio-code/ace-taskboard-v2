@@ -1,6 +1,7 @@
 // One assignment, complete: what the teacher asks for, what Moodle accepts and what was
 // handed in. No browser or Node code, so the app and the organizer read it the same way.
 
+import { awaitsGrade } from "../grades/exam.ts";
 import type { ActivityInfo } from "../grades/moodle.ts";
 import type { Gradebook } from "../grades/types.ts";
 import { prettyTitle } from "../sorter/moodle.ts";
@@ -184,6 +185,7 @@ export function newest(fresh: Assignment, was?: Assignment): Assignment {
 export type AssignmentState =
   | "unknown" // Moodle hasn't said yet
   | "paper" // it isn't handed in through Moodle
+  | "taken" // an exam whose date passed with nothing handed in here: only its grade is missing
   | "soon" // not open yet
   | "open"
   | "late" // past its date, Moodle still takes it
@@ -198,10 +200,14 @@ export function assignmentState(a: Assignment, now: number, graded = false): Ass
   if (s?.status === "reopened" && s.editable) return "reopened";
   if (s?.graded || graded) return "graded";
   if (s?.status === "submitted") return "submitted";
+  const dates = deadlines(a);
+  // Not read yet is not the same as nothing handed in, and a draft is something of theirs left halfway.
+  const said = !a.online || (s != null && s.status !== "draft");
+  if (said && !(a.opensAt && a.opensAt > now) && awaitsGrade(a.title, { ...dates, takes: a.online && !!s?.editable && !s.locked }, now)) return "taken";
   if (!a.online) return "paper";
   if (!s) return "unknown";
   if (a.opensAt && a.opensAt > now) return "soon";
-  const { dueAt, closesAt } = deadlines(a);
+  const { dueAt, closesAt } = dates;
   if (s.locked || !s.editable || (closesAt != null && closesAt < now)) return "closed";
   if (s.status === "draft") return "draft";
   return dueAt != null && dueAt < now ? "late" : "open";

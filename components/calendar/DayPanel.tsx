@@ -7,7 +7,7 @@ import { Button, cx, Dot, Pill } from "@/components/ui";
 import { sameDay, toISODate } from "@/lib/dateRange";
 import { points } from "@/lib/grades/describe.ts";
 import { usePrefs } from "@/lib/prefs";
-import { isSettled } from "@/lib/pulse/work.ts";
+import { isSettled, onlyGrade } from "@/lib/pulse/work.ts";
 import { clock, longDate } from "@/lib/when.ts";
 import { useAgenda } from "./agenda";
 import DayTimeline, { hoursOf } from "./DayTimeline";
@@ -63,7 +63,7 @@ function DueRow({ work: w }: { work: CourseWork }) {
           {subject && <span className="inline-flex items-center gap-1.5"><Dot color={subject.color} className="h-2 w-2" />{subject.name}</span>}
           <span>{clock(w.dueAt!)}</span>
           {!done && w.points != null && <span>{points(w.points)} pts</span>}
-          {done && !w.task?.completed && (w.state === "graded" || w.state === "submitted" ? <Pill tone="sage" icon={CircleCheck}>{w.state === "graded" ? t("Ya tiene nota", "Already graded") : t("Entregada", "Handed in")}</Pill> : <Pill icon={Lock}>{t("La materia ya cerró", "The course is over")}</Pill>)}
+          {done && !w.task?.completed && (w.state === "graded" || w.state === "submitted" ? <Pill tone="sage" icon={CircleCheck}>{w.state === "graded" ? t("Ya tiene nota", "Already graded") : onlyGrade(w) ? t("Esperando la nota", "Waiting for its grade") : t("Entregada", "Handed in")}</Pill> : <Pill icon={Lock}>{t("La materia ya cerró", "The course is over")}</Pill>)}
         </p>
       </div>
       {url && !done && <a href={url} target="_blank" rel="noopener noreferrer" aria-label={t(`Abrir ${w.title} en Moodle`, `Open ${w.title} in Moodle`)} title="Moodle" className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted hover:bg-sunken hover:text-ink"><ArrowUpRight className="h-4 w-4" /></a>}

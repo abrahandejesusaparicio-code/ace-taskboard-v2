@@ -23,6 +23,7 @@ import type {
   ResolvedNode,
   WeightSource,
 } from "./types.ts";
+import { awaitsGrade } from "./exam.ts";
 
 const DAY = 86_400_000;
 const TOL = 0.005; // half a percent: syllabus weights are whole numbers, Moodle rounds to 5 decimals
@@ -31,7 +32,7 @@ const CLOSING_DAYS = 30;
 
 export function phaseOf(book: Gradebook, now: number): Phase {
   if (!book.endsAt || now <= book.endsAt) return "active";
-  const waiting = book.items.some((i) => i.score == null && (i.submitted === true || i.hidden));
+  const waiting = book.items.some((i) => i.score == null && (i.submitted === true || i.hidden || awaitsGrade(i.name, { dueAt: i.dueAt, closesAt: i.closesAt, takes: i.online }, now)));
   return waiting && now - book.endsAt < CLOSING_DAYS * DAY ? "closing" : "ended";
 }
 
@@ -44,6 +45,7 @@ export function stateOf(item: GradeItem, overrides: CourseOverrides, phase: Phas
   if (said) return said;
   if (item.hidden || item.submitted === true) return "submitted";
   if (item.opensAt && item.opensAt > now) return "upcoming";
+  if (awaitsGrade(item.name, { dueAt: item.dueAt, closesAt: item.closesAt, takes: item.online }, now)) return "submitted";
   if (item.module === "quiz") {
     if (!item.closesAt || item.closesAt >= now) return "open";
     return item.submitted === false ? "closed" : "unknown";

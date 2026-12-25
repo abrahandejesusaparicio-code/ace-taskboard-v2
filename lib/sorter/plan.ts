@@ -17,6 +17,7 @@ export interface LogLine {
 export const NOTES = {
   submitted: "Entregada en Moodle",
   overdue: "Vencida en Moodle",
+  waiting: "Esperando la nota",
   cancelled: "Cancelada en Moodle",
   feedback: "Comentario del profesor en Moodle",
 };
