@@ -169,7 +169,7 @@ Supabase's own emails go only to the members of your project's team, about two a
 
 ## What comes next
 
-The official timetable from the student portal, notices when a class changes, and an AI on the home server: [schedule.md](schedule.md).
+What is left, in order: [schedule.md](schedule.md).
 
 ## Retiring the first version
 
