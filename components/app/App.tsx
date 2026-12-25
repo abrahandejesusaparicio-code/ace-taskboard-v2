@@ -1,10 +1,13 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
+import { Gate } from "@/components/login/Gate";
 import { keepHistoryMarks } from "@/components/ui";
 import { ToastProvider } from "@/components/ui/toast";
 import Overview from "@/components/overview/Overview";
 import TaskEditor from "@/components/tasks/TaskEditor";
+import { catchFiles } from "@/lib/dropped";
+import { followSystemBars, openLinksOutside } from "@/lib/native";
 import { PrefsProvider } from "@/lib/prefs";
 import { useRoute } from "@/lib/route";
 import { Boundary } from "./Boundary";
@@ -41,26 +44,30 @@ function Screens() {
   return <div key={view === "subjects" ? `${view}${id ?? ""}` : view} className="animate-rise"><Boundary><Screen /></Boundary></div>;
 }
 
-/** `onReady` tells that the first screen is there, so the entry animation can give way. */
+/** `onReady` tells that there is something to look at, so the entry animation can give way. */
 export default function App({ onReady }: { onReady: () => void }) {
+  useLayoutEffect(followSystemBars, []);
+  useEffect(openLinksOutside, []);
+  useEffect(catchFiles, []);
   useEffect(() => {
     keepHistoryMarks();
-    onReady();
     const id = setTimeout(bringScreens, 2000); // once the entry animation is over
     return () => clearTimeout(id);
-  }, [onReady]);
+  }, []);
   return (
     <PrefsProvider>
-      <UiProvider>
-        <ToastProvider>
-          <AppProvider>
-            <Shell><Screens /></Shell>
-            <AssignmentPanel />
-            <TaskEditor />
-            <FolderSetup />
-          </AppProvider>
-        </ToastProvider>
-      </UiProvider>
+      <Gate onReady={onReady}>
+        <UiProvider>
+          <ToastProvider>
+            <AppProvider>
+              <Shell><Screens /></Shell>
+              <AssignmentPanel />
+              <TaskEditor />
+              <FolderSetup />
+            </AppProvider>
+          </ToastProvider>
+        </UiProvider>
+      </Gate>
     </PrefsProvider>
   );
 }

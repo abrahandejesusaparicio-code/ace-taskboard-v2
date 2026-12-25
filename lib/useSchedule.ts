@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { keepCopy, lastCopy } from "./cloud";
+import { follow } from "./live";
 import { supabase } from "./supabaseClient";
 import {
   courseColor,
@@ -90,29 +91,7 @@ export function useSchedule(onFail: (message: string) => void) {
     [fetchAll],
   );
 
-  useEffect(() => {
-    fetchAll();
-
-    const channel = supabase
-      .channel("schedule-realtime")
-      .on("postgres_changes", { event: "*", schema: "public", table: "schedule_profile" }, () => {
-        if (Date.now() < suppressUntil.current) return;
-        fetchAll();
-      })
-      .on("postgres_changes", { event: "*", schema: "public", table: "courses" }, () => {
-        if (Date.now() < suppressUntil.current) return;
-        fetchAll();
-      })
-      .on("postgres_changes", { event: "*", schema: "public", table: "schedule_entries" }, () => {
-        if (Date.now() < suppressUntil.current) return;
-        fetchAll();
-      })
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, [fetchAll]);
+  useEffect(() => follow("schedule-realtime", ["schedule_profile", "courses", "schedule_entries"], fetchAll, suppressUntil), [fetchAll]);
 
   // ── Color resolution ──────────────────────────────────────────────
   // Course code → palette index, by imported order, so colors are stable.

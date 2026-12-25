@@ -4,7 +4,7 @@
 
 import { CalendarClock, Circle, CircleCheck, CircleHelp, Clock, Lock, PenLine, Presentation, RotateCcw, Star } from "lucide-react";
 import type { Icon, Tone } from "@/components/ui";
-import { isOffline } from "@/lib/cloud";
+import { isOffline } from "@/lib/offline.ts";
 import type { Lang } from "@/lib/grades/describe.ts";
 import type { Assignment, AssignmentState, Rules } from "@/lib/moodle/assignments.ts";
 import { deadlines } from "@/lib/moodle/assignments.ts";

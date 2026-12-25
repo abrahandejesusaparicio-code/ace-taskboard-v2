@@ -19,6 +19,8 @@ export default function LaunchAnimation({ ready }: { ready: boolean }) {
     const leave = () => {
       if (page.dataset.launch !== "in") return;
       clearTimeout(timer);
+      // The sign-in page has the same disk in the same place, and opens it (components/login).
+      if (document.querySelector("[data-login]")) return void delete page.dataset.launch;
       page.dataset.launch = "out";
       timer = window.setTimeout(() => delete page.dataset.launch, 320);
     };

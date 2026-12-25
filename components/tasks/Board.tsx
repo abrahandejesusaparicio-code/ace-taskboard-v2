@@ -8,6 +8,9 @@ import { PRIORITY, SubjectSelect } from "@/components/app/parts";
 import { useApp, type CourseWork } from "@/components/app/state";
 import { useUi } from "@/components/app/ui-state";
 import { Button, Card, ConfirmButton, cx, Disclosure, Dot, Empty, IconButton, Segmented, type Icon } from "@/components/ui";
+import { askToSignIn } from "@/lib/account/account";
+import { NO_SESSION } from "@/lib/account/guard.ts";
+import { READS_PDF } from "@/lib/api";
 import { sorter, SORTS, type Sort } from "@/lib/board.ts";
 import { usePrefs } from "@/lib/prefs";
 import { fold } from "@/lib/pulse/link.ts";
@@ -51,11 +54,11 @@ export default function Board() {
   const SORT: Record<Sort, string> = { mine: t("Mi orden", "My order"), due: t("Fecha de entrega", "Due date"), weight: t("Peso en la nota", "Weight in the grade"), impact: t("Qué conviene más", "What helps most") };
 
   if (!tasks.tasks.length && !tasks.loading) {
-    return <Card className="!p-0"><Empty icon={Sparkles} title={t("Tu tablero está vacío", "Your board is empty")}>{t("Sincroniza con Moodle para traer tus entregas, importa un PDF o escribe la primera.", "Sync with Moodle to bring in your assignments, import a PDF or write the first one.")}</Empty></Card>;
+    return <Card className="!p-0"><Empty icon={Sparkles} title={t("Tu tablero está vacío", "Your board is empty")}>{READS_PDF ? t("Sincroniza con Moodle para traer tus entregas, importa un PDF o escribe la primera.", "Sync with Moodle to bring in your assignments, import a PDF or write the first one.") : t("Sincroniza con Moodle para traer tus entregas o escribe la primera.", "Sync with Moodle to bring in your assignments or write the first one.")}</Empty></Card>;
   }
   return (
     <>
-      {tasks.error && <p role="alert" className="mb-4 rounded-ctl bg-peach px-4 py-2.5 text-[13px] text-peach-ink">{t("No se pudo leer el tablero; esta es la última copia.", "The board couldn't be read; this is the last copy.")} <button type="button" onClick={() => tasks.refresh()} className="font-semibold underline underline-offset-4">{t("Reintentar", "Try again")}</button></p>}
+      {tasks.error && <p role="alert" className="mb-4 rounded-ctl bg-peach px-4 py-2.5 text-[13px] text-peach-ink">{tasks.error === NO_SESSION ? t("Tu sesión terminó; esta es la última copia del tablero.", "Your session ended; this is the last copy of the board.") : t("No se pudo leer el tablero; esta es la última copia.", "The board couldn't be read; this is the last copy.")} <button type="button" onClick={() => (tasks.error === NO_SESSION ? askToSignIn() : tasks.refresh())} className="font-semibold underline underline-offset-4">{tasks.error === NO_SESSION ? t("Entrar", "Sign in") : t("Reintentar", "Try again")}</button></p>}
       <div className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-2.5">
         <Segmented<Priority | "all">
           className="max-sm:w-full max-sm:[&>*]:flex-1 max-sm:[&>*]:px-2"

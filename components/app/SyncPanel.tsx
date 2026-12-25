@@ -4,10 +4,12 @@ import { useState, type FormEvent } from "react";
 import { BookOpen, CheckCircle2, CircleAlert, CloudOff, FlaskConical, FolderTree, KanbanSquare, Lock, MessageSquareHeart, PlugZap, RefreshCw } from "lucide-react";
 import { foldersText } from "@/components/folders/words";
 import { Button, cx, Field, Pill, Sheet, type Icon, type Tone } from "@/components/ui";
+import { NO_SESSION } from "@/lib/account/guard.ts";
 import { DEMO, setDemo } from "@/lib/pulse/demoFlag.ts";
 import { MOODLE_ACCESS } from "@/lib/moodle/transport.ts";
 import type { PartStatus } from "@/lib/pulse/storage.ts";
 import { useT } from "@/lib/prefs";
+import { inEnglish } from "@/lib/said.ts";
 import { standing } from "@/lib/folders/useFolders";
 import { ago } from "@/lib/when.ts";
 import { useApp } from "./state";
@@ -60,7 +62,7 @@ function PartRow({ icon: I, name, status, partialText, okText, paused }: { icon:
         <p className="font-semibold">{name}</p>
         <p className="text-[13px] text-muted">{when ? `${t("Última lectura", "Last read")}: ${when}` : t("Todavía no se ha leído.", "Not read yet.")}</p>
         {status.state === "partial" && <p className="mt-1 text-[13px] text-peach-ink">{status.message ? `${partialText}: ${status.message}` : t("Faltaron algunas fechas o entregas; se muestran las anteriores.", "Some dates or submissions were missing; the previous ones are shown.")}</p>}
-        {status.state === "error" && <p className="mt-1 text-[13px] text-terracotta-ink">{status.auth ? t("Moodle pide iniciar sesión otra vez. Tus datos siguen aquí.", "Moodle wants you to sign in again. Your data is still here.") : `${status.message ?? ""} ${t("Se conserva lo anterior.", "The previous data is kept.")}`}</p>}
+        {status.state === "error" && <p className="mt-1 text-[13px] text-terracotta-ink">{status.auth ? t("Moodle pide iniciar sesión otra vez. Tus datos siguen aquí.", "Moodle wants you to sign in again. Your data is still here.") : `${status.message === NO_SESSION ? t("Tu sesión en el tablero terminó: entra otra vez.", "Your board session ended: sign in again.") : (status.message ?? "")} ${t("Se conserva lo anterior.", "The previous data is kept.")}`}</p>}
         {status.state === "ok" && (status.message ?? okText)?.split("\n").map((line) => <p key={line} className="mt-1 text-[13px] text-soft">{line}</p>)}
       </div>
       <Pill tone={look[status.state].tone} className="self-start">{look[status.state].label}</Pill>
@@ -163,7 +165,8 @@ function Connect() {
     try {
       await pulse.login(user, password);
     } catch (err) {
-      setError((err as Error).message);
+      const said = (err as Error).message;
+      setError(t(said, inEnglish(said)));
     } finally {
       setPassword("");
       setBusy(false);

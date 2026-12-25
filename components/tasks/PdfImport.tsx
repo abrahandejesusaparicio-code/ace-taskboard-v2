@@ -6,7 +6,7 @@ import { CheckBox, PRIORITY } from "@/components/app/parts";
 import { useApp } from "@/components/app/state";
 import { Button, Dot, Sheet } from "@/components/ui";
 import { useToast } from "@/components/ui/toast";
-import { apiPost } from "@/lib/native";
+import { apiPost } from "@/lib/api";
 import { pdfError } from "@/lib/pdfError.ts";
 import { usePrefs } from "@/lib/prefs";
 import { fold } from "@/lib/pulse/link.ts";

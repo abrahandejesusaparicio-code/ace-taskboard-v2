@@ -272,7 +272,8 @@ pub struct Reply {
 }
 
 /// multipart/form-data POST to the board's backend (the PDF → tasks AI routes).
-pub fn backend_post(path: &str, fields: Vec<(String, String)>, file: Option<FilePart>) -> Result<Reply, String> {
+/// `proof` is the session of the board's account: the website reads nothing for someone it doesn't know.
+pub fn backend_post(path: &str, fields: Vec<(String, String)>, file: Option<FilePart>, proof: Option<&str>) -> Result<Reply, String> {
     if !path.starts_with("/api/") {
         return Err("ruta no permitida".into());
     }
@@ -291,10 +292,14 @@ pub fn backend_post(path: &str, fields: Vec<(String, String)>, file: Option<File
     body.extend(format!("--{boundary}--\r\n").as_bytes());
 
     static A: OnceLock<ureq::Agent> = OnceLock::new();
-    let mut r = A
+    let mut request = A
         .get_or_init(|| agent(false, "ACE-Taskboard", 120))
         .post(&format!("{BACKEND}{path}"))
-        .header("content-type", &format!("multipart/form-data; boundary={boundary}"))
+        .header("content-type", &format!("multipart/form-data; boundary={boundary}"));
+    if let Some(proof) = proof {
+        request = request.header("authorization", &format!("Bearer {proof}"));
+    }
+    let mut r = request
         .send(&body[..])
         .map_err(|e| format!("No se pudo conectar con el servidor ({e})."))?;
     let status = r.status().as_u16();

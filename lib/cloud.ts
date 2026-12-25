@@ -26,4 +26,7 @@ export function keepCopy(name: string, value: unknown) {
   }
 }
 
-export const isOffline = (message: string | null) => message != null && /fetch|network|load failed|connection/i.test(message);
+/** Another person's board, or one that was signed out of, doesn't stay on the device. */
+export function dropCopies() {
+  for (const k of disk.keys()) if (k.startsWith(key(""))) disk.removeItem(k);
+}

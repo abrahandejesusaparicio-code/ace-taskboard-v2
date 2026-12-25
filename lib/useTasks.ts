@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { keepCopy, lastCopy } from "./cloud";
+import { follow } from "./live";
 import { supabase } from "./supabaseClient";
 import type { Priority, Task } from "./types";
 
@@ -61,20 +62,7 @@ export function useTasks(onFail: (message: string) => void) {
     setLoading(false);
   }, [withKey]);
 
-  useEffect(() => {
-    fetchAll();
-    const channel = supabase
-      .channel("tasks-realtime")
-      .on("postgres_changes", { event: "*", schema: "public", table: "tasks" }, () => {
-        if (Date.now() >= suppressUntil.current) fetchAll();
-      })
-      .subscribe();
-    window.addEventListener("online", fetchAll);
-    return () => {
-      supabase.removeChannel(channel);
-      window.removeEventListener("online", fetchAll);
-    };
-  }, [fetchAll]);
+  useEffect(() => follow("tasks-realtime", ["tasks"], fetchAll, suppressUntil), [fetchAll]);
 
   /** Shows the change at once, saves it, and takes it back if it could not be saved. */
   const write = useCallback(

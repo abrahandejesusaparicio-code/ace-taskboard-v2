@@ -224,7 +224,7 @@ function stepBack() {
  * While something is open over the screen, "back" closes it instead of leaving. It adds one
  * step to the history and takes it away again when closed some other way.
  */
-function useBackCloses(open: boolean, id: string, onClose: () => void) {
+export function useBackCloses(open: boolean, id: string, onClose: () => void) {
   const close = useRef(onClose);
   close.current = onClose;
   useEffect(() => {

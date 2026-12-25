@@ -4,7 +4,9 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useToast } from "@/components/ui/toast";
-import { isOffline } from "@/lib/cloud";
+import { askToSignIn } from "@/lib/account/account";
+import { NO_SESSION } from "@/lib/account/guard.ts";
+import { isOffline } from "@/lib/offline.ts";
 import { analyze, type Analysis } from "@/lib/grades/analyze.ts";
 import { useFolders, type Folders, type TermJob } from "@/lib/folders/useFolders";
 import { repeatedTitles } from "@/lib/folders/plan.ts";
@@ -133,7 +135,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [viewing, view] = useState<number | null>(null);
 
   const onFail = useCallback(
-    (message: string) => toast({ tone: "warn", text: isOffline(message) ? t("Sin conexión: el cambio no se guardó.", "You're offline: the change wasn't saved.") : `${t("No se guardó el cambio", "The change wasn't saved")}: ${message}` }),
+    (message: string) => message === NO_SESSION
+      ? toast({ tone: "warn", text: t("Tu sesión terminó: el cambio no se guardó.", "Your session ended: the change wasn't saved."), action: { label: t("Entrar", "Sign in"), run: () => askToSignIn() } })
+      : toast({ tone: "warn", text: isOffline(message) ? t("Sin conexión: el cambio no se guardó.", "You're offline: the change wasn't saved.") : `${t("No se guardó el cambio", "The change wasn't saved")}: ${message}` }),
     [toast, t],
   );
   const tasks = useTasks(onFail);

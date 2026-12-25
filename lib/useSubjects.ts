@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { keepCopy, lastCopy } from "./cloud";
+import { follow } from "./live";
 import { supabase } from "./supabaseClient";
 import type { Subject } from "./types";
 
@@ -36,25 +37,7 @@ export function useSubjects(onFail: (message: string) => void) {
     setLoading(false);
   }, []);
 
-  useEffect(() => {
-    fetchAll();
-
-    const channel = supabase
-      .channel("subjects-realtime")
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "subjects" },
-        () => {
-          if (Date.now() < suppressUntil.current) return;
-          fetchAll();
-        },
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, [fetchAll]);
+  useEffect(() => follow("subjects-realtime", ["subjects"], fetchAll, suppressUntil), [fetchAll]);
 
   /** A change that could not be saved: say so and go back to what is stored. */
   const failed = useCallback(

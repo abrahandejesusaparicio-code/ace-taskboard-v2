@@ -1,5 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { NextResponse } from "next/server";
+import { onlyOwner } from "@/lib/server/owner.ts";
 import type { ExtractedTask, Priority } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -139,6 +140,8 @@ function parseSubjectNames(value: FormDataEntryValue | null): string[] {
 }
 
 export async function POST(request: Request) {
+  const refused = await onlyOwner(request);
+  if (refused) return refused;
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) {
     return NextResponse.json(

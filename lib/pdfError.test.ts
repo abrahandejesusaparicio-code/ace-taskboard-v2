@@ -16,8 +16,8 @@ describe("why a PDF couldn't be read", () => {
   });
 
   test("everything the server says is known here", () => {
-    const said = ["app/api/extract/route.ts", "app/api/schedule/extract/route.ts"].flatMap((f) => [...readFileSync(f, "utf8").matchAll(/error: "([^"]+)"/g)].map((m) => m[1]));
-    assert.ok(said.length > 15);
+    const said = ["app/api/extract/route.ts", "app/api/schedule/extract/route.ts", "lib/server/owner.ts"].flatMap((f) => [...readFileSync(f, "utf8").matchAll(/error: "([^"]+)"/g)].map((m) => m[1]));
+    assert.ok(said.length > 18);
     for (const one of said) {
       const whole = one.startsWith("Could not analyze") ? `${one}Your credit balance is too low.` : one;
       assert.notEqual(pdfError(whole, es), whole);

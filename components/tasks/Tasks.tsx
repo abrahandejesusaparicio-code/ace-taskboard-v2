@@ -5,6 +5,7 @@ import { FileUp, Plus } from "lucide-react";
 import { TopBar } from "@/components/app/Shell";
 import { useApp } from "@/components/app/state";
 import { Button, Segmented } from "@/components/ui";
+import { READS_PDF } from "@/lib/api";
 import { useT } from "@/lib/prefs";
 import { go } from "@/lib/route";
 import Board from "./Board";
@@ -39,7 +40,7 @@ export default function Tasks({ tab }: { tab: string | null }) {
         />
         {on === "board" && (
           <div className="flex shrink-0 gap-2">
-            <Button kind="outline" icon={FileUp} onClick={() => setImporting(true)} aria-label={t("Importar PDF", "Import PDF")} className="max-sm:w-10 max-sm:!px-0"><span className="max-sm:hidden">{t("Importar PDF", "Import PDF")}</span></Button>
+            {READS_PDF && <Button kind="outline" icon={FileUp} onClick={() => setImporting(true)} aria-label={t("Importar PDF", "Import PDF")} className="max-sm:w-10 max-sm:!px-0"><span className="max-sm:hidden">{t("Importar PDF", "Import PDF")}</span></Button>}
             <Button kind="primary" icon={Plus} onClick={() => create()} aria-label={t("Nueva tarea", "New task")} className="max-sm:w-10 max-sm:!px-0"><span className="max-sm:hidden">{t("Nueva tarea", "New task")}</span></Button>
           </div>
         )}

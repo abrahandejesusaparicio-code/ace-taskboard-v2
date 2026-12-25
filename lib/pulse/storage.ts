@@ -128,8 +128,10 @@ export function saveData(space: string, store: KeyValue, next: PulseData, before
 // ───────────────────────────────────────────────────────────── backup
 
 const APP = "ace-taskboard";
+/** The board of whoever uses the app without an account (lib/supabaseClient.ts). */
+export const BOARD = "pulse.v1.tables";
 /** Other things this device keeps, worth moving along. */
-const EXTRAS = ["ace-series-tracker-v1", "ace-theme", "pulse.v1.prefs"];
+const EXTRAS = ["ace-series-tracker-v1", "ace-theme", "pulse.v1.prefs", BOARD];
 
 export class BackupError extends Error {
   reason: "unreadable" | "foreign" | "newer";

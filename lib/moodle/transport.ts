@@ -35,6 +35,21 @@ export const answerMoodle = transport("survey");
 /** Only for handing in, after the student saw what is going to be sent. */
 export const submitMoodle = transport("submit");
 
+let justNow = false;
+/** The password goes straight to Moodle, and nobody here keeps it. */
+export async function connectMoodle(username: string, password: string) {
+  await invoke("moodle_login", { username, password }).catch((e) => {
+    throw new Error(String(e));
+  });
+  justNow = true;
+}
+/** Whether it was connected before the board opened, on the sign-in page. Asked once. */
+export function connectedJustNow() {
+  const was = justNow;
+  justNow = false;
+  return was;
+}
+
 /** Whether there is a saved session. null = couldn't be checked, which is not the same as "no". */
 export async function moodleConnected(): Promise<boolean | null> {
   try {

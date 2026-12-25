@@ -66,6 +66,14 @@ class MainActivity : TauriActivity() {
     }
   }
 
+  /** The sign-in page puts the logo's green behind the bars, whatever the theme. */
+  private var green = false to false
+
+  private fun icons() = WindowCompat.getInsetsController(window, window.decorView).run {
+    isAppearanceLightStatusBars = !dark && !green.first
+    isAppearanceLightNavigationBars = !dark && !green.second
+  }
+
   private inner class Bars {
     /** For lib/native.ts. */
     @JavascriptInterface
@@ -76,10 +84,14 @@ class MainActivity : TauriActivity() {
     fun dark(on: Boolean) = runOnUiThread {
       look.edit().putBoolean("dark", on).apply()
       if (Build.VERSION.SDK_INT >= 31) splashScreen.setSplashScreenTheme(if (on) R.style.Theme_ace_taskboard_dark else R.style.Theme_ace_taskboard)
-      WindowCompat.getInsetsController(window, window.decorView).run {
-        isAppearanceLightStatusBars = !on
-        isAppearanceLightNavigationBars = !on
-      }
+      icons()
+    }
+
+    /** White icons on top, at the bottom or both. */
+    @JavascriptInterface
+    fun overGreen(top: Boolean, bottom: Boolean) = runOnUiThread {
+      green = top to bottom
+      icons()
     }
   }
 }

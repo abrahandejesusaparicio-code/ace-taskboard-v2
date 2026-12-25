@@ -11,14 +11,14 @@ import type { CourseOverrides, GradePolicy } from "../grades/types.ts";
 import { readAssignment, type Assignment } from "../moodle/assignments.ts";
 import { forgetFiles } from "../moodle/openFile.ts";
 import { isAuthError, runner } from "../moodle/run.ts";
-import { answerMoodle, moodleConnected, MOODLE_ACCESS, readMoodle } from "../moodle/transport.ts";
+import { answerMoodle, connectedJustNow, connectMoodle, MOODLE_ACCESS, moodleConnected, readMoodle } from "../moodle/transport.ts";
 import { invoke } from "../native";
-import { supabase } from "../supabaseClient";
+import { DATA_MODE, supabase } from "../supabaseClient";
 import { submitSurvey, type Survey } from "../surveys/feedback.ts";
 import { demoData, demoRun } from "./demo.ts";
 import { DEMO } from "./demoFlag.ts";
 import { sessionOf } from "./session.ts";
-import { asideKeys, emptyData, loadData, makeBackup, mergeBackup, saveData, type PulseData } from "./storage.ts";
+import { asideKeys, BOARD, emptyData, loadData, makeBackup, mergeBackup, type PulseData, saveData } from "./storage.ts";
 import { applyAssignment, applySync, autoSyncDue, runSync } from "./sync.ts";
 
 const SPACE = DEMO ? "pulse.demo" : "pulse.v1";
@@ -54,6 +54,12 @@ export function usePulse({ onNews }: { onNews: (news: Change[], data: PulseData)
     setSaved(ok);
   }, []);
 
+  /** Moodle just said yes: nothing is expired any more, even before the read ends. */
+  const welcome = useCallback(() => {
+    failures.current = 0;
+    update((d) => ({ ...d, sync: { ...d.sync, grades: { ...d.sync.grades, auth: false }, tasks: { ...d.sync.tasks, auth: false }, surveys: { ...d.sync.surveys, auth: false } } }));
+  }, [update]);
+
   useEffect(() => {
     const load = () => {
       let next = loadData(SPACE, disk);
@@ -63,12 +69,13 @@ export function usePulse({ onNews }: { onNews: (news: Change[], data: PulseData)
       setReady(true);
     };
     load();
+    if (connectedJustNow()) welcome();
     // Another window of the app saved something: take it, so neither overwrites the other.
     const other = (e: StorageEvent) => e.key?.startsWith(`${SPACE}.`) && load();
     window.addEventListener("storage", other);
     if (!DEMO && MOODLE_ACCESS !== "none") moodleConnected().then(setConnected);
     return () => window.removeEventListener("storage", other);
-  }, []);
+  }, [welcome]);
 
   const sync = useCallback(
     (options: SyncOptions = {}): Promise<void> =>
@@ -177,7 +184,9 @@ export function usePulse({ onNews }: { onNews: (news: Change[], data: PulseData)
       restore: (text: string) => {
         const { data: merged, extras } = mergeBackup(current.current, text);
         update(() => merged);
+        const board = DATA_MODE === "device" && extras[BOARD] != null && disk.getItem(BOARD) == null;
         for (const [k, v] of Object.entries(extras)) if (disk.getItem(k) == null) disk.setItem(k, typeof v === "string" ? v : JSON.stringify(v));
+        if (board) window.location.reload(); // it is read once, on opening
       },
       /** Drops every grade, plan and scenario kept on this device. Moodle and the board are untouched. */
       forget: () => {
@@ -187,12 +196,8 @@ export function usePulse({ onNews }: { onNews: (news: Change[], data: PulseData)
         update(emptyData);
       },
       login: async (username: string, password: string) => {
-        await invoke("moodle_login", { username, password }).catch((e) => {
-          throw new Error(String(e));
-        });
-        failures.current = 0;
-        // Moodle just said yes: nothing is expired any more, even before the read ends.
-        update((d) => ({ ...d, sync: { ...d.sync, grades: { ...d.sync.grades, auth: false }, tasks: { ...d.sync.tasks, auth: false }, surveys: { ...d.sync.surveys, auth: false } } }));
+        await connectMoodle(username, password);
+        welcome();
         setConnected(true);
         sync();
       },
@@ -201,7 +206,7 @@ export function usePulse({ onNews }: { onNews: (news: Change[], data: PulseData)
         setConnected(await moodleConnected());
       },
     }),
-    [update, sync],
+    [update, sync, welcome],
   );
 
   const access = DEMO ? ("demo" as const) : MOODLE_ACCESS;

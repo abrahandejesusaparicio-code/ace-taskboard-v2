@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, type ReactNode } from "react";
-import { BellRing, Database, Download, FlaskConical, FolderOpen, FolderTree, GraduationCap, Link2, ListX, Palette, Ruler, Trash2, Upload } from "lucide-react";
+import { BellRing, CircleUser, Database, Download, FlaskConical, FolderOpen, FolderTree, GraduationCap, Link2, ListX, LogOut, Palette, Ruler, Trash2, Upload } from "lucide-react";
 import { TopBar } from "@/components/app/Shell";
 import { SyncActions, SyncStatus } from "@/components/app/SyncPanel";
 import { useApp } from "@/components/app/state";
@@ -9,6 +9,9 @@ import { Converter, fileTrouble, foldersText, useShow } from "@/components/folde
 import { troubleText } from "@/components/assignment/words";
 import { Button, Card, ConfirmButton, cx, Field, NumberField, SavedInput, Segmented, Sheet, Toggle, type Icon } from "@/components/ui";
 import { useToast } from "@/components/ui/toast";
+import { ALONE, setAlone } from "@/lib/account/alone.ts";
+import { askToSignIn, signOut, signOutOthers, useAccount } from "@/lib/account/account";
+import { authText } from "@/lib/account/words.ts";
 import { toISODate } from "@/lib/dateRange";
 import { projectionText } from "@/lib/grades/describe.ts";
 import { DEFAULT_POLICY } from "@/lib/grades/policy.ts";
@@ -18,7 +21,12 @@ import { CAN_TURN_OFF } from "@/lib/notify";
 import { usePrefs, type Theme } from "@/lib/prefs";
 import { DEMO, setDemo } from "@/lib/pulse/demoFlag.ts";
 import { BackupError } from "@/lib/pulse/storage.ts";
+import { go } from "@/lib/route";
 import { saveFile } from "@/lib/saveFile";
+import { CLOUD_MISSING, DATA_MODE } from "@/lib/supabaseClient";
+
+/** The board isn't shared with other devices. */
+const HERE = DATA_MODE === "device" || DATA_MODE === "demo" || CLOUD_MISSING;
 
 export default function Settings() {
   const { t } = usePrefs();
@@ -26,7 +34,7 @@ export default function Settings() {
     <>
       <TopBar title={t("Ajustes", "Settings")} />
       <div className="grid items-start gap-5 lg:grid-cols-2">
-        <div className="space-y-5"><Moodle /><Folders /><Rules /><Board /></div>
+        <div className="space-y-5"><Account /><Moodle /><Folders /><Rules /><Board /></div>
         <div className="space-y-5"><Look /><Notices /><Profile /><Data /><Sample /></div>
       </div>
     </>
@@ -57,6 +65,65 @@ function Row({ label, hint, children }: { label: ReactNode; hint?: ReactNode; ch
       </div>
       {children}
     </div>
+  );
+}
+
+/** Whose board this is, and the way out of it. */
+function Account() {
+  const { t } = usePrefs();
+  const { pulse, handin } = useApp();
+  const { state, email } = useAccount();
+  const toast = useToast();
+  const [asking, setAsking] = useState(false);
+  const [everything, setEverything] = useState(false);
+  const [busy, setBusy] = useState(false);
+  if (ALONE && !DEMO) {
+    return (
+      <Section icon={CircleUser} title={t("Cuenta", "Account")}>
+        <Row label={t("Sin cuenta", "No account")} hint={t("Tu tablero está solo en este equipo. Si entras con una cuenta verás el de ella; este se queda guardado aquí.", "Your board is only on this device. Signing in shows that account's board; this one stays saved here.")}>
+          <Button kind="outline" onClick={() => setAlone(false)}>{t("Entrar con una cuenta", "Sign in")}</Button>
+        </Row>
+      </Section>
+    );
+  }
+  if (state !== "in" && state !== "ended") return null;
+  const leave = async () => {
+    setBusy(true);
+    if (everything) (pulse.forget(), handin.forget(), await pulse.logout());
+    await signOut();
+    go("home"); // where whoever comes in next will want to start
+  };
+  const others = () => signOutOthers().then(
+    () => toast(t("Listo. En menos de una hora los demás equipos pedirán la contraseña.", "Done. Within an hour the other devices will ask for the password.")),
+    (e) => toast({ tone: "warn", text: authText(e, t) }),
+  );
+  return (
+    <Section icon={CircleUser} title={t("Cuenta", "Account")}>
+      <Row label={<span className="[overflow-wrap:anywhere]">{email ?? t("Tu cuenta", "Your account")}</span>} hint={state === "ended" ? t("La sesión terminó: ves la última copia del tablero.", "The session ended: this is the last copy of the board.") : t("Tu tablero es el mismo donde entres con esta cuenta.", "Your board is the same wherever you sign in with this account.")}>
+        <div className="flex flex-wrap gap-2">
+          {state === "ended" && <Button kind="primary" onClick={() => askToSignIn()}>{t("Entrar", "Sign in")}</Button>}
+          <Button kind="outline" icon={LogOut} onClick={() => setAsking(true)}>{t("Cerrar sesión", "Sign out")}</Button>
+        </div>
+      </Row>
+      {state === "in" && (
+        <Row label={t("Tus otros equipos", "Your other devices")} hint={t("Si perdiste uno, ciérrale la sesión desde aquí.", "If you lost one, sign it out from here.")}>
+          <ConfirmButton kind="outline" ask={t("¿Cerrar en los demás?", "Sign out the others?")} onConfirm={others}>{t("Cerrar en los demás", "Sign out the others")}</ConfirmButton>
+        </Row>
+      )}
+      <Sheet
+        open={asking}
+        onClose={() => setAsking(false)}
+        center
+        title={t("¿Cerrar sesión en este equipo?", "Sign out on this device?")}
+        footer={<><Button kind="ghost" onClick={() => setAsking(false)}>{t("Cancelar", "Cancel")}</Button><Button kind="primary" icon={LogOut} busy={busy} onClick={leave}>{t("Cerrar sesión", "Sign out")}</Button></>}
+      >
+        <p>{t("El tablero deja de verse aquí y sigue en tu cuenta.", "The board is no longer shown here and stays in your account.")}</p>
+        <div className="mt-4 flex items-center justify-between gap-6 rounded-ctl bg-sunken px-4 py-3">
+          <p className="text-[13.5px] leading-snug"><b className="font-semibold">{t("Borrar también mis notas", "Delete my grades too")}</b><span className="block text-muted">{t("Y desconectar Moodle. Hazlo si este equipo no es tuyo.", "And disconnect Moodle. Do it if this device isn't yours.")}</span></p>
+          <Toggle on={everything} onChange={setEverything} label={t("Borrar también mis notas", "Delete my grades too")} />
+        </div>
+      </Sheet>
+    </Section>
   );
 }
 
@@ -202,7 +269,7 @@ function Profile() {
   const { profile } = schedule;
   if (!profile) return null;
   return (
-    <Section icon={GraduationCap} title={t("Perfil de estudiante", "Student profile")} note={t("Sale del PDF de tu matrícula. Se guarda con el horario, en la nube del tablero.", "It comes from your enrollment PDF. It's saved with the schedule, in the board's cloud.")}>
+    <Section icon={GraduationCap} title={t("Perfil de estudiante", "Student profile")} note={HERE ? t("Se guarda con el horario, en este equipo.", "It's saved with the schedule, on this device.") : t("Sale del PDF de tu matrícula. Se guarda con el horario, en tu cuenta.", "It comes from your enrollment PDF. It's saved with the schedule, in your account.")}>
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         {FIELDS.map(([field, es, en]) => <Field key={field} label={t(es, en)}><SavedInput value={profile[field] ?? ""} onSave={(v) => schedule.setProfileField(field, v)} /></Field>)}
       </div>
@@ -219,7 +286,7 @@ function Board() {
   const count = (n: number) => t(`${n} ${n === 1 ? "tarea" : "tareas"}`, `${n} ${n === 1 ? "task" : "tasks"}`);
   const again = t("Las que sigan pendientes en Moodle vuelven en la próxima sincronización.", "The ones still pending in Moodle come back with the next sync.");
   return (
-    <Section icon={ListX} title={t("Limpiar el tablero", "Clear the board")} note={t("Se borran aquí y en tus otros dispositivos.", "They are deleted here and on your other devices.")}>
+    <Section icon={ListX} title={t("Limpiar el tablero", "Clear the board")} note={HERE ? undefined : t("Se borran aquí y en tus otros dispositivos.", "They are deleted here and on your other devices.")}>
       <Row label={t("Completadas", "Completed")} hint={done ? count(done) : t("No hay ninguna.", "There are none.")}>
         <ConfirmButton kind="outline" disabled={!done} ask={t(`¿Borrar ${count(done)}?`, `Delete ${count(done)}?`)} onConfirm={() => tasks.clearCompleted()}>{t("Borrar completadas", "Delete completed")}</ConfirmButton>
       </Row>
@@ -233,7 +300,7 @@ function Board() {
         title={t(`¿Borrar ${count(all)}?`, `Delete ${count(all)}?`)}
         footer={<><Button kind="ghost" onClick={() => setAsking(false)}>{t("Cancelar", "Cancel")}</Button><Button kind="danger" icon={Trash2} onClick={() => (tasks.clearAll(), setAsking(false))}>{t("Borrar todas", "Delete all")}</Button></>}
       >
-        <p>{t("El tablero queda vacío en todos tus dispositivos, y no se puede deshacer.", "The board is emptied on all your devices, and it can't be undone.")} {again}</p>
+        <p>{HERE ? t("El tablero queda vacío, y no se puede deshacer.", "The board is emptied, and it can't be undone.") : t("El tablero queda vacío en todos tus dispositivos, y no se puede deshacer.", "The board is emptied on all your devices, and it can't be undone.")} {again}</p>
       </Sheet>
     </Section>
   );
@@ -266,7 +333,7 @@ function Data() {
   const empty = !Object.keys(pulse.data.books).length && !Object.keys(pulse.data.overrides).length;
   return (
     <Section icon={Database} title={t("Tus notas en este dispositivo", "Your grades on this device")} note={t("Notas, planes y simulaciones no salen de aquí: ni a la nube del tablero ni a la página web.", "Grades, plans and what-ifs never leave it: not to the board's cloud, not to the website.")}>
-      <Row label={t("Respaldo", "Backup")} hint={t("Un archivo con tus notas, planes, simulaciones y series. Sirve para pasarlas a otro dispositivo.", "A file with your grades, plans, what-ifs and series. Use it to move them to another device.")}>
+      <Row label={t("Respaldo", "Backup")} hint={HERE ? t("Un archivo con tu tablero, notas, planes, simulaciones y series. Sirve para pasarlos a otro dispositivo.", "A file with your board, grades, plans, what-ifs and series. Use it to move them to another device.") : t("Un archivo con tus notas, planes, simulaciones y series. Sirve para pasarlas a otro dispositivo.", "A file with your grades, plans, what-ifs and series. Use it to move them to another device.")}>
         <div className="flex flex-wrap gap-2">
           <Button kind="outline" icon={Download} onClick={save}>{t("Guardar", "Save")}</Button>
           <Button kind="outline" icon={Upload} onClick={() => input.current?.click()}>{t("Cargar", "Load")}</Button>

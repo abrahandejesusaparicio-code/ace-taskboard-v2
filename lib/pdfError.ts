@@ -1,5 +1,6 @@
-// Why a PDF couldn't be read, for the student. The server says it in English (app/api/extract and
-// app/api/schedule/extract), the native side in Spanish, and each browser in its own words.
+// Why a PDF couldn't be read, for the student. The server says it in English (app/api/extract,
+// app/api/schedule/extract and lib/server/owner.ts), the native side in Spanish, and each browser in
+// its own words.
 
 import type { T } from "./moodle/rules.ts";
 
@@ -11,6 +12,8 @@ const KNOWN: [RegExp, string, string][] = [
   [/^No tasks were found/i, "No encontré tareas en ese PDF.", "I found no tasks in that PDF."],
   [/^No class schedule/i, "No encontré un horario en ese PDF.", "I found no schedule in that PDF."],
   [/did not return/i, "No se entendió ese PDF. Prueba con uno más claro.", "That PDF couldn't be understood. Try a clearer one."],
+  [/^Sign in/, "Entra a tu cuenta otra vez para leer un PDF.", "Sign in again to have a PDF read."],
+  [/board's owner/, "Leer un PDF usa la clave de Claude de quien hizo este tablero, así que solo funciona en su cuenta.", "Reading a PDF uses the Claude key of whoever made this board, so it only works on their account."],
   [/ANTHROPIC_API_KEY/, "Al servidor le falta la clave de Claude.", "The server is missing its Claude key."],
 ];
 

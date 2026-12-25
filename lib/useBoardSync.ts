@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { syncOnServer } from "./api";
+import { follow } from "./live";
 import { supabase } from "./supabaseClient";
 
 export interface BoardSync {
@@ -25,23 +27,16 @@ export function useBoardSync() {
     if (row) setLast({ at: Date.parse(row.last_run_at), ok: row.ok, summary: row.summary });
   }, []);
 
-  useEffect(() => {
-    load();
-    const channel = supabase.channel("sync-status-realtime").on("postgres_changes", { event: "*", schema: "public", table: "sync_status" }, () => load()).subscribe();
-    window.addEventListener("online", load);
-    return () => {
-      supabase.removeChannel(channel);
-      window.removeEventListener("online", load);
-    };
-  }, [load]);
+  useEffect(() => follow("sync-status-realtime", ["sync_status"], load), [load]);
 
   const request = useCallback(async () => {
     setBusy(true);
     setProblem(null);
     try {
-      const res = await fetch("/api/moodle/sync", { method: "POST" });
+      const res = await syncOnServer();
       const body = (await res.json().catch(() => null)) as { summary?: string } | null;
-      if (!res.ok) setProblem(res.status === 501 ? "off" : (body?.summary ?? `HTTP ${res.status}`));
+      // Without Moodle on the server, or for someone else's: there is nothing to ask it for.
+      if (!res.ok) setProblem([401, 403, 501].includes(res.status) ? "off" : (body?.summary ?? `HTTP ${res.status}`));
     } catch (e) {
       setProblem((e as Error).message);
     } finally {

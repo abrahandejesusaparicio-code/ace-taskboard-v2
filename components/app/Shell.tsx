@@ -1,11 +1,9 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Bell, BookOpen, CalendarDays, Clapperboard, Home, KanbanSquare, Menu, Search, Settings, SlidersHorizontal, X } from "lucide-react";
 import { cx, IconButton, Sheet, TONE, type Icon } from "@/components/ui";
-import { catchFiles } from "@/lib/dropped";
 import { LOGO, LOGO_GREEN } from "@/lib/logo";
-import { followSystemBars, openLinksOutside } from "@/lib/native";
 import { useT } from "@/lib/prefs";
 import { go, href, useRoute, type View } from "@/lib/route";
 import { SyncPanel, useSyncLabel } from "./SyncPanel";
@@ -50,7 +48,7 @@ function RailLink({ item, on }: { item: Item; on: boolean }) {
 function Mark() {
   return (
     <a href="#/" aria-label="Ace Taskboard" className="rounded-[20%]">
-      <svg viewBox="0 0 512 512" className="h-12 w-12" aria-hidden>
+      <svg viewBox="0 0 512 512" className="h-12 w-12" aria-hidden data-mark>
         <rect width="512" height="512" rx="104" fill={LOGO_GREEN} />
         <path d={LOGO} fill="#fff" />
       </svg>
@@ -121,9 +119,6 @@ export function TopBar({ title, sub, back }: { title: ReactNode; sub?: ReactNode
 }
 
 export function Shell({ children }: { children: ReactNode }) {
-  useLayoutEffect(followSystemBars, []);
-  useEffect(openLinksOutside, []);
-  useEffect(catchFiles, []);
   const { t } = useT();
   const { view, id } = useRoute();
   const { main, more } = useNav();

@@ -1,15 +1,16 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { CalendarClock, FileUp, Pencil, Plus, Trash2 } from "lucide-react";
 import { DropPdf } from "@/components/app/DropPdf";
 import { useApp } from "@/components/app/state";
 import { Button, Card, ConfirmButton, cx, Dot, Empty, Field, SavedInput, Sheet } from "@/components/ui";
 import { useToast } from "@/components/ui/toast";
 import { addDays, mondayOf, today } from "@/lib/dateRange";
-import { apiPost } from "@/lib/native";
+import { apiPost, READS_PDF } from "@/lib/api";
 import { pdfError } from "@/lib/pdfError.ts";
 import { usePrefs } from "@/lib/prefs";
+import { href, useRoute } from "@/lib/route";
 import { DAYS, type DayOfWeek, type ParsedSchedule, type ScheduleEntry } from "@/lib/scheduleTypes";
 import { formatDuration, formatTime, timeToMinutes } from "@/lib/scheduleTime";
 import { weekday } from "@/lib/when.ts";
@@ -21,21 +22,26 @@ export default function Timetable() {
   const { schedule, heldOn } = useApp();
   const { entries } = schedule;
   const [editing, setEditing] = useState(false);
-  const [importing, setImporting] = useState(false);
+  const { sub } = useRoute();
+  /** Coming from the sign-in page to bring in the schedule. */
+  const [importing, setImporting] = useState(READS_PDF && sub === "import");
+  useEffect(() => {
+    if (sub === "import") history.replaceState(history.state, "", href("calendar", "classes"));
+  }, [sub]);
   const [adding, setAdding] = useState<DayOfWeek | null>(null);
   const hours = useMemo(() => hoursOf(entries), [entries]);
   const monday = mondayOf(today());
   const days = DAYS.map((day, i) => ({ day, name: weekday(addDays(monday, i), lang), list: entries.filter((e) => e.day === day).sort((a, b) => a.start_time.localeCompare(b.start_time)) })).filter((d) => d.list.length || editing);
   const minutes = entries.reduce((s, e) => s + Math.max(0, timeToMinutes(e.end_time) - timeToMinutes(e.start_time)), 0);
   const over = entries.length > 0 && entries.every((e) => e.is_custom || !heldOn(e, today())) && entries.some((e) => !e.is_custom);
-  const importer = <Button kind={over || !entries.length ? "primary" : "outline"} icon={FileUp} onClick={() => setImporting(true)}>{t("Importar PDF", "Import PDF")}</Button>;
+  const importer = READS_PDF && <Button kind={over || !entries.length ? "primary" : "outline"} icon={FileUp} onClick={() => setImporting(true)}>{t("Importar PDF", "Import PDF")}</Button>;
 
   if (!entries.length && !editing) {
     return (
       <>
         <Card className="!p-0">
           <Empty icon={CalendarClock} title={t("Aún no hay horario", "No schedule yet")} action={<>{importer}<Button onClick={() => (setEditing(true), setAdding("monday"))} icon={Plus}>{t("Agregar una clase", "Add a class")}</Button></>}>
-            {t("Importa el PDF de matrícula de la universidad o agrega tus clases a mano.", "Import your enrollment PDF from the university or add your classes by hand.")}
+            {READS_PDF ? t("Importa el PDF de matrícula de la universidad o agrega tus clases a mano.", "Import your enrollment PDF from the university or add your classes by hand.") : t("Agrega tus clases y saldrán en tu semana.", "Add your classes and they'll show up in your week.")}
           </Empty>
         </Card>
         <ImportSheet open={importing} onClose={() => setImporting(false)} />
@@ -46,7 +52,7 @@ export default function Timetable() {
     <>
       {over && !editing && (
         <div className="mb-5 flex flex-wrap items-center gap-3 rounded-card bg-peach px-5 py-3.5 text-sm text-peach-ink">
-          <p className="min-w-0 flex-1 basis-64">{t("Este horario es de un cuatrimestre que ya terminó, así que no sale en la semana. Importa el nuevo cuando lo tengas.", "This schedule is from a term that already ended, so it isn't shown in the week. Import the new one when you have it.")}</p>
+          <p className="min-w-0 flex-1 basis-64">{t("Este horario es de un cuatrimestre que ya terminó, así que no sale en la semana.", "This schedule is from a term that already ended, so it isn't shown in the week.")} {READS_PDF ? t("Importa el nuevo cuando lo tengas.", "Import the new one when you have it.") : t("Cámbialo cuando tengas el nuevo.", "Change it when you have the new one.")}</p>
           {importer}
         </div>
       )}

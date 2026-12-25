@@ -7,6 +7,7 @@ mod files;
 mod folders;
 mod handin;
 mod net;
+mod session;
 
 use tauri::Manager;
 #[cfg(desktop)]
@@ -20,9 +21,26 @@ fn paths(app: &tauri::AppHandle) -> Result<net::Paths, String> {
   Ok(net::Paths { token: dir.join("moodle-token") })
 }
 
+fn session_file(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
+  Ok(app.path().app_config_dir().map_err(|e| e.to_string())?.join("session"))
+}
+
 /// Blocking network work off the main thread.
 async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T, String> + Send + 'static) -> Result<T, String> {
   tauri::async_runtime::spawn_blocking(f).await.map_err(|e| e.to_string())?
+}
+
+/// The session of the board's account. The password never comes here.
+#[tauri::command]
+async fn session_read(app: tauri::AppHandle) -> Result<Option<String>, String> {
+  let file = session_file(&app)?;
+  blocking(move || session::read(&file)).await
+}
+
+#[tauri::command]
+async fn session_write(app: tauri::AppHandle, text: Option<String>) -> Result<(), String> {
+  let file = session_file(&app)?;
+  blocking(move || session::write(&file, text.as_deref())).await
 }
 
 #[tauri::command]
@@ -153,8 +171,8 @@ async fn outbox_open(app: tauri::AppHandle, cmid: u64, name: String) -> Result<O
 }
 
 #[tauri::command]
-async fn backend_post(path: String, fields: Vec<(String, String)>, file: Option<net::FilePart>) -> Result<net::Reply, String> {
-  blocking(move || net::backend_post(&path, fields, file)).await
+async fn backend_post(path: String, fields: Vec<(String, String)>, file: Option<net::FilePart>, proof: Option<String>) -> Result<net::Reply, String> {
+  blocking(move || net::backend_post(&path, fields, file, proof.as_deref())).await
 }
 
 /// Asks where to save it and writes it there. None when the student changes their mind.
@@ -371,7 +389,7 @@ pub fn run() {
     .plugin(tauri_plugin_dialog::init())
     .plugin(tauri_plugin_fs::init())
     .plugin(tauri_plugin_opener::Builder::new().open_js_links_on_click(false).build())
-    .invoke_handler(tauri::generate_handler![moodle_connected, moodle_login, moodle_logout, moodle_rest, moodle_survey, moodle_submit, moodle_upload, moodle_upload_stop, outbox_list, outbox_add, outbox_remove, outbox_clear, outbox_open, #[cfg(desktop)] outbox_take, #[cfg(desktop)] outbox_dropped, #[cfg(desktop)] dropped_read, moodle_open, moodle_save, moodle_picture, moodle_forget_files, backend_post, save_file, open_link, look, notice, #[cfg(desktop)] folders, #[cfg(desktop)] folders_pick, #[cfg(desktop)] folders_show, #[cfg(desktop)] folders_stop])
+    .invoke_handler(tauri::generate_handler![session_read, session_write, moodle_connected, moodle_login, moodle_logout, moodle_rest, moodle_survey, moodle_submit, moodle_upload, moodle_upload_stop, outbox_list, outbox_add, outbox_remove, outbox_clear, outbox_open, #[cfg(desktop)] outbox_take, #[cfg(desktop)] outbox_dropped, #[cfg(desktop)] dropped_read, moodle_open, moodle_save, moodle_picture, moodle_forget_files, backend_post, save_file, open_link, look, notice, #[cfg(desktop)] folders, #[cfg(desktop)] folders_pick, #[cfg(desktop)] folders_show, #[cfg(desktop)] folders_stop])
     .setup(|app| {
       if cfg!(debug_assertions) {
         app.handle().plugin(

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { AlertTriangle, ArrowRight, BookOpen, ChevronRight, CircleHelp, Clock, FileClock, FlaskConical, FolderPlus, Leaf, MessageSquareHeart, PlugZap, RefreshCw, RotateCcw, type LucideIcon } from "lucide-react";
+import { AlertTriangle, ArrowRight, BookOpen, ChevronRight, CircleHelp, Clock, FileClock, FlaskConical, FolderPlus, Leaf, LogIn, MessageSquareHeart, PlugZap, RefreshCw, RotateCcw, type LucideIcon } from "lucide-react";
 import { ClassRow, CourseTile, outcomeLabel, WorkCard } from "@/components/app/parts";
 import { TopBar } from "@/components/app/Shell";
 import { useApp, type Course } from "@/components/app/state";
@@ -9,6 +9,7 @@ import { useUi } from "@/components/app/ui-state";
 import { StatusPill } from "@/components/app/words";
 import { Count, PointsMeter, Ring, ScaleBar } from "@/components/charts";
 import { Button, Card, cx, Empty, LinkButton, Stat, TONE, type Tone } from "@/components/ui";
+import { askToSignIn, useAccount } from "@/lib/account/account";
 import { outcomeOf, termAverage } from "@/lib/grades/average.ts";
 import { grade, headline, STATUS, termLabel } from "@/lib/grades/describe.ts";
 import { termWeek } from "@/lib/grades/term.ts";
@@ -27,6 +28,7 @@ const byUrgency = (a: Course, b: Course) => URGENCY.indexOf(a.a.status) - URGENC
 export default function Overview() {
   const { t, lang, name } = usePrefs();
   const { now, courses, current, term, work, tasks, classesOn } = useApp();
+  const { state } = useAccount();
   const hour = new Date(now).getHours();
   const hello = hour < 12 ? t("Buenos días", "Good morning") : hour < 19 ? t("Buenas tardes", "Good afternoon") : t("Buenas noches", "Good evening");
   const title = `${hello}${name ? `, ${name}` : ""}`;
@@ -37,14 +39,12 @@ export default function Overview() {
     return (
       <>
         <TopBar title={title} sub={longDate(now, lang)} />
+        {(some || state === "ended") && <Attention />}
         {some ? (
-          <>
-            <Attention />
-            <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px] xl:items-start">
-              <section className="min-w-0 space-y-4"><Todo limit={6} running /></section>
-              <aside className="min-w-0 space-y-4 xl:pt-11"><TodayClasses /><Start /><SurveysLink /></aside>
-            </div>
-          </>
+          <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px] xl:items-start">
+            <section className="min-w-0 space-y-4"><Todo limit={6} running /></section>
+            <aside className="min-w-0 space-y-4 xl:pt-11"><TodayClasses /><Start /><SurveysLink /></aside>
+          </div>
         ) : <Start alone />}
       </>
     );
@@ -196,8 +196,10 @@ function Attention() {
   const { t, lang } = usePrefs();
   const { pulse, current, work, now, handin, view, folders } = useApp();
   const { setPanel } = useUi();
+  const { state } = useAccount();
 
   const pick = (): { tone: Tone; icon: LucideIcon; text: string; detail?: string; action: string; href?: string; run?: () => void } | null => {
+    if (state === "ended") return { tone: "terracotta", icon: LogIn, text: t("Tu sesión terminó.", "Your session ended."), detail: t("Ves la última copia del tablero, y lo que cambies no se guarda.", "This is the last copy of the board, and changes aren't saved."), action: t("Entrar", "Sign in"), run: () => askToSignIn() };
     if (pulse.session === "expired" || pulse.session === "off") {
       const ended = pulse.session === "expired";
       return { tone: ended ? "terracotta" : "blue", icon: PlugZap, text: ended ? t("Moodle pide iniciar sesión otra vez.", "Moodle wants you to sign in again.") : t("Este dispositivo está desconectado de Moodle.", "This device is disconnected from Moodle."), detail: t("Lo que ves es de la última lectura.", "What you see is from the last read."), action: t("Reconectar", "Reconnect"), run: () => setPanel("sync") };
