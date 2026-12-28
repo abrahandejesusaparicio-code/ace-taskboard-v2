@@ -54,7 +54,8 @@ necesita. Y cuando terminas una tarea, la entregas desde la misma app.
 | 🗓️ **Calendario y horario** | Entregas y clases, por semana o por mes. |
 | 🎓 **Cuatrimestre nuevo** | Cuando llega un horario nuevo, te pregunta si ya empezó. Con un toque el calendario empieza a contar y tus materias cambian. |
 | 🏫 **Tu horario oficial** | En las apps, conecta el portal del estudiante y tus clases llegan solas, con sus salones. Si la universidad cambia un salón, un día o una hora, te aviso. |
-| 🔔 **Avisos** | El teléfono revisa Moodle aunque la app esté cerrada: tarea nueva, 24 y 2 horas antes de que venza, y nota nueva. |
+| 🔔 **Avisos** | Tarea nueva, 24 y 2 horas antes de que venza, y nota nueva. El teléfono revisa Moodle con la app cerrada, y la computadora, con la ventana cerrada. |
+| 🔢 **Otro equipo, sin contraseñas** | Confirmas en los dos el mismo número, y el nuevo usa la conexión del que ya tienes. |
 | 💬 **Encuestas** | Las «Envíanos tu opinión» pendientes en una sola lista. Tocas una calificación y queda enviada. |
 | 🧮 **No inventa** | Si Moodle oculta los pesos, te lo dice y te pide copiarlos del programa. Un 70.99 nunca se muestra como 71. |
 | 🔑 **Tu cuenta** | El mismo tablero en el teléfono y en la computadora, y solo lo ves tú. También puedes usar la app sin cuenta. |
@@ -173,7 +174,7 @@ conexión a mitad de una entrega, la app le pregunta a Moodle qué recibió ante
 | **Supabase** | Tareas, materias y horario, para que el teléfono y la computadora muestren lo mismo. Cada cuenta ve solo lo suyo. Sin cuenta, esto también se queda en tu equipo. Si una versión anterior guardó tu nombre, tu cédula o carné, o tu carrera, siguen ahí hasta que los vacíes en **Ajustes → Tu cuenta**. |
 | **La cuenta** | Tu nombre, tu correo y tu foto, que es lo que comparte Google. |
 | **Archivos que solo tu usuario puede leer** | El token de Moodle y la sesión de tu cuenta, y la del portal del estudiante. |
-| **Cifrada en tu equipo, solo si lo pides** | La contraseña del portal, para volver a entrar cuando se cierre la sesión. Las de Moodle y de tu cuenta nunca se guardan. |
+| **Cifrada en tu equipo, solo si lo pides** | La contraseña del portal, para volver a entrar cuando se cierre la sesión. Las de Moodle y de tu cuenta nunca se guardan. Si confirmas en un equipo que otro es tuyo, pasa por Supabase cerrada con una llave que solo tiene ese otro. |
 
 - Quien lleva este Ace Taskboard administra la base de datos: ve quién tiene cuenta, puede bloquearla y podría ver lo que está en Supabase. Tus notas y tus contraseñas, no.
 - En **Ajustes → Tu cuenta** puedes guardar una copia de tus datos, o borrar tu cuenta con todo lo tuyo.
