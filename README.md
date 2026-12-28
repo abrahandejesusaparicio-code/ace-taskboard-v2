@@ -49,7 +49,7 @@ necesita. Y cuando terminas una tarea, la entregas desde la misma app.
 | 🛟 **Plan de recuperación** | Qué queda por hacer, cuánto vale cada cosa y a qué nota apuntar. |
 | 🎛️ **Simulador** | «¿Y si saco 80 en el final?» Mueves las notas que faltan y ves al momento en cuánto cierras. Nada se envía a Moodle. |
 | 📤 **Entrega desde la app** | Lees las instrucciones, eliges tus archivos, los revisas y confirmas. Dice «entregada» solo cuando Moodle lo confirma. |
-| 📁 **Carpetas que se preparan solas** | En la computadora, cada tarea nueva recibe su carpeta con las instrucciones y los archivos del profesor, también en PDF. |
+| 📁 **Carpetas que se preparan solas** | En la computadora, la app crea una carpeta por materia, y cada tarea nueva recibe la suya con las instrucciones y los archivos del profesor, también en PDF. |
 | 📋 **Tablero que se llena solo** | Las tareas y los quices de Moodle aparecen con su fecha y se marcan como hechos cuando Moodle confirma la entrega. También puedes agregar los tuyos. |
 | 🗓️ **Calendario y horario** | Entregas y clases, por semana o por mes. |
 | 🎓 **Cuatrimestre nuevo** | Cuando llega un horario nuevo, te pregunta si ya empezó. Con un toque el calendario empieza a contar y tus materias cambian. |
@@ -146,7 +146,7 @@ Para llegar a la 2.2.0, instálala a mano encima de la que tienes. Tus notas, pl
 4. En cada **materia**, abre **Plan del curso** y confirma cuánto vale cada parte según el programa.
    Hasta entonces, la app no da ninguna materia por asegurada.
 5. En el **Simulador**, prueba notas y guarda los escenarios que quieras comparar.
-6. En la computadora, elige la carpeta del cuatrimestre en **Ajustes → Carpetas de tareas**. Lo que
+6. En la computadora, acepta crear las carpetas del cuatrimestre cuando la app te lo ofrezca. Lo que
    guardes en `My Work` aparece en la tarea, listo para entregar.
 
 <br clear="right">
