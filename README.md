@@ -52,6 +52,7 @@ necesita. Y cuando terminas una tarea, la entregas desde la misma app.
 | 📁 **Carpetas que se preparan solas** | En la computadora, cada tarea nueva recibe su carpeta con las instrucciones y los archivos del profesor, también en PDF. |
 | 📋 **Tablero que se llena solo** | Las tareas y los quices de Moodle aparecen con su fecha y se marcan como hechos cuando Moodle confirma la entrega. También puedes agregar los tuyos. |
 | 🗓️ **Calendario y horario** | Entregas y clases, por semana o por mes. |
+| 🎓 **Cuatrimestre nuevo** | Cuando llega un horario nuevo, te pregunta si ya empezó. Con un toque el calendario empieza a contar y tus materias cambian. |
 | 🏫 **Tu horario oficial** | En las apps, conecta el portal del estudiante y tus clases llegan solas, con sus salones. Si la universidad cambia un salón, un día o una hora, te aviso. |
 | 🔔 **Avisos** | El teléfono revisa Moodle aunque la app esté cerrada: tarea nueva, 24 y 2 horas antes de que venza, y nota nueva. |
 | 💬 **Encuestas** | Las «Envíanos tu opinión» pendientes en una sola lista. Tocas una calificación y queda enviada. |
@@ -108,9 +109,20 @@ profesor: en Windows todavía no se hace la copia en PDF.
 
 ### 🐧 Linux
 
-Descarga **`AceTaskboard-Linux.zip`**, descomprímelo y abre `ace-taskboard-v2`. Necesita WebKitGTK
-(en Arch y CachyOS, `sudo pacman -S webkit2gtk-4.1`). Para que las carpetas incluyan los archivos en
-PDF, instala también LibreOffice (`sudo pacman -S libreoffice-fresh`).
+Abre tu terminal, pega esta línea y pulsa Enter:
+
+```bash
+sh -c "$(curl -fsSL https://ace-taskboard.vercel.app/linux.sh || wget -qO- https://ace-taskboard.vercel.app/linux.sh)"
+```
+
+Instala WebKitGTK si te falta (para eso pide tu contraseña), descarga la última versión, comprueba su firma, la
+agrega a tu menú de aplicaciones y la abre. Funciona desde Ubuntu 24.04, Mint 22, Debian 13 y Fedora 40, y en Arch
+y CachyOS, de 64 bits. Para quitarla: **Ajustes → Esta app → Quitar la app**.
+
+Si prefieres el archivo, descarga **`AceTaskboard-Linux.zip`**, descomprímelo y abre `ace-taskboard-v2`: también se
+agrega sola al menú, y después puedes borrar la descarga. En ese caso WebKitGTK lo instalas tú.
+
+Para que las carpetas incluyan los archivos en PDF, instala también LibreOffice.
 
 ### 🔄 Actualizar
 
